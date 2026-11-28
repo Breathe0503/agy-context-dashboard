@@ -1,29 +1,25 @@
-# Antigrative Dashboard v1.0.9
+# Antigrative Dashboard v1.0.10
 
-## v1.0.9 更新内容
+## v1.0.10 更新内容
 
-- **全面校准 Gemini 4 / 3.x / 2.5 与 Claude 5.5 公开参考计价（[#134](https://github.com/wycocoyu/agy-context-dashboard/issues/134), [#136](https://github.com/wycocoyu/agy-context-dashboard/pull/136), [#137](https://github.com/wycocoyu/agy-context-dashboard/pull/137)）**：
-  - 将 `Gemini 4 Hydrogen`（`$1.50 / $0.075 / $7.50`）、`Neon`（`$3.00 / $0.15 / $15.00`）、`Argon` 与 `Carbon`（`2026-11-30` 前 `$2.00 / $0.10 / $10.00`，`2026-12-01` 起 `$4.00 / $0.20 / $20.00`）从老一代 Gemini 2.5 规则中拆出，统一 Gemini 系列 `cacheWrite = $0` 并补入 `MODEL_PLACEHOLDER_M578`（`Gemini 4 Hydrogen (Sonar)`）。
-  - 新增 `Claude Opus 5.5`（`$4.00 / $0.20 / $5.00 / $20.00`）并修正宿主占位符归属（`M368`、`M400..M402`、`M406` 归入 Opus 5.5，`M377`、`M403..M405`、`M407` 归入 Sonnet 5.5），同步校准 `Claude Sonnet 5.5`、`Claude Haiku 5.5`（含 `>100K` 长上下文阶梯）、`Gemini 3.6/3.7/3.8 Flash`、`Flash-Lite` 与 `Gemini 3.1/2.5 Pro` 费率，并在 `insights.mjs` 中按日保留历史切价前账单精度。
-- **修复独立底栏（`footer`）模式被角落悬浮控件误遮挡与卡死恢复问题（[#135](https://github.com/wycocoyu/agy-context-dashboard/pull/135)）**：
-  - 在 `compat/inline-widget.cjs` 的 `footer` 模式下按实际可见 `.bar` 元素范围（而非整行 `100%` 空白外边距）检测外部角标碰撞，并在测量密度档位时临时移除 `data-layout`，解决从 `blocked` 切换回 `ready` 的恢复死锁。
+- **修复 Windows 超长对话（>8 MiB）SQLite 归档 `MAX_PATH` 报错与 Node 22 GC 问题（[#143](https://github.com/wycocoyu/agy-context-dashboard/issues/143), [#144](https://github.com/wycocoyu/agy-context-dashboard/pull/144)）**：缩短 `UsageLedger.mergeDisk()` 与 `ingestRows()` 同目录临时文件名（减少约 85–93 字符，远低于 Windows `260` 字符上限），并在 `usage-disk-worker.mjs` 的 `.iterate()` 循环中保留 `StatementSync` 引用，防止 Node 22 下被 V8 GC 提前回收。
+- **修复桌面端打开右侧内嵌浏览器时「插件更新」及用量弹窗右侧被遮挡问题（[#141](https://github.com/wycocoyu/agy-context-dashboard/issues/141), [#147](https://github.com/wycocoyu/agy-context-dashboard/pull/147)）**：识别宿主内置浏览器占位区（`[data-browser-hole]`、`webview`）与分栏边界，将 `#plugin-update-dialog`、`#usage-dashboard`、设置弹窗及悬浮卡片约束在左侧未遮挡对话区内居中显示，关闭分栏后自动恢复全窗居中。
+- **修复 Antigravity IDE 2.6 点击回复尾部设置齿轮后状态条消失问题（[#142](https://github.com/wycocoyu/agy-context-dashboard/issues/142), [#147](https://github.com/wycocoyu/agy-context-dashboard/pull/147)）**：将设置定位与语言引导中的 `scrollIntoView()` 替换为弹窗内部 `scrollTop` 计算，避免牵动外层 VS Code `webview` 容器偏移，并将 `agentOverlayProbe()` 边界容差由 `3px` 放宽至 `8px`。
 
 ## 安装与升级
 
-- **桌面端扩展包**：下载 `antigrative-dashboard-1.0.9.zip`，运行 `python3 manage.py install` 或 `python3 manage.py upgrade`（详情见 [README.md](README.md)）。
-- **IDE 扩展包**：下载 `antigrative-dashboard-ide-1.0.9.vsix`，在 IDE 扩展视图选择「从 VSIX 安装」。
+- **桌面端扩展包**：下载 `antigrative-dashboard-1.0.10.zip`，运行 `python3 manage.py install` 或 `python3 manage.py upgrade`（详情见 [README.md](README.md)）。
+- **IDE 扩展包**：下载 `antigrative-dashboard-ide-1.0.10.vsix`，在 IDE 扩展视图选择「从 VSIX 安装」。
 
 ---
 
-## What changed in v1.0.9
+## What changed in v1.0.10
 
-- **Calibrated Gemini 4 / 3.x / 2.5 & Claude 5.5 public reference pricing ([#134](https://github.com/wycocoyu/agy-context-dashboard/issues/134), [#136](https://github.com/wycocoyu/agy-context-dashboard/pull/136), [#137](https://github.com/wycocoyu/agy-context-dashboard/pull/137))**:
-  - Split `Gemini 4 Hydrogen` (`$1.50 / $0.075 / $7.50`), `Neon` (`$3.00 / $0.15 / $15.00`), `Argon`, and `Carbon` (`$2.00 / $0.10 / $10.00` through `2026-11-30`, stepping up to `$4.00 / $0.20 / $20.00` on `2026-12-01`) from legacy Gemini 2.5 rules, set Gemini `cacheWrite` to `$0`, and mapped `MODEL_PLACEHOLDER_M578` (`Gemini 4 Hydrogen (Sonar)`).
-  - Added `Claude Opus 5.5` (`$4.00 / $0.20 / $5.00 / $20.00`) and fixed host placeholder mappings (`M368`, `M400..M402`, `M406` -> Opus 5.5; `M377`, `M403..M405`, `M407` -> Sonnet 5.5), calibrated `Claude Sonnet 5.5`, `Claude Haiku 5.5` (`<=100K` / `>100K`), `Gemini 3.6/3.7/3.8 Flash`, `Flash-Lite`, and `Gemini 3.1/2.5 Pro`, and added dated per-day pricing aggregation in `insights.mjs`.
-- **Full-width footer strip corner-overlay & blocked-layout recovery fix ([#135](https://github.com/wycocoyu/agy-context-dashboard/pull/135))**:
-  - Hit-test external corner controls against rendered `.bar` chip bounds instead of empty 100%-wide wrapper margins in `footer` mode, and temporarily clear `data-layout` while probing density tiers so `data-layout="blocked"` recovers cleanly.
+- **Windows `MAX_PATH` SQLite ledger migration & Node 22 `StatementSync` GC fix ([#143](https://github.com/wycocoyu/agy-context-dashboard/issues/143), [#144](https://github.com/wycocoyu/agy-context-dashboard/pull/144))**: Shortened per-conversation temporary staging names in `UsageLedger.mergeDisk()` and `ingestRows()` to stay well below Windows `MAX_PATH` (`260` chars including `-journal`), and retained `StatementSync` references across `.iterate()` loops in `usage-disk-worker.mjs`.
+- **Desktop App right-side embedded browser & split-pane dialog bounds fix ([#141](https://github.com/wycocoyu/agy-context-dashboard/issues/141), [#147](https://github.com/wycocoyu/agy-context-dashboard/pull/147))**: Detected Electron built-in browser holes (`[data-browser-hole]`, `webview`) and split-column bounds so `#plugin-update-dialog`, `#usage-dashboard`, `#pulse-settings-dialog`, and `.card` stay centered/clamped within the unobstructed chat pane instead of under the native `WebContentsView`.
+- **Antigravity IDE 2.6 turn-footer settings scroll isolation ([#142](https://github.com/wycocoyu/agy-context-dashboard/issues/142), [#147](https://github.com/wycocoyu/agy-context-dashboard/pull/147))**: Replaced `Element.scrollIntoView()` with container-local `scrollTop` updates (`scrollWithin()`) so opening Settings from a reply footer never shifts the outer VS Code `webview` host, and widened `agentOverlayProbe()` tolerance from `3px` to `8px`.
 
 ## Install or update
 
-- **Desktop App bundle**: Download `antigrative-dashboard-1.0.9.zip` and run `python3 manage.py install` or `python3 manage.py upgrade` (see [README.en.md](README.en.md)).
-- **IDE extension**: Download `antigrative-dashboard-ide-1.0.9.vsix` and choose **Install from VSIX…** in the IDE Extensions view.
+- **Desktop App bundle**: Download `antigrative-dashboard-1.0.10.zip` and run `python3 manage.py install` or `python3 manage.py upgrade` (see [README.en.md](README.en.md)).
+- **IDE extension**: Download `antigrative-dashboard-ide-1.0.10.vsix` and choose **Install from VSIX…** in the IDE Extensions view.
