@@ -1637,7 +1637,7 @@ module.exports = function installAgPulseInlineWidget() {
     settingsDialog=document.createElement('section');settingsDialog.className='settings-dialog';settingsDialog.id='pulse-settings-dialog';settingsDialog.hidden=true;settingsDialog.setAttribute('role','dialog');settingsDialog.setAttribute('aria-modal','false');settingsDialog.setAttribute('aria-labelledby','settings-dialog-title');
     setMarkup(settingsDialog,'<div class="settings-shell"><header class="settings-head"><div class="settings-head-left"><button type="button" class="settings-back" id="pulse-settings-back"><span>←</span><span data-i18n="settingsBack"></span></button><div class="settings-title-wrap"><h2 class="settings-title" id="settings-dialog-title" data-i18n="pulseSettingsTitle"></h2><div class="settings-sub" data-i18n="pulseSettingsSubtitle"></div></div></div><div class="settings-head-actions"><button type="button" class="bar-customize-reset" id="bar-customize-reset" data-i18n="barReset"></button><button type="button" class="settings-close" id="pulse-settings-close" data-i18n-aria="settingsClose">×</button></div></header><div class="settings-body" id="pulse-settings-body"></div></div>');
     root.append(settingsDialog);
-    $('pulse-settings-back')?.addEventListener('click',()=>{closeSettingsModal({restoreFocus:false});show(footerHostCard());});
+    $('pulse-settings-back')?.addEventListener('click',()=>{ignoreLeaveUntil=Date.now()+450;closeSettingsModal({restoreFocus:false});show(footerHostCard());});
     $('pulse-settings-close')?.addEventListener('click',()=>closeSettingsModal());
     $('bar-customize-reset')?.addEventListener('click',()=>{
       void barPrefs.reset();
