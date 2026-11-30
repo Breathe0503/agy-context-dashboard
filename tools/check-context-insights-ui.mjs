@@ -766,7 +766,88 @@ try {
   assert.equal(inlineHostCheck.source, 'host 8-category breakdown');
   assert.ok(inlineHostCheck.titles.length === 8);
   assert.ok(inlineHostCheck.titles.every(t => t && t.endsWith('· exact')), `Expected exact tag on all 8 host categories, got: ${inlineHostCheck.titles.join(', ')}`);
+
+  // 7b. Verify #context-remaining and #context-advisor-pill states across inline widget and sidecar panel
+  const updateInlineAdvisor = async (used, max, compactAdvisor, compactionState = 'idle') => {
+    const expectedPct = `${Math.min(100, Math.round((used / max) * 100))}%`;
+    await inlinePage.evaluate(({ used, max, compactAdvisor, compactionState }) => {
+      const m = window.__inlineHostMetrics;
+      m.speed = {
+        ...m.speed,
+        compactionState,
+        context: {
+          ...m.speed.context,
+          usedTokens: used,
+          maxTokens: max,
+          remainingTokens: Math.max(0, max - used),
+          usedFraction: used / max,
+          remainingFraction: Math.max(0, 1 - used / max),
+        },
+        compactAdvisor,
+      };
+    }, { used, max, compactAdvisor, compactionState });
+    await inlinePage.waitForFunction(pct => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === pct, expectedPct);
+  };
+  await updateInlineAdvisor(368600, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.42, spikeTokens: null });
+  const inlineSuggest = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      remHidden: sr.getElementById('context-remaining').hidden,
+      remText: sr.getElementById('context-remaining').textContent,
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      pillText: sr.getElementById('context-advisor-pill').textContent,
+      pillLevel: sr.getElementById('context-advisor-pill').getAttribute('data-level'),
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+    };
+  });
+  assert.deepEqual(inlineSuggest, {
+    remHidden: false,
+    remText: '· 143.4K left',
+    pillHidden: false,
+    pillText: 'Suggest /compact · cache lost',
+    pillLevel: 'suggest',
+    btnAdvisor: 'suggest',
+  });
+  await updateInlineAdvisor(153600, 256000, { level: 'hold', reason: 'warm-cache', hitRate: 0.96, spikeTokens: null });
+  const inlineHold = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      btnTitle: sr.getElementById('context-compact-btn').getAttribute('title'),
+    };
+  });
+  assert.equal(inlineHold.pillHidden, true);
+  assert.equal(inlineHold.btnAdvisor, null);
+  assert.match(inlineHold.btnTitle || '', /Warm cache \(96% hit\)/);
+  await updateInlineAdvisor(440000, 512000, { level: 'urgent', reason: 'near-limit', hitRate: 0.91, spikeTokens: null });
+  assert.equal(await inlinePage.locator('#ag-pulse-status-bar').locator('#context-advisor-pill').getAttribute('data-level'), 'urgent');
+  assert.equal(await inlinePage.locator('#ag-pulse-status-bar').locator('#context-advisor-pill').textContent(), 'Near limit · /compact soon');
   await inlinePage.close();
+
+  const panelAdvisorPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  panelAdvisorPage.on('pageerror', err => errors.push(err.message));
+  const origCidA = sessions[cidA];
+  sessions[cidA] = {
+    ...origCidA,
+    context: {
+      ...origCidA.context,
+      usedTokens: 360000,
+      maxTokens: 512000,
+      remainingTokens: 152000,
+      usedFraction: 360000 / 512000,
+      remainingFraction: 152000 / 512000,
+    },
+    compactAdvisor: { level: 'suggest', reason: 'payload-spike', hitRate: 0.82, spikeTokens: 64000 },
+  };
+  await panelAdvisorPage.goto(base + '/');
+  await panelAdvisorPage.locator('#context-tab').click();
+  await panelAdvisorPage.locator('#context-advisor-pill').waitFor({ state: 'visible' });
+  assert.equal(await panelAdvisorPage.locator('#context-remaining').textContent(), '· 剩 152K');
+  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').textContent(), '建议压缩 · 单步暴涨 +64K');
+  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').getAttribute('data-level'), 'suggest');
+  sessions[cidA] = origCidA;
+  await panelAdvisorPage.close();
 
   // 8. Cold-start open(null) -> update(usage) initializes year/anchor cleanly with zero errors
   omitUsage = true;

@@ -1,5 +1,5 @@
 // Pure transforms. No credentials, prompts, or message text enter the public result.
-import { contextMetrics, formatModelName, quotaPoolForModel } from './context.mjs';
+import { compactAdvisorMetrics, contextMetrics, formatModelName, quotaPoolForModel } from './context.mjs';
 import { estimateTextTokens } from './trajectory-json.mjs';
 import { classifyRates, median, RATE_VERSION, RATE_REASONS } from './rate-quality.mjs';
 const TOOL_STEP_RE=/SEARCH_WEB|BROWSE|RUN_COMMAND|COMMAND|READ|WRITE|EDIT|CODE_ACTION|TOOL|MCP|LIST|GREP|VIEW|FIND|TERMINAL/i;
@@ -20,6 +20,11 @@ const isExitPlanModeStep=step=>{
   if(/EXIT_PLAN_MODE/.test(String(step?.type||'')))return true;
   if(String(step?.metadata?.toolCall?.name||'').trim()==='exit_plan_mode')return true;
   return Array.isArray(step?.plannerResponse?.toolCalls)&&step.plannerResponse.toolCalls.some(tc=>String(tc?.name||'').trim()==='exit_plan_mode');
+};
+const isCompactionStepRecord=step=>{
+  const typeText=String(step?.type||'');
+  return /COMPACTION|CONTEXT_COMPACTION/.test(typeText)||
+    (/CHECKPOINT/.test(typeText)&&(Boolean(step?.checkpoint)||/^\s*(?:\[?context (?:summary|compaction)\]?|conversation (?:summary|checkpoint)|checkpoint summary|# Resuming from a compaction|<CONTEXT_SUMMARY>)/i.test(step?.content?.prefix||step?.checkpoint?.sessionSummary||'')));
 };
 const hasPlanReviewMarker=step=>{
   if(!/USER_INPUT|SYSTEM_MESSAGE/.test(String(step?.type||'')))return false;
@@ -121,11 +126,16 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const stepTurns = new Int32Array(steps.length);
   const orchTurns = new Set();
   let curPhase = 0, curTurn = 0, phaseSwitchCount = 0, hasExitPlanMode = false, stepIdx = 0;
+  let lastCompactionIdx = -1, compactingInProgress = false;
   for (const s of steps) {
     const typeText = String(s?.type || '');
     const isUser = /USER_INPUT/.test(typeText);
     const isPlanReview = hasPlanReviewMarker(s);
     const isExitPlan = isExitPlanModeStep(s);
+    if (isCompactionStepRecord(s)) {
+      lastCompactionIdx = stepIdx;
+      if (/RUNNING/.test(String(s?.status || ''))) compactingInProgress = true;
+    }
     if (isExitPlan) {
       if (stepIdx < stepPhases.length) {
         stepPhases[stepIdx] = curPhase;
@@ -196,6 +206,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     model: '', models: new Set(), requests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, streamTokens: 0, streamSeconds: 0,
   }));
   let lastSettledContext = null, lastChatStepIdx = -1;
+  const activeRecentRequests = [];
   for (const [index, generator] of generators.entries()) {
     const chat = generator.chatModel;
     if (chat && Array.isArray(generator.stepIndices)) {
@@ -313,6 +324,11 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     if (builtInPlanner) hasBuiltInPlanner = true;
     if (builtInExecutor) hasBuiltInExecutor = true;
     const gStepIndices = Array.isArray(generator.stepIndices) ? generator.stepIndices : [];
+    const inActiveSegment = lastCompactionIdx < 0 || gStepIndices.some(si => Number.isInteger(si) && si > lastCompactionIdx);
+    if (inActiveSegment && input !== null && read !== null && write !== null && reqInput > 0) {
+      if (activeRecentRequests.length === 3) activeRecentRequests.shift();
+      activeRecentRequests.push({ input: reqInput, read: reqRead, model: modelKey });
+    }
     let inExecutorPhase = false, inPlannerPhase = false, inOrchTurn = false;
     for (const si of gStepIndices) {
       if (Number.isInteger(si) && si >= 0 && si < stepPhases.length) {
@@ -416,7 +432,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     ? latest.outputTokens / (latestTtftSeconds + latestDurationSeconds) : null;
   const prevQualifiedTps = lastQualified && typeof lastQualified.tps === 'number' && Number.isFinite(lastQualified.tps) ? lastQualified.tps : null;
   const prevQualifiedSameModel = Boolean(lastQualified && latest?.model && lastQualified.model === latest.model);
-  let rounds = 0, toolTotalCalls = 0, toolArgTokens = 0, lastCompactCmdIdx = -1, lastCompactionIdx = -1, compactingInProgress = false;
+  let rounds = 0, toolTotalCalls = 0, toolArgTokens = 0, lastCompactCmdIdx = -1;
   const stepBreakdown = { user: 0, planner: 0, tool: 0, compaction: 0, other: 0 };
   const toolIntervals = storage ? null : [];
   const toolMap = new Map();
@@ -429,12 +445,6 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       const isCompactCmd = /^\s*\/compact\b/i.test(s?.userInput?.userResponse || s?.userInput?.text || s?.content || '') ||
         (Array.isArray(s?.userInput?.items) && s.userInput.items.some(item => /^\s*\/compact\b/i.test(item?.text || '')));
       if (isCompactCmd) lastCompactCmdIdx = i;
-    }
-    const isCompactionStep = /COMPACTION|CONTEXT_COMPACTION/.test(typeText) ||
-      (/CHECKPOINT/.test(typeText) && (Boolean(s?.checkpoint) || /^\s*(?:\[?context (?:summary|compaction)\]?|conversation (?:summary|checkpoint)|checkpoint summary|# Resuming from a compaction|<CONTEXT_SUMMARY>)/i.test(s?.content?.prefix || s?.checkpoint?.sessionSummary || '')));
-    if (isCompactionStep) {
-      lastCompactionIdx = i;
-      if (/RUNNING/.test(String(s?.status || ''))) compactingInProgress = true;
     }
     const tc = s?.metadata?.toolCall;
     const isTool = TOOL_STEP_RE.test(typeText) || Boolean(tc);
@@ -511,10 +521,38 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const compactionState = compactingInProgress || (responseRunning && lastCompactCmdIdx >= 0 && lastCompactCmdIdx >= lastCompactionIdx && lastCompactCmdIdx > lastChatStepIdx)
     ? 'compacting'
     : (lastCompactionIdx >= 0 && lastCompactionIdx > lastChatStepIdx ? 'compacted' : 'idle');
+  const contextValue = (() => {
+    const lastCwm = lastChat?.chatStartMetadata?.contextWindowMetadata;
+    if (!lastCwm || typeof lastCwm !== 'object' || Array.isArray(lastCwm)) return null;
+    const lastMax = tokenCount(lastCwm.maxContextTokens);
+    const lastEst = tokenCount(lastCwm.estimatedTokensUsed);
+    const lastModelRaw = lastChat?.modelDisplayName || lastChat?.responseModel || String(lastChat?.model || '');
+    const lastSettled = settledUsageTokens(lastChat?.usage);
+    const sampledAt = lastChat?.chatStartMetadata?.createdAt;
+    if (lastMax > 0 && lastSettled !== null) {
+      return contextMetrics({ estimatedTokensUsed: lastSettled, maxContextTokens: lastMax }, { model: lastModelRaw, sampledAt, estimated: false });
+    }
+    const lastModelNorm = formatModelName(lastModelRaw) || '';
+    if (lastMax > 0 && lastSettled === null && lastEst !== null && lastSettledContext &&
+        lastSettledContext.maxTokens === lastMax && lastSettledContext.cwmEst !== null &&
+        lastEst >= lastSettledContext.cwmEst * 0.5 &&
+        (!lastSettledContext.model || !lastModelNorm || lastModelNorm === lastSettledContext.model)) {
+      const carried = tokenCount(lastSettledContext.usedTokens + Math.max(0, lastEst - lastSettledContext.cwmEst));
+      return contextMetrics({ estimatedTokensUsed: carried ?? lastEst, maxContextTokens: lastMax }, { model: lastModelRaw, sampledAt, estimated: true });
+    }
+    return contextMetrics(lastCwm, { model: lastModelRaw, sampledAt, estimated: true });
+  })();
+  const totalStepsCount = Number(response.numTotalSteps ?? steps.length);
+  const compactAdvisor = compactAdvisorMetrics({
+    context: contextValue,
+    compactionState,
+    activeRequests: activeRecentRequests,
+    hasPriorCompaction: lastCompactionIdx >= 0,
+  });
   return {
     source: 'Antigravity request metadata', status: response.status || null, compactionState,
     conversationId: trajectory.cascadeId || null,
-    steps: Number(response.numTotalSteps ?? steps.length), rounds, stepBreakdown,
+    steps: totalStepsCount, rounds, stepBreakdown,
     requests: ids.size, measuredRequests: acceptedCount, missingTiming, excludedTiming, rateWarnings, timingReasons, rateVersion: RATE_VERSION, counts,
     modelBreakdown, cacheMissSurges, cacheMissSurgeTokens, toolSummary, orchestrator,
     tokens:{...tokens,totalTokens,
@@ -529,27 +567,14 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     ttftSeconds: ttftMedianSeconds, ttftMedianSeconds, latestTtftSeconds,
     latestOutputTokens, latestDurationSeconds, latestE2eTps, prevQualifiedTps, prevQualifiedSameModel,
     model: latest?.model || null,
-    context: (() => {
-      const lastCwm = lastChat?.chatStartMetadata?.contextWindowMetadata;
-      if (!lastCwm || typeof lastCwm !== 'object' || Array.isArray(lastCwm)) return null;
-      const lastMax = tokenCount(lastCwm.maxContextTokens);
-      const lastEst = tokenCount(lastCwm.estimatedTokensUsed);
-      const lastModelRaw = lastChat?.modelDisplayName || lastChat?.responseModel || String(lastChat?.model || '');
-      const lastSettled = settledUsageTokens(lastChat?.usage);
-      const sampledAt = lastChat?.chatStartMetadata?.createdAt;
-      if (lastMax > 0 && lastSettled !== null) {
-        return contextMetrics({ estimatedTokensUsed: lastSettled, maxContextTokens: lastMax }, { model: lastModelRaw, sampledAt, estimated: false });
-      }
-      const lastModelNorm = formatModelName(lastModelRaw) || '';
-      if (lastMax > 0 && lastSettled === null && lastEst !== null && lastSettledContext &&
-          lastSettledContext.maxTokens === lastMax && lastSettledContext.cwmEst !== null &&
-          lastEst >= lastSettledContext.cwmEst * 0.5 &&
-          (!lastSettledContext.model || !lastModelNorm || lastModelNorm === lastSettledContext.model)) {
-        const carried = tokenCount(lastSettledContext.usedTokens + Math.max(0, lastEst - lastSettledContext.cwmEst));
-        return contextMetrics({ estimatedTokensUsed: carried ?? lastEst, maxContextTokens: lastMax }, { model: lastModelRaw, sampledAt, estimated: true });
-      }
-      return contextMetrics(lastCwm, { model: lastModelRaw, sampledAt, estimated: true });
-    })(),
+    context: contextValue,
+    compactAdvisor,
+    advisorState: {
+      activeRequests: activeRecentRequests,
+      hasPriorCompaction: lastCompactionIdx >= 0,
+      lastCompactionIdx,
+      totalSteps: totalStepsCount,
+    },
     turns: turnAcc.slice(-64).map(item => ({
       model: item.model || null,
       multiModel: item.models.size > 1,

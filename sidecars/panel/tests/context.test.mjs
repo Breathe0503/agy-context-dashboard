@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contextMetrics, safeContext, formatModelName, modelContextReference, modelContextCapacity, modelCompressionLimit, quotaPoolForModel, usageModelKey } from '../context.mjs';
+import { compactAdvisorMetrics, contextMetrics, safeCompactAdvisor, safeContext, formatModelName, modelContextReference, modelContextCapacity, modelCompressionLimit, quotaPoolForModel, usageModelKey } from '../context.mjs';
 import { trajectoryMetrics } from '../metrics.mjs';
-import { SessionHistory, safeMetrics } from '../history.mjs';
+import { DiskStatistics } from '../disk-statistics.mjs';
+import { SessionHistory, safeMetrics, reconcileMetrics } from '../history.mjs';
 import { MetricsStore } from '../store.mjs';
 
 const id='11111111-1111-1111-1111-111111111111',scope='a'.repeat(64);
@@ -374,4 +375,113 @@ test('compactionState tracks in-flight /compact and refreshes host context immed
  const snap2=await store.snapshot({conversationId:id,force:true,contextDetail:false});
  assert.equal(snap2.speed.compactionState,'compacted');
  assert.equal(snap2.speed.context.usedTokens,32000,'host stream updates context immediately after compaction without waiting for contextDetail or next turn');
+ assert.equal(snap2.speed.compactAdvisor.level,'none','advisor stays silent right after compaction before new turns arrive');
+});
+
+test('compactAdvisorMetrics enforces 4 calibrated tiers, cross-compaction isolation, and DiskStatistics parity',async t=>{
+ const cid='44444444-4444-4444-8444-444444444444';
+ const ctx=(used,max=256000)=>contextMetrics({estimatedTokensUsed:used,maxContextTokens:max},{model:'Gemini 4 Argon (High)',estimated:false});
+
+ // 1. Silent < 50% and during non-idle compaction states
+ assert.equal(compactAdvisorMetrics({context:ctx(100000,256000),activeRequests:[{input:90000,read:85000},{input:100000,read:95000}]}).level,'none');
+ assert.equal(compactAdvisorMetrics({context:ctx(230000,256000),compactionState:'compacting',activeRequests:[{input:220000,read:0},{input:230000,read:0}]}).level,'none');
+ assert.equal(compactAdvisorMetrics({context:ctx(230000,256000),compactionState:'compacted',activeRequests:[{input:220000,read:0},{input:230000,read:0}]}).level,'none');
+
+ // 2. Green hold: 50-84% with >= 90% warm cache and no waste events
+ const hold=compactAdvisorMetrics({context:ctx(153600,256000),activeRequests:[{input:140000,read:132000,model:'Gemini 4 Argon (High)'},{input:153600,read:148000,model:'Gemini 4 Argon (High)'}]});
+ assert.equal(hold.level,'hold');
+ assert.equal(hold.reason,'warm-cache');
+ assert.ok(hold.hitRate>=0.95);
+
+ // 3. Yellow suggest: cache-reset including 35K system-base residual cacheRead, and auto-clear back to hold once warm cache returns
+ const resetBase=compactAdvisorMetrics({
+  context:ctx(200000,256000),
+  activeRequests:[
+   {input:190000,read:182000,model:'Gemini 4 Argon (High)'},
+   {input:200000,read:35000,model:'Gemini 4 Argon (High)'},
+  ],
+ });
+ assert.equal(resetBase.level,'suggest');
+ assert.equal(resetBase.reason,'cache-reset');
+
+ const recovered=compactAdvisorMetrics({
+  context:ctx(205000,256000),
+  activeRequests:[
+   {input:190000,read:182000,model:'Gemini 4 Argon (High)'},
+   {input:200000,read:35000,model:'Gemini 4 Argon (High)'},
+   {input:205000,read:196800,model:'Gemini 4 Argon (High)'},
+  ],
+ });
+ assert.equal(recovered.level,'none','recent 2-req blended hitRate is still <90% right after recovery, not stuck in suggest');
+
+ // 4. Yellow suggest: cross-model cold start and payload spike
+ const switched=compactAdvisorMetrics({
+  context:ctx(180000,256000),
+  activeRequests:[
+   {input:172000,read:160000,model:'Orchestrator (Neon)'},
+   {input:180000,read:0,model:'Gemini 4 Hydrogen (Orchestrator)'},
+  ],
+ });
+ assert.equal(switched.level,'suggest');
+ assert.equal(switched.reason,'model-switch');
+
+ const spiked=compactAdvisorMetrics({
+  context:ctx(360000,512000),
+  activeRequests:[
+   {input:295000,read:285000,model:'Gemini 4 Hydrogen (High)'},
+   {input:360000,read:285000,model:'Gemini 4 Hydrogen (High)'},
+  ],
+ });
+ assert.equal(spiked.level,'suggest');
+ assert.equal(spiked.reason,'payload-spike');
+ assert.equal(spiked.spikeTokens,65000);
+
+ // 5. Red urgent: >= 85% across 256K / 512K / 840K windows
+ for (const [used,max] of [[220000,256000],[440000,512000],[720000,840000]]) {
+  const u=compactAdvisorMetrics({context:ctx(used,max),activeRequests:[{input:used-5000,read:used-10000},{input:used,read:used-5000}]});
+  assert.equal(u.level,'urgent');
+  assert.equal(u.reason,'near-limit');
+ }
+
+ // 6. Pre-compaction cache misses do not leak across CHECKPOINT/COMPACTION boundary & DiskStatistics matches trajectoryMetrics
+ const trajectory={
+  cascadeId:cid,
+  steps:[
+   {type:'CORTEX_STEP_TYPE_USER_INPUT',userInput:{userResponse:'start'}},
+   {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+   {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+   {type:'CORTEX_STEP_TYPE_COMPACTION',status:'CORTEX_STEP_STATUS_DONE'},
+   {type:'CORTEX_STEP_TYPE_USER_INPUT',userInput:{userResponse:'continue'}},
+   {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+   {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+  ],
+  generatorMetadata:[
+   {stepIndices:[1],chatModel:{modelDisplayName:'Gemini 4 Hydrogen (High)',usage:{messageId:'g1',inputTokens:'200000',cacheReadTokens:'0',outputTokens:'200',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:200000,maxContextTokens:512000}}}},
+   {stepIndices:[2],chatModel:{modelDisplayName:'Gemini 4 Hydrogen (High)',usage:{messageId:'g2',inputTokens:'380000',cacheReadTokens:'0',outputTokens:'200',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:380000,maxContextTokens:512000}}}},
+   {stepIndices:[5],chatModel:{modelDisplayName:'Gemini 4 Hydrogen (High)',usage:{messageId:'g3',inputTokens:'290000',cacheReadTokens:'0',outputTokens:'200',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:290000,maxContextTokens:512000}}}},
+   {stepIndices:[6],chatModel:{modelDisplayName:'Gemini 4 Hydrogen (High)',usage:{messageId:'g4',inputTokens:'12000',cacheReadTokens:'290000',outputTokens:'200',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:302000,maxContextTokens:512000}}}},
+  ],
+ };
+ const direct=trajectoryMetrics({status:'CASCADE_RUN_STATUS_IDLE',trajectory});
+ assert.equal(direct.compactAdvisor.level,'hold','post-compaction active segment has warm cache and ignores pre-compaction misses');
+
+ const dir=await mkdtemp(join(tmpdir(),'ag-disk-advisor-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const ds=new DiskStatistics({file:join(dir,'stats.sqlite'),conversationId:cid});
+ try {
+  trajectory.steps.forEach((s,i)=>ds.addStep(i,s));
+  trajectory.generatorMetadata.forEach((g,i)=>ds.addGenerator(i,g));
+  const disk=ds.finish({status:'CASCADE_RUN_STATUS_IDLE',numTotalSteps:trajectory.steps.length,numTotalGeneratorMetadata:trajectory.generatorMetadata.length});
+  assert.deepEqual(disk.metrics.compactAdvisor,direct.compactAdvisor);
+ } finally {
+  ds.close();
+ }
+
+ // 7. safeCompactAdvisor & SessionHistory sanitization + post-compaction non-resurrection
+ assert.equal(safeCompactAdvisor({level:'suggest',reason:'bad-reason',hitRate:0.5}),null);
+ assert.equal(safeCompactAdvisor({level:'urgent',reason:'near-limit',hitRate:99,spikeTokens:123}).hitRate,null);
+ const cleanSaved=safeMetrics({...direct,compactAdvisor:{level:'suggest',reason:'cache-reset',hitRate:0.4,extra:'secret'},advisorState:{activeRequests:[{input:1}]}},cid);
+ assert.deepEqual(cleanSaved.compactAdvisor,{level:'suggest',reason:'cache-reset',hitRate:0.4,spikeTokens:null});
+ assert.equal(cleanSaved.advisorState,undefined,'transient advisorState is never persisted to disk');
+ const reconciled=reconcileMetrics(cleanSaved,{...direct,requests:1,counts:{output:50},context:ctx(40000,512000),compactAdvisor:{level:'none',reason:null,hitRate:null,spikeTokens:null}},'2026-11-30T00:00:00Z');
+ assert.equal(reconciled.compactAdvisor.level,'none','reconcileMetrics never resurrects pre-compaction advisor state');
 });
