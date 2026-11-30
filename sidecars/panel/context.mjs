@@ -212,7 +212,7 @@ export function compactAdvisorMetrics({ context = null, compactionState = 'idle'
     return { level: 'none', reason: null, hitRate: null, spikeTokens: null };
   }
   const hitRate = computeRecentHitRate(reqs);
-  if (context.usedFraction >= 0.85) {
+  if (context.usedFraction >= 0.88) {
     return { level: 'urgent', reason: 'near-limit', hitRate, spikeTokens: null };
   }
   if (context.usedFraction < 0.50 || reqs.length < 2) {

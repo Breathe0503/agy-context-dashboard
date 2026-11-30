@@ -27,7 +27,7 @@ function refreshCompactAdvisor(speed, contextOverride = null) {
     if (speed?.compactionState && speed.compactionState !== 'idle') {
       return { level: 'none', reason: null, hitRate: null, spikeTokens: null };
     }
-    if (typeof ctx.usedFraction === 'number' && ctx.usedFraction >= 0.85) {
+    if (typeof ctx.usedFraction === 'number' && ctx.usedFraction >= 0.88) {
       return { level: 'urgent', reason: 'near-limit', hitRate: speed?.compactAdvisor?.hitRate ?? null, spikeTokens: null };
     }
     return speed?.compactAdvisor ?? null;

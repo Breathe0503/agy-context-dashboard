@@ -43,6 +43,29 @@ module.exports = function installAgPulseInlineWidget() {
   });
   let compositionView=localGet('ag-pulse-composition-view')==='bar'?'bar':'list';
   let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
+  const shownCompactBubbles=new Map();
+  const compactBubbleEntry=(conv,compactions,usedTokens,compactionState)=>{
+    if(!conv)return null;
+    let entry=shownCompactBubbles.get(conv);
+    if(!entry){
+      if(shownCompactBubbles.size>=48)shownCompactBubbles.delete(shownCompactBubbles.keys().next().value);
+      entry={compactions:compactions??null,peakTokens:usedTokens||0,shown:new Set()};
+      shownCompactBubbles.set(conv,entry);
+      return entry;
+    }
+    const compacted=compactionState==='compacted'
+      ||(entry.compactions!==null&&compactions!==null&&compactions>entry.compactions)
+      ||(entry.peakTokens>=80000&&usedTokens>0&&usedTokens<entry.peakTokens*0.65);
+    if(compacted){
+      entry.shown.clear();
+      entry.peakTokens=usedTokens||0;
+      entry.compactions=compactions??entry.compactions;
+    }else{
+      if(entry.compactions===null&&compactions!==null)entry.compactions=compactions;
+      if(usedTokens>entry.peakTokens)entry.peakTokens=usedTokens;
+    }
+    return entry;
+  };
   const setCompositionView=next=>{
     const normalized=next==='bar'?'bar':'list';
     if(compositionView===normalized)return;
@@ -528,6 +551,7 @@ module.exports = function installAgPulseInlineWidget() {
   let refreshRequest=null,manualRequest=null,hoverQuotaRequest=null,lastQuotaHoverAt=0,requestEpoch=0,scopeRequestEpoch=0;
   let composer=null,usageDashboard=null,updateMenu=null;
   let remoteSessionNote=null,languageRow=null,settingsDialog=null,settingsOpen=false,settingsTrigger=null,settingsHighlightTimer=0,saveNote=null,lastBarLayoutSig='',lastFooterHost='context',lastSettingsSig='',draggingChipId=null;
+  let bubbleTimer=0,bubbleHovered=false,activeBubbleId=null,lastBubbleState=null,observedEditor=null;
   let stickyRemoteHost=null;
   const detectRemoteHost=()=>{
     if(surface&&typeof surface.remoteHost==='function'){
@@ -1137,10 +1161,29 @@ module.exports = function installAgPulseInlineWidget() {
     if(renderNow&&data)render();
     return hadValue;
   }
+  const onEditorActivity=e=>{
+    if(!activeBubbleId)return;
+    if(e.type==='keydown'&&['Shift','Control','Alt','Meta','CapsLock','Escape','Tab'].includes(e.key))return;
+    closeCompactBubble();
+  };
+  const detachEditorObserver=()=>{
+    if(!observedEditor)return;
+    observedEditor.removeEventListener('input',onEditorActivity);
+    observedEditor.removeEventListener('keydown',onEditorActivity);
+    observedEditor=null;
+  };
   function observeComposer(){
     resizeObserver?.disconnect();
     resizeObserver??=new ResizeObserver(scheduleLayout);
     for(const element of new Set([node,composer.row,composer.row.parentElement,composer.branch,composer.editor]))resizeObserver.observe(element);
+    if(observedEditor!==composer.editor){
+      detachEditorObserver();
+      observedEditor=composer.editor||null;
+      if(observedEditor){
+        observedEditor.addEventListener('input',onEditorActivity);
+        observedEditor.addEventListener('keydown',onEditorActivity);
+      }
+    }
     modelObserver?.disconnect();
     const targets=new Set([composer.row,composer.model].filter(Boolean));
     if(targets.size){
@@ -1178,6 +1221,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function show(name){
     if(disposed||instDisposed||parked||!node?.isConnected||changingCards||usageDashboard?.isOpen||node.dataset.layout==='blocked')return;
+    closeCompactBubble();
     for(const other of instances){if(other.node!==node)other.hide();other.closeSettings?.({restoreFocus:false});}
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
     clearTimeout(hoverTimer);hoverTimer=null;
@@ -1276,6 +1320,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function position(){
     positionGuide();
+    positionCompactBubble();
     positionSettings();
     updateMenu?.position?.();
     usageDashboard?.position?.();
@@ -1307,6 +1352,70 @@ module.exports = function installAgPulseInlineWidget() {
     style(tip,'max-height',`${Math.max(80,useAbove?above:below)}px`);
     style(tip,'top',`${Math.max(12,useAbove?rect.top-tip.offsetHeight-10:rect.bottom+10)}px`);
     attribute(tip,'data-side',useAbove?'above':'below');
+  }
+  function clearBubbleTimer(){
+    clearTimeout(bubbleTimer);bubbleTimer=0;
+  }
+  function closeCompactBubble(){
+    clearBubbleTimer();
+    bubbleHovered=false;
+    activeBubbleId=null;
+    const bubble=$('compact-bubble');
+    if(bubble&&!bubble.hidden)cardVisibility(bubble,false);
+  }
+  function scheduleBubbleAutoHide(ms=8000){
+    clearBubbleTimer();
+    if(!activeBubbleId||bubbleHovered)return;
+    bubbleTimer=setTimeout(()=>{bubbleTimer=0;if(!disposed&&!instDisposed)closeCompactBubble();},ms);
+  }
+  function positionCompactBubble(){
+    const bubble=$('compact-bubble'),button=root?.querySelector('[data-card="context"]');
+    if(!bubble||bubble.hidden||!button)return;
+    const bounds=paneBounds(),availW=Math.max(0,bounds.right-bounds.left);
+    const rect=button.getBoundingClientRect();
+    if(rect.width<=0||rect.height<=0)return;
+    const maxW=Math.max(160,Math.min(308,availW-24));
+    style(bubble,'width','max-content');
+    style(bubble,'max-width',`${maxW}px`);
+    const bw=bubble.offsetWidth||maxW;
+    const left=Math.max(bounds.left+12,Math.min(bounds.right-bw-12,rect.left+rect.width/2-bw/2));
+    style(bubble,'left',`${left}px`);
+    style(bubble,'--bubble-anchor',`${Math.max(16,Math.min(bw-16,rect.left+rect.width/2-left))}px`);
+    const bh=bubble.offsetHeight||32,above=rect.top-20,below=innerHeight-rect.bottom-20,useAbove=bh<=above||above>=below;
+    style(bubble,'top',`${Math.max(12,useAbove?rect.top-bh-9:rect.bottom+9)}px`);
+    attribute(bubble,'data-side',useAbove?'above':'below');
+  }
+  function syncCompactBubble(){
+    const bubble=$('compact-bubble');
+    if(!bubble||!lastBubbleState){closeCompactBubble();return;}
+    const {advisorCopy,canCompact,isRunningTurn,isCompacting,compactions,usedTokens,compactionState,hiddenContext}=lastBubbleState;
+    const conv=lastConversation||conversationId();
+    const entry=compactBubbleEntry(conv,compactions,usedTokens,compactionState);
+    const draftLen=(composer?.editor?.textContent||'').replace(/\u200B/g,'').trim().length;
+    const guideOpen=$('language-guide')?.hidden===false;
+    const surfaceReady=Boolean(conv)&&!disposed&&!instDisposed&&!parked&&isPrimary&&Boolean(node?.isConnected)&&['main','ide'].includes(composer?.kind)&&node.dataset.layout==='ready'&&node.style.visibility!=='hidden'&&!hiddenContext&&!cardName&&!settingsOpen&&!usageDashboard?.isOpen&&!guideOpen&&canCompact&&!isRunningTurn&&!isCompacting&&draftLen===0;
+    const key=advisorCopy?.bubbleKey||null;
+    if(!entry||!key||!surfaceReady){closeCompactBubble();return;}
+    const id=`${conv}:${key}`;
+    const alreadyActive=activeBubbleId===id&&!bubble.hidden;
+    if(!alreadyActive&&entry.shown.has(key)){closeCompactBubble();return;}
+    entry.shown.add(key);
+    if(key==='urgent')entry.shown.add('suggest');
+    attribute(bubble,'data-level',advisorCopy.level);
+    text('compact-bubble-text',advisorCopy.bubbleText);
+    text('compact-bubble-act',t('contextCompactBtn'));
+    attribute($('compact-bubble-act'),'title',t('contextCompactBtnTitle'));
+    attribute($('compact-bubble-close'),'aria-label',t('advisorBubbleDismiss'));
+    attribute($('compact-bubble-close'),'title',t('advisorBubbleDismiss'));
+    activeBubbleId=id;
+    if(!alreadyActive){
+      cardVisibility(bubble,true);
+      scheduleBubbleAutoHide(8000);
+      positionCompactBubble();
+      bubble.animate?.([{opacity:0,transform:`translateY(${bubble.dataset.side==='above'?'4':'-4'}px)`},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'cubic-bezier(0.23,1,0.32,1)'});
+    }else{
+      positionCompactBubble();
+    }
   }
   function positionSettings(){
     if(!settingsOpen||!settingsDialog||settingsDialog.hidden||!root)return;
@@ -1344,6 +1453,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('guide-close').disabled=guideSaving;
     positionGuide();
     if(entering)tip.animate([{opacity:0,transform:`translateY(${tip.dataset.side==='above'?'4':'-4'}px)`},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'cubic-bezier(0.23,1,0.32,1)'});
+    syncCompactBubble();
   }
   async function dismissGuide(){
     if(guideSaving)return;guideSaving=true;guideError=false;updateGuide();
@@ -1353,6 +1463,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function park(){
     if(composer?.kind)parkedKind=composer.kind;
+    closeCompactBubble();detachEditorObserver();
     stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;resizeObserver?.disconnect();modelObserver?.disconnect();
     if(!node)return;
     parked=true;hide();node.dataset.layout='blocked';
@@ -1361,7 +1472,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function dispose(){
     instDisposed=true;requestEpoch++;pending=false;refreshRequest=null;manualRequest=null;hoverQuotaRequest=null;
-    clearTimeout(hoverTimer);clearTimeout(openTimer);stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
+    clearTimeout(hoverTimer);clearTimeout(openTimer);closeCompactBubble();detachEditorObserver();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
     resizeObserver?.disconnect();modelObserver?.disconnect();themeController?.dispose();hide();
     usageDashboard?.dispose();usageDashboard=null;updateMenu?.dispose();updateMenu=null;themeController=null;
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
@@ -1414,6 +1525,8 @@ module.exports = function installAgPulseInlineWidget() {
       [data-card=cache]>svg:first-child,[data-card=cache] .cache-total{color:var(--pulse-bar-token,inherit)}
       [data-card=quota] .ring-arc{stroke:var(--pulse-bar-quota,var(--pulse-quota-accent,var(--pulse-accent)))}[data-card=quota] .quota-text{color:var(--pulse-bar-quota,inherit)}
       [data-card=context] #context-percent,[data-card=context] .context-label{color:var(--pulse-bar-context,inherit)}
+      [data-card=context][data-alert=warning] #context-percent,[data-card=context][data-alert=warning] .context-label{color:var(--pulse-warning)}
+      [data-card=context][data-alert=danger] #context-percent,[data-card=context][data-alert=danger] .context-label{color:var(--pulse-danger)}
       :host(.icons-only) .bar{gap:3px}:host(.narrow) .bar{gap:1px}
       .card{position:fixed;inset:auto;margin:0;z-index:2147483000;padding:11px 14px;border-radius:12px;background:var(--pulse-card);box-shadow:0 6px 20px var(--pulse-shadow);border:1px solid var(--pulse-border);color:var(--pulse-foreground);font-size:12px}.card::backdrop{background:transparent;pointer-events:none}.card[hidden]{display:none}dl{margin:0}dl>[hidden]{display:none}
       .heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:7px;border-bottom:1px solid var(--pulse-separator);font-weight:600;font-size:11px}.heading>span{display:flex;align-items:center;gap:6px}.hero-label{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--pulse-muted)}.tag{font-size:11px;font-weight:400;color:var(--pulse-muted);white-space:nowrap}.heading .tag{max-width:52%;overflow:hidden;text-overflow:ellipsis}.tag:empty{display:none}
@@ -1572,6 +1685,25 @@ module.exports = function installAgPulseInlineWidget() {
       #guide-open{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:calc(100% + 8px);margin:5px -4px -3px;padding:4px;line-height:16px}
       #guide-open>span{display:grid;gap:1px}#guide-open span[lang]{font-size:11px;color:var(--pulse-muted)}#guide-open svg{width:14px;height:14px;flex:none}
       #guide-save-note:empty,#language-save-note:empty{display:none}#guide-save-note,#language-save-note{color:var(--pulse-warning)}
+      .compact-bubble{position:fixed;inset:auto;margin:0;padding:5px 7px 5px 9px;border:1px solid var(--pulse-border);border-radius:9px;background:var(--pulse-card);color:var(--pulse-foreground);box-shadow:0 6px 18px var(--pulse-shadow);font-size:11px;line-height:15px;z-index:2147483000;display:flex;align-items:center;gap:6px;overflow:visible}
+      .compact-bubble[hidden]{display:none!important}.compact-bubble::backdrop{background:transparent;pointer-events:none}
+      .compact-bubble[data-level=suggest]{border-color:color-mix(in srgb,var(--pulse-warning) 45%,var(--pulse-border))}
+      .compact-bubble[data-level=urgent]{border-color:color-mix(in srgb,var(--pulse-danger) 55%,var(--pulse-border))}
+      .compact-bubble::after{content:'';position:absolute;left:calc(var(--bubble-anchor,24px) - 4px);width:7px;height:7px;transform:rotate(45deg);background:var(--pulse-card);pointer-events:none}
+      .compact-bubble[data-side=above]::after{bottom:-4px;border-right:1px solid var(--pulse-border);border-bottom:1px solid var(--pulse-border)}
+      .compact-bubble[data-side=below]::after{top:-4px;border-left:1px solid var(--pulse-border);border-top:1px solid var(--pulse-border)}
+      .compact-bubble[data-level=suggest][data-side=above]::after{border-right-color:color-mix(in srgb,var(--pulse-warning) 45%,var(--pulse-border));border-bottom-color:color-mix(in srgb,var(--pulse-warning) 45%,var(--pulse-border))}
+      .compact-bubble[data-level=suggest][data-side=below]::after{border-left-color:color-mix(in srgb,var(--pulse-warning) 45%,var(--pulse-border));border-top-color:color-mix(in srgb,var(--pulse-warning) 45%,var(--pulse-border))}
+      .compact-bubble[data-level=urgent][data-side=above]::after{border-right-color:color-mix(in srgb,var(--pulse-danger) 55%,var(--pulse-border));border-bottom-color:color-mix(in srgb,var(--pulse-danger) 55%,var(--pulse-border))}
+      .compact-bubble[data-level=urgent][data-side=below]::after{border-left-color:color-mix(in srgb,var(--pulse-danger) 55%,var(--pulse-border));border-top-color:color-mix(in srgb,var(--pulse-danger) 55%,var(--pulse-border))}
+      .compact-bubble-dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--pulse-warning)}
+      .compact-bubble[data-level=urgent] .compact-bubble-dot{background:var(--pulse-danger)}
+      .compact-bubble-text{flex:1 1 auto;min-width:0;color:var(--pulse-foreground);font-weight:500}
+      .compact-bubble-act{flex:none;border:1px solid color-mix(in srgb,var(--pulse-warning) 42%,var(--pulse-border));border-radius:5px;background:color-mix(in srgb,var(--pulse-warning) 14%,transparent);color:var(--pulse-warning);padding:2px 8px;font-size:10.5px;font-weight:600;line-height:14px;white-space:nowrap;transition:background-color 140ms ease,transform 120ms ease}
+      .compact-bubble[data-level=urgent] .compact-bubble-act{border-color:color-mix(in srgb,var(--pulse-danger) 48%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-danger) 16%,transparent);color:var(--pulse-danger)}
+      .compact-bubble-act:hover{background:color-mix(in srgb,var(--pulse-warning) 24%,transparent)}.compact-bubble[data-level=urgent] .compact-bubble-act:hover{background:color-mix(in srgb,var(--pulse-danger) 26%,transparent)}
+      .compact-bubble-close{flex:none;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--pulse-muted);font-size:13px;line-height:1;transition:background-color 140ms ease,color 140ms ease}
+      .compact-bubble-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .heading.speed-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label toggle" "rate trail";align-items:end;column-gap:10px;row-gap:2px}.speed-hero-main{display:contents}.speed-hero-label{grid-area:label;align-self:center}.speed-hero-rate-wrap{grid-area:rate;min-width:0}
       .heading.speed-hero svg.dashboard-speed-trail{grid-area:trail;justify-self:end;width:120px;height:46px;max-width:none;flex:none}
       .style-toggle{grid-area:toggle;justify-self:end;align-self:center;display:inline-flex;gap:1px;padding:2px;border-radius:6px;background:var(--pulse-control)}
@@ -1672,6 +1804,14 @@ module.exports = function installAgPulseInlineWidget() {
     if(typeof HTMLElement.prototype.showPopover==='function')for(const card of root.querySelectorAll('.card'))card.setAttribute('popover','manual');
     if(typeof settingsDialog.showPopover==='function')settingsDialog.setAttribute('popover','manual');
     if(typeof guide.showPopover==='function')guide.setAttribute('popover','manual');
+    const compactBubble=document.createElement('section');compactBubble.className='compact-bubble';compactBubble.id='compact-bubble';compactBubble.hidden=true;compactBubble.setAttribute('role','status');compactBubble.setAttribute('aria-live','polite');
+    setMarkup(compactBubble,'<i class="compact-bubble-dot" aria-hidden="true"></i><span class="compact-bubble-text" id="compact-bubble-text"></span><button type="button" class="compact-bubble-act" id="compact-bubble-act"></button><button type="button" class="compact-bubble-close" id="compact-bubble-close" aria-label="Dismiss">×</button>');
+    root.append(compactBubble);
+    if(typeof compactBubble.showPopover==='function')compactBubble.setAttribute('popover','manual');
+    $('compact-bubble-act')?.addEventListener('click',()=>{closeCompactBubble();void triggerCompact();});
+    $('compact-bubble-close')?.addEventListener('click',()=>closeCompactBubble());
+    compactBubble.addEventListener('pointerenter',()=>{bubbleHovered=true;clearBubbleTimer();});
+    compactBubble.addEventListener('pointerleave',()=>{bubbleHovered=false;if(activeBubbleId)scheduleBubbleAutoHide(2500);});
     themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
     themeController.setThemeMode?.(themeModePref.value);
     themeController.setBarColors?.(barColorsPref.colors);
@@ -1810,6 +1950,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(!settingsDialog)return;
     settingsTrigger=trigger||root?.activeElement||null;
     for(const other of instances){if(other.node!==node)other.hide();other.closeSettings?.({restoreFocus:false});}
+    closeCompactBubble();
     hide();
     lastSettingsSig='';
     settingsOpen=true;
@@ -2090,7 +2231,9 @@ module.exports = function installAgPulseInlineWidget() {
     if(isCompacting&&!compactPollTimer){compactPollTimer=setTimeout(()=>{compactPollTimer=0;if(!disposed&&!instDisposed&&node?.isConnected)void refresh(true);},1200);}
     else if(!isCompacting&&compactPollTimer){clearTimeout(compactPollTimer);compactPollTimer=0;}
     const ringColor=isCompacting?'var(--pulse-accent)':!hasCapacity?'var(--pulse-bar-context,var(--pulse-ring))':context.usedFraction>=0.9?'var(--pulse-danger)':context.usedFraction>=0.75?'var(--pulse-warning)':'var(--pulse-bar-context,var(--pulse-ring))';
-    hidden(root.querySelector('[data-card="context"]'),hiddenSet.has('context'));
+    const ctxChip=root.querySelector('[data-card="context"]');
+    hidden(ctxChip,hiddenSet.has('context'));
+    attribute(ctxChip,'data-alert',isCompacting||!hasCapacity?null:context.usedFraction>=0.9?'danger':context.usedFraction>=0.75?'warning':null);
     const empty=(surface&&!surface.useSharedComposer?surface.conversationState?.(composer).status==='new':composer?.kind==='main'&&(!lastConversation||(!speed?.requests&&!speed?.steps&&!hasCapacity)))&&data.connection==='live'&&!data.sessionError&&!collectionActive;
     text('context-percent',isCompacting?t('contextCompactingChip'):hasCapacity?`${contextPct}%`:'—');
     style($('context-ring'),'--used-angle',`${hasCapacity?Math.min(1,context.usedFraction)*360:0}deg`);
@@ -2175,8 +2318,8 @@ module.exports = function installAgPulseInlineWidget() {
     }
     const compactBtn=$('context-compact-btn');
     const canCompact=roundCount!==null&&Boolean(composer?.editor?.isConnected);
+    const isRunningTurn=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
     if(compactBtn){
-      const isRunningTurn=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
       hidden(compactBtn,!canCompact);
       compactBtn.disabled=!canCompact||isRunningTurn||isCompacting;
       attribute(compactBtn,'data-compacting',isCompacting?'true':null);
@@ -2185,6 +2328,8 @@ module.exports = function installAgPulseInlineWidget() {
       attribute(compactBtn,'title',isCompacting?t('contextCompacting'):advisorCopy?.title?`${t('contextCompactBtnTitle')}\n${advisorCopy.title}`:t('contextCompactBtnTitle'));
     }
     hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(compactions!==null&&compactions>0)&&!hasBloat&&!showAdvisorPill);
+    lastBubbleState={advisorCopy,canCompact,isRunningTurn,isCompacting,compactions,usedTokens:context?.usedTokens??0,compactionState:speed?.compactionState||'idle',hiddenContext:hiddenSet.has('context')};
+    syncCompactBubble();
     if(stepsDrawer){
       const showDrawer=canExpandSteps&&stepsDrawerOpen;
       hidden(stepsDrawer,!showDrawer);
@@ -2266,7 +2411,6 @@ module.exports = function installAgPulseInlineWidget() {
     const hasUpdate=!updateSuppressed&&Boolean(updateMenuState?.state==='available'||passiveAvail);
     const updateVer=(updateMenuState?.state==='available'?updateMenuState.latestVersion:passiveVer)||null;
     updateMenu?.syncHint?.({available:hasUpdate,latestVersion:updateVer});
-    const ctxChip=root.querySelector('[data-card="context"]');
     if(ctxChip){
       const ctxMode=barPrefs.contextChipMode;
       attribute(ctxChip,'data-ctx-mode',ctxMode);
@@ -2994,6 +3138,7 @@ module.exports = function installAgPulseInlineWidget() {
     const baseUsedTokens=data?.speed?.context?.usedTokens??null;
     const conv=conversationId();
     try{
+      closeCompactBubble();
       hide();
       editor.focus();
       try{
@@ -3074,7 +3219,7 @@ module.exports = function installAgPulseInlineWidget() {
     get usageDashboard(){return usageDashboard;},
     get parked(){return parked;},
     get parkedKind(){return parkedKind;},
-    mountTo,park,dispose,hide,fit,tick,position,updateGuide,stopDensityMotion,
+    mountTo,park,dispose,hide,closeCompactBubble,fit,tick,position,updateGuide,stopDensityMotion,
     get isSettingsOpen(){return settingsOpen;},
     closeSettings:closeSettingsModal,
     setPrimary(flag,id){
@@ -3166,7 +3311,7 @@ module.exports = function installAgPulseInlineWidget() {
   const scheduleTurnFooters=()=>{if(turnFooterTimer)return;turnFooterTimer=setTimeout(()=>{turnFooterTimer=0;if(!disposed)for(const inst of instances)if(inst.isPrimary)inst.syncTurnFooters?.();},200);};
   const isInsideActiveEditor=target=>target instanceof Node&&instances.some(inst=>!inst.parked&&inst.composer?.editor&&target!==inst.composer.editor&&inst.composer.editor.contains(target));
   const observer=new MutationObserver(records=>{if(records.some(record=>!isOwnNode(record.target)&&!isInsideActiveEditor(record.target))){scheduleLayout();if(turnFooter.enabled)scheduleTurnFooters();}});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','inert','data-cascade-id','data-testid','data-tooltip-id','aria-label','role','contenteditable']});
-  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide();if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer-settings]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.closeSettings?.({restoreFocus:false});}};
+  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.closeCompactBubble?.();inst.hide();if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer-settings]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.closeSettings?.({restoreFocus:false});}};
   const onFocus=e=>{if(!instances.length||!e.composedPath().some(isOwnNode))scheduleLayout();};
   const onMotionChange=()=>{for(const inst of instances)inst.stopDensityMotion();};
   document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPointer);document.addEventListener('focusin',onFocus);

@@ -436,8 +436,9 @@ test('compactAdvisorMetrics enforces 4 calibrated tiers, cross-compaction isolat
  assert.equal(spiked.reason,'payload-spike');
  assert.equal(spiked.spikeTokens,65000);
 
- // 5. Red urgent: >= 85% across 256K / 512K / 840K windows
- for (const [used,max] of [[220000,256000],[440000,512000],[720000,840000]]) {
+ // 5. Red urgent: >= 88% across 256K / 512K / 840K windows (85.9% with warm cache stays hold)
+ assert.equal(compactAdvisorMetrics({context:ctx(440000,512000),activeRequests:[{input:435000,read:430000},{input:440000,read:435000}]}).level,'hold');
+ for (const [used,max] of [[228000,256000],[455000,512000],[745000,840000]]) {
   const u=compactAdvisorMetrics({context:ctx(used,max),activeRequests:[{input:used-5000,read:used-10000},{input:used,read:used-5000}]});
   assert.equal(u.level,'urgent');
   assert.equal(u.reason,'near-limit');
