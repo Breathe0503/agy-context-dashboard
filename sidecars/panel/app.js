@@ -1663,7 +1663,7 @@ function render() {
       bloatPill.title=bloatWarnings.map(w=>t('bloatWarningLine',{tool:w.tool,step:w.stepIndex,tokens:compact(w.tokens)})).join('\n');
     }else bloatPill.removeAttribute('data-critical');
   }
-  const showAdvisorPill=Boolean(advisorCopy?.showPill);
+  const showAdvisorPill=snapshot?.preferences?.compactAdvisor!==false&&Boolean(advisorCopy?.showPill);
   const advisorPill=$('context-advisor-pill');
   if(advisorPill){
     hidden('context-advisor-pill',!showAdvisorPill);

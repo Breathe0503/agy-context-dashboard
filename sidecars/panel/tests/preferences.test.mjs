@@ -245,3 +245,22 @@ test('quotaFetch is omitted when unset, defaults to true, validates booleans and
   fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
   ctrl.dispose();
 });
+
+test('compactAdvisor is omitted when unset, defaults to true, validates booleans and syncs controller',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeCompactAdvisor(undefined),true);assert.equal(language.normalizeCompactAdvisor(false),false);assert.equal(language.normalizeCompactAdvisor('no'),true);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'compactAdvisor'),false);
+  await store.set({compactAdvisor:false});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,false);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({compactAdvisor:true});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,true);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{compactAdvisor:'false'},{compactAdvisor:0},{compactAdvisor:null},{compactAdvisor:false,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectCompactAdvisor({initial:false,write:async input=>{if(fail)throw Error('io');return {language:null,compactAdvisor:input.compactAdvisor,revision:++revision};}});
+  assert.equal(ctrl.enabled,false);
+  await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,compactAdvisor:false,revision:1});assert.equal(ctrl.enabled,true);
+  fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});

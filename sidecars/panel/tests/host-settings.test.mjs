@@ -204,6 +204,7 @@ function makeControllers() {
   const turnFooter = language.connectTurnFooter({ write });
   const sidebarDashboard = language.connectSidebarDashboard({ write });
   const quotaFetch = language.connectQuotaFetch({ write });
+  const compactAdvisor = language.connectCompactAdvisor({ write });
   return {
     language,
     preferences,
@@ -222,6 +223,7 @@ function makeControllers() {
     turnFooter,
     sidebarDashboard,
     quotaFetch,
+    compactAdvisor,
     dispose() {
       preferences.dispose();
       barPrefs.dispose();
@@ -239,6 +241,7 @@ function makeControllers() {
       turnFooter.dispose();
       sidebarDashboard.dispose();
       quotaFetch.dispose();
+      compactAdvisor.dispose();
     },
   };
 }
@@ -497,6 +500,12 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   await new Promise(r => setTimeout(r, 10));
   assert.equal(ctrls.quotaFetch.enabled, false);
 
+  const compactAdvisorOffBtn = panelHost.querySelector('[data-compact-advisor-choice="false"]');
+  assert.ok(compactAdvisorOffBtn, 'compactAdvisor off button rendered in System Settings');
+  compactAdvisorOffBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrls.compactAdvisor.enabled, false);
+
   const resetBtn = panelHost.querySelector('.hs-reset');
   assert.ok(resetBtn);
   resetBtn.click();
@@ -506,6 +515,7 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   assert.equal(ctrls.quotaDisplay.value, 'both');
   assert.equal(ctrls.cacheChipMode.value, 'both');
   assert.equal(ctrls.quotaFetch.enabled, true);
+  assert.equal(ctrls.compactAdvisor.enabled, true);
 });
 
 test('host-settings opens unified Dashboard + Settings workspace when panelUrl is available and toggles sidebarDashboard', async t => {

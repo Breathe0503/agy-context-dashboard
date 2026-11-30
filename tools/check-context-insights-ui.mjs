@@ -832,10 +832,40 @@ try {
       language: 'en',
       languageGuideDismissed: true,
       quotaDisplay: 'both',
-      barColors: { context: '#16a34a' },
+      compactAdvisor: false,
       revision: 3,
     });
   });
+  const advisorDisabled = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnHidden: sr.getElementById('context-compact-btn').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+    };
+  });
+  assert.deepEqual(advisorDisabled, {
+    pillHidden: true,
+    btnHidden: false,
+    btnAdvisor: null,
+    bubbleHidden: true,
+  });
+
+  await inlinePage.evaluate(() => {
+    window.__agPulseOnPreferences?.({
+      language: 'en',
+      languageGuideDismissed: true,
+      quotaDisplay: 'both',
+      barColors: { context: '#16a34a' },
+      compactAdvisor: true,
+      revision: 4,
+    });
+  });
+  assert.equal(await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return sr.getElementById('context-advisor-pill').hidden === false && sr.getElementById('compact-bubble').hidden === true;
+  }), true);
   await updateInlineAdvisor(409600, 512000, { level: 'hold', reason: 'warm-cache', hitRate: 0.96, spikeTokens: null });
   const inlineHold = await inlinePage.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;

@@ -19,6 +19,7 @@ module.exports = function createHostSettings({
   turnFooter,
   sidebarDashboard,
   quotaFetch,
+  compactAdvisor,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -287,6 +288,7 @@ module.exports = function createHostSettings({
     if (turnFooter?.error) return t('turnFooterSaveFailed');
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
+    if (compactAdvisor?.error) return t('compactAdvisorSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -338,6 +340,7 @@ module.exports = function createHostSettings({
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
+    void compactAdvisor?.choose?.(true);
   }
 
   function resolvePanelBaseUrl() {
@@ -547,6 +550,7 @@ module.exports = function createHostSettings({
       turnFooter?.enabled,
       sidebarDashboard?.enabled,
       quotaFetch?.enabled,
+      compactAdvisor?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -848,6 +852,27 @@ module.exports = function createHostSettings({
           onClick: () => void turnFooter?.choose?.(true),
         },
       ])
+    );
+    addRow(
+      secBar,
+      t('compactAdvisor'),
+      segGroup(t('compactAdvisor'), [
+        {
+          label: t('compactAdvisorOff'),
+          attrs: { 'data-compact-advisor-choice': 'false' },
+          active: compactAdvisor?.enabled === false,
+          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled === false),
+          onClick: () => void compactAdvisor?.choose?.(false),
+        },
+        {
+          label: t('compactAdvisorOn'),
+          attrs: { 'data-compact-advisor-choice': 'true' },
+          active: compactAdvisor?.enabled !== false,
+          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled !== false),
+          onClick: () => void compactAdvisor?.choose?.(true),
+        },
+      ]),
+      t('compactAdvisorHint')
     );
 
     const chipsWrap = el('div', 'hs-chips');
