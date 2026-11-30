@@ -555,12 +555,13 @@ test('font sync, scope switching and quota window reference render end-to-end in
     return vs.querySelector('#totals .value')?.textContent !== '33KToken';
   }`, '16-model totals loaded', 20000);
 
-  // Also prove ide/surface setMarkup accepts the exact static template in compat/usage-ui.cjs
+  // Also prove ide/surface setMarkup accepts the rendered page template in compat/usage-ui.cjs
   const pageTemplateMatch = usageSrc.match(/setMarkup\(page,`([^`]*)`\)/);
   assert.ok(pageTemplateMatch, 'should locate static page template in usage-ui.cjs');
+  const renderedPageMarkup = pageTemplateMatch[1].replace("${showHeaderTabs?'':' data-hide-tabs=\"true\"'}", ' data-hide-tabs="true"');
   const ideSetMarkupOk = await evalJs(`() => {
     const host = document.createElement('div');
-    window.__agPulseTestSurface.setMarkup(host, ${JSON.stringify(pageTemplateMatch[1])});
+    window.__agPulseTestSurface.setMarkup(host, ${JSON.stringify(renderedPageMarkup)});
     return host.querySelector('#details') !== null && host.querySelector('#page-body') !== null && host.querySelector('.page-head') !== null;
   }`);
   assert.equal(ideSetMarkupOk, true, 'ide/surface setMarkup should accept updated usage-ui markup');

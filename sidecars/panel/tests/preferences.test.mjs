@@ -245,3 +245,19 @@ test('quotaFetch is omitted when unset, defaults to true, validates booleans and
   fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
   ctrl.dispose();
 });
+
+test('runtime preference bridges whitelist sidebarDashboard and quotaFetch alongside PreferencesStore',async t=>{
+  const {file,store}=await fixture(t);
+  await store.set({sidebarDashboard:false,quotaFetch:false});
+  const saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);
+
+  for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
+    const src=await readFile(new URL(rel,import.meta.url),'utf8');
+    for(const key of ['sidebarDashboard','quotaFetch']){
+      assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
+    }
+  }
+  const inlineSrc=await readFile(new URL('../../../compat/inline-widget.cjs',import.meta.url),'utf8');
+  assert.ok(inlineSrc.includes("sidebarDashboard.error?t('sidebarDashboardSaveFailed')"));
+});

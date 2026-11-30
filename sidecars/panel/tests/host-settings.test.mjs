@@ -591,3 +591,12 @@ test('host-settings opens unified Dashboard + Settings workspace when panelUrl i
   assert.equal(workspaceBar.hidden, false);
   assert.equal(panelHost.querySelector('[data-workspace-tab="settings"]').getAttribute('aria-selected'), 'true');
 });
+
+test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(
+    appSrc,
+    /collectionLimited\s*\?\s*t\(\s*snapshot\.collection\?\.reason\s*\?\s*'collectionBackgroundFailed'\s*:\s*'collectionReason'\s*\)/
+  );
+});
