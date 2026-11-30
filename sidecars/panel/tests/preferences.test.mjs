@@ -226,3 +226,22 @@ test('turnFooter is omitted when unset, defaults to true and validates booleans'
   fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
   ctrl.dispose();
 });
+
+test('quotaFetch is omitted when unset, defaults to true, validates booleans and syncs controller',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeQuotaFetch(undefined),true);assert.equal(language.normalizeQuotaFetch(false),false);assert.equal(language.normalizeQuotaFetch('no'),true);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'quotaFetch'),false);
+  await store.set({quotaFetch:false});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.quotaFetch,false);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({quotaFetch:true});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.quotaFetch,true);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{quotaFetch:'false'},{quotaFetch:0},{quotaFetch:null},{quotaFetch:false,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectQuotaFetch({initial:false,write:async input=>{if(fail)throw Error('io');return {language:null,quotaFetch:input.quotaFetch,revision:++revision};}});
+  assert.equal(ctrl.enabled,false);
+  await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,quotaFetch:false,revision:1});assert.equal(ctrl.enabled,true);
+  fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
