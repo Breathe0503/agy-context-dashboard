@@ -125,7 +125,7 @@ module.exports = function installAgPulseInlineWidget() {
   const quotaFetch=language.connectQuotaFetch({
     initial:storedQuotaFetch==='false'?false:storedQuotaFetch==='true'?true:null,
     cache:value=>localSet('ag-pulse-quota-fetch',value?'true':'false'),
-    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances){inst.onBarLayoutChanged();if(quotaFetch.enabled)inst.refresh?.(true,false,true);else inst.refresh?.(false,false,false);}hostSettings?.sync();},
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onQuotaFetchChanged?.();hostSettings?.sync();},
   });
   async function syncHostUiLocalizationState(){
     if(disposed||!hostI18n)return;
@@ -3073,6 +3073,7 @@ module.exports = function installAgPulseInlineWidget() {
     onCacheHitToneChanged(){if(root){attribute(node,'data-cache-hit-tone',cacheHitTone.value);localize();if(settingsOpen)renderSettingsModal();render();}},
     onCacheHitTiersChanged(){if(root){attribute(node,'data-cache-hit-tiers',cacheHitTiers.enabled?'true':'false');localize();if(settingsOpen)renderSettingsModal();render();}},
     onBarPrefsChanged(){if(root){densityProbe=null;applyBarLayout();localize();if(settingsOpen)renderSettingsModal();render();fit();tick();position();}},
+    onQuotaFetchChanged(){this.onBarPrefsChanged();if(quotaFetch.enabled)refresh(true,false,true);else refresh(false,false,false);},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
     onTurnFooterChanged(){if(root){if(settingsOpen)renderSettingsModal();syncTurnFooters();}},
