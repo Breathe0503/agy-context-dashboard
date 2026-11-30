@@ -18,6 +18,7 @@ module.exports = function createHostSettings({
   barPlacement,
   turnFooter,
   sidebarDashboard,
+  quotaFetch,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -285,6 +286,7 @@ module.exports = function createHostSettings({
     if (barPlacement?.error) return t('barPlacementSaveFailed');
     if (turnFooter?.error) return t('turnFooterSaveFailed');
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
+    if (quotaFetch?.error) return t('quotaFetchSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -335,6 +337,7 @@ module.exports = function createHostSettings({
     void barPlacement?.choose?.('inline');
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
+    void quotaFetch?.choose?.(true);
   }
 
   function resolvePanelBaseUrl() {
@@ -543,6 +546,7 @@ module.exports = function createHostSettings({
       barPlacement?.placement,
       turnFooter?.enabled,
       sidebarDashboard?.enabled,
+      quotaFetch?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -972,6 +976,27 @@ module.exports = function createHostSettings({
           onClick: () => void quotaDisplay?.choose?.('weekly'),
         },
       ])
+    );
+    addRow(
+      secBar,
+      t('quotaFetch'),
+      segGroup(t('quotaFetch'), [
+        {
+          label: t('quotaFetchOff'),
+          attrs: { 'data-quota-fetch-choice': 'false' },
+          active: quotaFetch?.enabled === false,
+          failed: Boolean(quotaFetch?.error && quotaFetch?.enabled === false),
+          onClick: () => void quotaFetch?.choose?.(false),
+        },
+        {
+          label: t('quotaFetchOn'),
+          attrs: { 'data-quota-fetch-choice': 'true' },
+          active: quotaFetch?.enabled !== false,
+          failed: Boolean(quotaFetch?.error && quotaFetch?.enabled !== false),
+          onClick: () => void quotaFetch?.choose?.(true),
+        },
+      ]),
+      t('quotaFetchHint')
     );
     addRow(
       secBar,

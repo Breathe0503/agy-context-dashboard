@@ -249,11 +249,12 @@ function renderQuotaStrip(now = Date.now() + serverOffset) {
     text('strip-quota', winWk?.disabled ? '—' : percent(remWk));
     text('strip-quota-sub', cdWk || (group ? groupLabel(group) : '—'));
   } else {
+    const disabled = snapshot?.preferences?.quotaFetch === false;
     hidden('strip-quota-unit', true);
     text('strip-quota', '—');
-    text('strip-quota-sub', '—');
+    text('strip-quota-sub', disabled ? t('quotaFetchDisabled') : '—');
   }
-  const tipParts = [group ? groupLabel(group) : t('unavailableQuota')];
+  const tipParts = [group ? groupLabel(group) : (snapshot?.preferences?.quotaFetch === false ? t('quotaFetchDisabled') : t('unavailableQuota'))];
   if (hasFive) tipParts.push(`5h ${win5h?.disabled ? t('unavailableQuota') : percent(rem5h)}${cd5h ? ` (${cd5h})` : ''}`);
   if (hasWeek) tipParts.push(`${t(isArgon ? 'argonWeek' : 'weekShort')} ${winWk?.disabled ? t('unavailableQuota') : percent(remWk)}${cdWk ? ` (${cdWk})` : ''}`);
   setTip(tab, tipParts.join(' · '));

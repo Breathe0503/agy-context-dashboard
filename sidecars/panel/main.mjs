@@ -69,10 +69,12 @@ const metrics = async input => {
   const liveTheme=integration.rendererTheme;
   const theme=(liveTheme?.fontFamily||liveTheme?.monoFontFamily)?{...liveTheme,...hostTheme}:hostTheme;
   const update = typeof updater?.passiveSummary==='function' ? updater.passiveSummary() : { available: false, latestVersion: null };
+  const quotaFetch = prefs?.quotaFetch !== false;
   if(input?.usageOnly===true){
-    if(!store.serverPid&&!store.identity){try{await store.snapshot({conversationId:null,force:false,selectLatest:false,orchestratorSettings});}catch{}}
+    if(!store.serverPid&&!store.identity){try{await store.snapshot({conversationId:null,force:false,quotaFetch,selectLatest:false,orchestratorSettings});}catch{}}
     const requestedScope=(input.usageScope==='local'||input.usageScope==='account')?input.usageScope:(prefs?.usageScope||'local');
-    return {connection:store.quota?'live':'stale',groups:store.quota||[],speed:null,usage:await usage.snapshot({sync:false,scope:requestedScope,groups:store.quota}),preferences:prefs,theme,orchestratorSettings,integration:integration.health,update};
+    const groups=quotaFetch?(store.quota||[]):[];
+    return {connection:quotaFetch?(store.quota?'live':'stale'):'live',groups,speed:null,usage:await usage.snapshot({sync:false,scope:requestedScope,groups}),preferences:prefs,theme,orchestratorSettings,integration:integration.health,update};
   }
   const remoteHost = sanitizeRemoteHost(input?.remoteHost);
   if (remoteHost) {
@@ -84,7 +86,7 @@ const metrics = async input => {
         remoteBackoff.markOk(resolved.endpoint.origin);
         let localBase = null;
         if (!Array.isArray(remoteRes.data?.groups) || !remoteRes.data.groups.length) {
-          localBase = await store.snapshot({ conversationId: null, force: false, selectLatest: false, orchestratorSettings }).catch(() => null);
+          localBase = await store.snapshot({ conversationId: null, force: false, quotaFetch, selectLatest: false, orchestratorSettings }).catch(() => null);
         }
         return mergeRemoteMetrics({
           remoteData: remoteRes.data,
@@ -117,7 +119,7 @@ const metrics = async input => {
             if (comp) speed.contextComposition = comp;
           }
           speed.conversationId = input.conversationId.toLowerCase();
-          const localBase = await store.snapshot({ conversationId: null, force: input?.force === true, quotaRefresh: input?.quotaRefresh === true, selectLatest: false, orchestratorSettings }).catch(() => null);
+          const localBase = await store.snapshot({ conversationId: null, force: input?.force === true, quotaRefresh: input?.quotaRefresh === true, quotaFetch, selectLatest: false, orchestratorSettings }).catch(() => null);
           return mergeRemoteMetrics({
             remoteData: { connection: 'live', groups: [], speed },
             localBase,
@@ -133,7 +135,7 @@ const metrics = async input => {
         }
       }
     }
-    const localBase = await store.snapshot({ conversationId: null, force: input?.force === true, quotaRefresh: input?.quotaRefresh === true, selectLatest: false, orchestratorSettings }).catch(() => null);
+    const localBase = await store.snapshot({ conversationId: null, force: input?.force === true, quotaRefresh: input?.quotaRefresh === true, quotaFetch, selectLatest: false, orchestratorSettings }).catch(() => null);
     return buildRemoteFallbackMetrics({
       localBase,
       remoteHost,
@@ -145,7 +147,7 @@ const metrics = async input => {
       update,
     });
   }
-  const base=await store.snapshot({...input,orchestratorSettings});if(input?.usageSync===true)void usage.sync(true);
+  const base=await store.snapshot({...input,quotaFetch,orchestratorSettings});if(input?.usageSync===true)void usage.sync(true);
   const requestedScope=(input?.usageScope==='local'||input?.usageScope==='account')?input.usageScope:(prefs?.usageScope||'local');
   return {...base,...(liveComposerModel?{composerModel:liveComposerModel}:{}),usage:await usage.snapshot({sync:input?.usageSync===true,scope:requestedScope,groups:base.groups}),preferences:prefs,theme,orchestratorSettings,integration:integration.health,update};
 };
@@ -168,7 +170,8 @@ const sessionInsights = async input => {
     await store.listConversations(input?.force === true);
     liveSummaries = store.client.reader?.summaries || liveSummaries;
   } catch {}
-  if (!store.accountCredits) {
+  const prefs = await preferences.snapshot().catch(() => null);
+  if (prefs?.quotaFetch !== false && !store.accountCredits) {
     try { await store.refreshQuota(false); } catch {}
   }
   return insightsScanner.overview({
