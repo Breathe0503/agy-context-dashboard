@@ -122,7 +122,7 @@ try {
 
   const navBtn = page.locator('[data-testid="sidebar-nav-item-antigravity-pulse"]');
   await navBtn.waitFor({ state: 'visible' });
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY 仪表盘');
   assert.equal(await page.evaluate(() => {
     const group = document.querySelector('[data-testid="sidebar-navigation-items"]');
     const children = [...group.children];
@@ -155,7 +155,7 @@ try {
   // Toggle host UI localization -> true
   await panel.locator('[data-host-i18n-choice="true"]').click();
   assert.equal(prefs.hostUiLocalization, true);
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY 仪表盘');
 
   // Hide speed chip from sidebar settings -> inline bar hides speed chip
   await panel.locator('[data-bar-switch="speed"]').click();
@@ -167,7 +167,7 @@ try {
   await panel.locator('[data-language-choice="en"]').click();
   await page.waitForFunction(() => document.querySelector('[data-ag-pulse-settings-panel="true"]')?.getAttribute('lang') === 'en');
   assert.equal(prefs.language, 'en');
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY Dashboard');
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard Settings');
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
 
