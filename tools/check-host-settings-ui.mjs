@@ -85,6 +85,7 @@ window.agPulseHost = {
   getHostI18nOverrides: async () => ({ overrides: {} }),
 };
 window.__agPulseVersion = '1.0.3';
+window.__agPulsePanelUrl = location.origin + '/mock-panel';
 window.__agPulseHostI18nDict = ${JSON.stringify(dict)};
 window.__agPulseHostI18nFactory = (${extract(sources[4])});
 window.__agPulseHostSettingsFactory = (${extract(sources[5])});
@@ -100,6 +101,11 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/preferences') {
     if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; prefs = { ...prefs, ...JSON.parse(b), revision: prefs.revision + 1 }; }
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(prefs)); return;
+  }
+  if (url.pathname === '/mock-panel') {
+    res.setHeader('Content-Type', 'text/html;charset=utf-8');
+    res.end('<!doctype html><html><body style="margin:0;padding:16px;font:13px sans-serif"><h3 id="mock-panel-title">Antigravity Dashboard Panel</h3><p id="mock-panel-cid">' + (url.searchParams.get('conversationId') || '') + '</p></body></html>');
+    return;
   }
   res.setHeader('Content-Type', 'text/html;charset=utf-8');
   res.end(html);
@@ -132,7 +138,7 @@ try {
   }), true);
   assert.equal(await page.locator('#native-workspace-pane').isVisible(), true);
 
-  // Open Antigrative Dashboard from left sidebar
+  // Open Antigrative Dashboard from left sidebar -> defaults to unified Dashboard tab
   await navBtn.click();
   const panel = page.locator('[data-ag-pulse-settings-panel="true"]');
   await panel.waitFor({ state: 'visible' });
@@ -141,6 +147,28 @@ try {
   assert.equal(await navBtn.getAttribute('data-active'), 'true');
   assert.equal(await page.locator('#native-workspace-pane').isVisible(), false);
   assert.equal(await page.locator('#native-workspace-pane').count(), 1);
+
+  const dashTab = panel.locator('[data-workspace-tab="dashboard"]');
+  const settingsTab = panel.locator('[data-workspace-tab="settings"]');
+  const dashFrame = panel.locator('[data-ag-pulse-dashboard-frame="true"]');
+  await dashFrame.waitFor({ state: 'visible' });
+  const frameBox = await dashFrame.boundingBox();
+  assert.ok(frameBox && frameBox.width > 400 && frameBox.height > 300, 'embedded dashboard iframe must fill workspace pane');
+  assert.equal(await dashTab.getAttribute('aria-selected'), 'true');
+  assert.ok((await dashFrame.getAttribute('src') || '').includes(`conversationId=${cid}`));
+
+  // Switch to Settings tab inside unified workspace
+  await settingsTab.click();
+  assert.equal(await settingsTab.getAttribute('aria-selected'), 'true');
+  assert.equal(await dashFrame.isVisible(), false);
+
+  // Toggle sidebarDashboard -> false and back to true
+  await panel.locator('[data-sidebar-dashboard-choice="false"]').click();
+  assert.equal(prefs.sidebarDashboard, false);
+  assert.equal(await dashTab.isVisible(), false);
+  await panel.locator('[data-sidebar-dashboard-choice="true"]').click();
+  assert.equal(prefs.sidebarDashboard, true);
+  assert.equal(await dashTab.isVisible(), true);
 
   // Toggle themeMode -> dark, syncs to both settings panel and inline bar
   await panel.locator('[data-theme-mode-choice="dark"]').click();

@@ -17,6 +17,8 @@ module.exports = function createHostSettings({
   stripMode,
   barPlacement,
   turnFooter,
+  sidebarDashboard,
+  panelUrl = '',
   version = '',
   allowNested = false,
   document: doc = document,
@@ -35,6 +37,7 @@ module.exports = function createHostSettings({
 
   let disposed = false;
   let active = false;
+  let activeTab = 'dashboard';
   let mountedSidebar = null;
   let mountedNavContainer = null;
   let mountedContentPane = null;
@@ -43,6 +46,11 @@ module.exports = function createHostSettings({
   let panelHost = null;
   let panelShadow = null;
   let panelStyleEl = null;
+  let workspaceBarEl = null;
+  let dashWrapEl = null;
+  let dashFrameEl = null;
+  let dashFrameSrc = '';
+  let settingsScrollEl = null;
   let panelRootEl = null;
   let panelThemeController = null;
   let sidebarClickHandler = null;
@@ -68,7 +76,7 @@ module.exports = function createHostSettings({
       '.ag-pulse-sidebar-nav-ver{margin-left:auto;font-size:11px;opacity:.55;font-variant-numeric:tabular-nums;flex:none;}',
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]){background:transparent !important;}',
       '[data-ag-pulse-settings-active="true"] > :not([data-ag-pulse-settings-panel="true"]){display:none !important;}',
-      '[data-ag-pulse-settings-panel="true"]{display:block;width:100%;height:100%;overflow-y:auto;background:var(--background,var(--pulse-background,transparent));}',
+      '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
       '[data-ag-pulse-settings-panel="true"][hidden]{display:none !important;}',
     ].join('');
     doc.head.appendChild(styleEl);
@@ -203,9 +211,21 @@ module.exports = function createHostSettings({
   function panelCss() {
     return [
       theme?.shadowCss?.() || '',
-      ':host{display:block;color-scheme:var(--pulse-scheme,dark);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground,#e1e3e7);font-size:13px;line-height:1.45;}',
+      ':host{display:flex;flex-direction:column;height:100%;overflow:hidden;color-scheme:var(--pulse-scheme,dark);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground,#e1e3e7);font-size:13px;line-height:1.45;}',
       '*{box-sizing:border-box;}button,input{font:inherit;}button{cursor:pointer;}',
-      '.hs-root{max-width:720px;margin:0 auto;padding:48px 28px 36px;display:flex;flex-direction:column;gap:16px;}',
+      '.hs-workspace-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 56px 8px 20px;border-bottom:1px solid var(--pulse-separator,rgba(255,255,255,.1));background:var(--pulse-background,transparent);flex:none;}',
+      '.hs-workspace-bar[hidden]{display:none !important;}',
+      '.hs-workspace-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:9px;background:var(--pulse-control,#383b3f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
+      '.hs-workspace-tab{border:0;border-radius:7px;padding:5px 12px;background:transparent;color:var(--pulse-control-text,#c2c7d1);font-size:12px;font-weight:500;line-height:1.25;}',
+      '.hs-workspace-tab:hover{color:var(--pulse-foreground,#e1e3e7);}',
+      '.hs-workspace-tab[aria-selected="true"]{background:var(--pulse-selected,#444950);color:var(--pulse-foreground,#e1e3e7);font-weight:600;}',
+      '.hs-dash-wrap{flex:1;min-height:0;display:flex;flex-direction:column;}',
+      '.hs-dash-wrap[hidden]{display:none !important;}',
+      '.hs-dash-frame{width:100%;height:100%;border:0;flex:1;min-height:0;background:transparent;}',
+      '.hs-settings-scroll{flex:1;min-height:0;overflow-y:auto;}',
+      '.hs-settings-scroll[hidden]{display:none !important;}',
+      '.hs-root{max-width:720px;margin:0 auto;padding:28px 28px 36px;display:flex;flex-direction:column;gap:16px;}',
+      '.hs-settings-scroll[data-solo="true"] .hs-root{padding-top:48px;}',
       '.hs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--pulse-separator,rgba(255,255,255,.1));}',
       '.hs-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
       '.hs-title{margin:0;font-size:17px;font-weight:600;color:var(--pulse-foreground,#e1e3e7);}',
@@ -264,6 +284,7 @@ module.exports = function createHostSettings({
     if (stripMode?.error) return t('stripModeSaveFailed');
     if (barPlacement?.error) return t('barPlacementSaveFailed');
     if (turnFooter?.error) return t('turnFooterSaveFailed');
+    if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -313,11 +334,40 @@ module.exports = function createHostSettings({
     void speedStyle?.choose?.('minimal');
     void barPlacement?.choose?.('inline');
     void turnFooter?.choose?.(true);
+    void sidebarDashboard?.choose?.(true);
+  }
+
+  function resolvePanelBaseUrl() {
+    if (typeof panelUrl === 'string' && panelUrl) return panelUrl;
+    const auxFrame = doc?.querySelector?.('iframe[src^="plugin://antigravity-pulse--panel-"]');
+    return auxFrame?.getAttribute?.('src') || '';
+  }
+
+  function resolvePanelIframeUrl() {
+    const base = resolvePanelBaseUrl();
+    if (!base) return '';
+    const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f-]{8,})/i);
+    const cid = match ? match[1] : '';
+    try {
+      const parsed = new URL(base, win?.location?.origin || 'https://127.0.0.1');
+      if (cid) parsed.searchParams.set('conversationId', cid);
+      else parsed.searchParams.delete('conversationId');
+      return parsed.toString();
+    } catch {
+      if (!cid) return base;
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}conversationId=${encodeURIComponent(cid)}`;
+    }
+  }
+
+  function canShowDashboard() {
+    return sidebarDashboard?.enabled !== false && Boolean(resolvePanelBaseUrl());
   }
 
   function ensurePanelHost() {
     if (!mountedContentPane || !mountedContentPane.isConnected) return false;
     if (panelHost && panelHost.parentElement === mountedContentPane) return true;
+    panelHost?.remove?.();
     if (panelThemeController) {
       panelThemeController.dispose?.();
       panelThemeController = null;
@@ -329,19 +379,40 @@ module.exports = function createHostSettings({
     panelHost.hidden = !active;
     mountedContentPane.appendChild(panelHost);
 
+    workspaceBarEl = doc.createElement('div');
+    workspaceBarEl.className = 'hs-workspace-bar';
+    workspaceBarEl.hidden = true;
+
+    dashWrapEl = doc.createElement('div');
+    dashWrapEl.className = 'hs-dash-wrap';
+    dashWrapEl.hidden = true;
+
+    dashFrameEl = doc.createElement('iframe');
+    dashFrameEl.className = 'hs-dash-frame';
+    dashFrameEl.setAttribute('data-ag-pulse-dashboard-frame', 'true');
+    dashFrameEl.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation');
+    dashWrapEl.appendChild(dashFrameEl);
+    dashFrameSrc = '';
+
+    settingsScrollEl = doc.createElement('div');
+    settingsScrollEl.className = 'hs-settings-scroll';
+    panelRootEl = doc.createElement('div');
+    panelRootEl.className = 'hs-root';
+    settingsScrollEl.appendChild(panelRootEl);
+
     if (typeof panelHost.attachShadow === 'function') {
       panelShadow = panelHost.attachShadow({ mode: 'open' });
       panelStyleEl = doc.createElement('style');
       panelStyleEl.textContent = panelCss();
-      panelRootEl = doc.createElement('div');
-      panelRootEl.className = 'hs-root';
       panelShadow.appendChild(panelStyleEl);
-      panelShadow.appendChild(panelRootEl);
+      panelShadow.appendChild(workspaceBarEl);
+      panelShadow.appendChild(dashWrapEl);
+      panelShadow.appendChild(settingsScrollEl);
     } else {
       panelShadow = null;
-      panelRootEl = doc.createElement('div');
-      panelRootEl.className = 'hs-root';
-      panelHost.appendChild(panelRootEl);
+      panelHost.appendChild(workspaceBarEl);
+      panelHost.appendChild(dashWrapEl);
+      panelHost.appendChild(settingsScrollEl);
     }
 
     if (typeof theme?.attach === 'function') {
@@ -391,8 +462,59 @@ module.exports = function createHostSettings({
     parent.appendChild(row);
   }
 
+  function renderWorkspaceShell(effectiveTab, showTabs) {
+    if (workspaceBarEl) {
+      workspaceBarEl.hidden = !showTabs;
+      if (showTabs) {
+        const tabs = el('div', 'hs-workspace-tabs');
+        tabs.setAttribute('role', 'tablist');
+        const makeTab = (id, label) => {
+          const btn = el('button', 'hs-workspace-tab', label);
+          btn.type = 'button';
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('data-workspace-tab', id);
+          btn.setAttribute('aria-selected', String(effectiveTab === id));
+          btn.addEventListener('click', () => {
+            if (activeTab === id) return;
+            activeTab = id;
+            renderPanel(true);
+          });
+          return btn;
+        };
+        tabs.appendChild(makeTab('dashboard', t('workspaceTabDashboard')));
+        tabs.appendChild(makeTab('settings', t('workspaceTabSettings')));
+        const nodes = [tabs];
+        if (version) nodes.push(el('span', 'hs-ver', `v${version}`));
+        if (typeof workspaceBarEl.replaceChildren === 'function') {
+          workspaceBarEl.replaceChildren(...nodes);
+        } else {
+          while (workspaceBarEl.firstChild) workspaceBarEl.removeChild(workspaceBarEl.firstChild);
+          for (const child of nodes) workspaceBarEl.appendChild(child);
+        }
+      }
+    }
+    if (dashWrapEl) {
+      const showDash = showTabs && effectiveTab === 'dashboard';
+      dashWrapEl.hidden = !showDash;
+      if (showDash && dashFrameEl) {
+        const nextSrc = resolvePanelIframeUrl();
+        if (nextSrc && nextSrc !== dashFrameSrc) {
+          dashFrameSrc = nextSrc;
+          dashFrameEl.setAttribute('src', nextSrc);
+          dashFrameEl.src = nextSrc;
+        }
+      }
+    }
+    if (settingsScrollEl) {
+      settingsScrollEl.hidden = showTabs && effectiveTab === 'dashboard';
+      settingsScrollEl.setAttribute('data-solo', String(!showTabs));
+    }
+  }
+
   function renderPanel(force = false) {
     if (disposed || !panelRootEl) return;
+    const showTabs = canShowDashboard();
+    const effectiveTab = showTabs ? (activeTab === 'settings' ? 'settings' : 'dashboard') : 'settings';
     const order = barPrefs?.order || ['speed', 'cache', 'quota', 'context'];
     const hiddenArr = barPrefs?.hidden || [];
     const hiddenSet = new Set(hiddenArr);
@@ -403,6 +525,8 @@ module.exports = function createHostSettings({
     const sig = JSON.stringify([
       language?.language,
       version,
+      showTabs,
+      effectiveTab,
       order,
       hiddenArr,
       ctxMode,
@@ -418,11 +542,13 @@ module.exports = function createHostSettings({
       stripMode?.mode,
       barPlacement?.placement,
       turnFooter?.enabled,
+      sidebarDashboard?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
     panelHost?.setAttribute?.('lang', language?.language || 'en');
+    renderWorkspaceShell(effectiveTab, showTabs);
 
     // Header
     const head = el('header', 'hs-head');
@@ -519,6 +645,29 @@ module.exports = function createHostSettings({
         },
       ])
     );
+    if (resolvePanelBaseUrl()) {
+      addRow(
+        secCore,
+        t('sidebarDashboard'),
+        segGroup(t('sidebarDashboard'), [
+          {
+            label: t('sidebarDashboardOn'),
+            attrs: { 'data-sidebar-dashboard-choice': 'true' },
+            active: sidebarDashboard?.enabled !== false,
+            failed: Boolean(sidebarDashboard?.error && sidebarDashboard?.enabled !== false),
+            onClick: () => void sidebarDashboard?.choose?.(true),
+          },
+          {
+            label: t('sidebarDashboardOff'),
+            attrs: { 'data-sidebar-dashboard-choice': 'false' },
+            active: sidebarDashboard?.enabled === false,
+            failed: Boolean(sidebarDashboard?.error && sidebarDashboard?.enabled === false),
+            onClick: () => void sidebarDashboard?.choose?.(false),
+          },
+        ]),
+        t('sidebarDashboardHint')
+      );
+    }
 
     // Section 2: Appearance & Bar Colors
     const secTheme = el('section', 'hs-section');
@@ -877,6 +1026,7 @@ module.exports = function createHostSettings({
     if (disposed || !mountedSidebar || !mountedSidebar.isConnected) return;
     mountedContentPane = findContentPane(mountedSidebar);
     if (!mountedContentPane || !ensurePanelHost()) return;
+    if (!active) activeTab = canShowDashboard() ? 'dashboard' : 'settings';
     active = true;
     if (mountedSidebar.dataset) mountedSidebar.dataset.agPulseNavActive = 'true';
     mountedSidebar.setAttribute('data-ag-pulse-nav-active', 'true');
@@ -914,6 +1064,11 @@ module.exports = function createHostSettings({
     panelHost = null;
     panelShadow = null;
     panelStyleEl = null;
+    workspaceBarEl = null;
+    dashWrapEl = null;
+    dashFrameEl = null;
+    dashFrameSrc = '';
+    settingsScrollEl = null;
     panelRootEl = null;
     mountedSidebar = null;
     mountedNavContainer = null;

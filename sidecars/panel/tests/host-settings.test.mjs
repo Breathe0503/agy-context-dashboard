@@ -202,6 +202,7 @@ function makeControllers() {
   const stripMode = language.connectStripMode({ write });
   const barPlacement = language.connectBarPlacement({ write });
   const turnFooter = language.connectTurnFooter({ write });
+  const sidebarDashboard = language.connectSidebarDashboard({ write });
   return {
     language,
     preferences,
@@ -218,6 +219,7 @@ function makeControllers() {
     stripMode,
     barPlacement,
     turnFooter,
+    sidebarDashboard,
     dispose() {
       preferences.dispose();
       barPrefs.dispose();
@@ -233,6 +235,7 @@ function makeControllers() {
       stripMode.dispose();
       barPlacement.dispose();
       turnFooter.dispose();
+      sidebarDashboard.dispose();
     },
   };
 }
@@ -493,4 +496,88 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   assert.equal(ctrls.turnFooter.enabled, true);
   assert.equal(ctrls.quotaDisplay.value, 'both');
   assert.equal(ctrls.cacheChipMode.value, 'both');
+});
+
+test('host-settings opens unified Dashboard + Settings workspace when panelUrl is available and toggles sidebarDashboard', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  win.top = win;
+  win.location = {
+    pathname: '/c/11111111-2222-3333-4444-555555555555',
+    origin: 'https://127.0.0.1:50872',
+  };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('div');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+    version: '1.0.10',
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  const panelHost = contentPane.querySelector('[data-ag-pulse-settings-panel="true"]');
+  const dashTab = panelHost.querySelector('[data-workspace-tab="dashboard"]');
+  const settingsTab = panelHost.querySelector('[data-workspace-tab="settings"]');
+  const frame = panelHost.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  const dashWrap = panelHost.querySelector('.hs-dash-wrap');
+  const settingsScroll = panelHost.querySelector('.hs-settings-scroll');
+  const workspaceBar = panelHost.querySelector('.hs-workspace-bar');
+
+  assert.ok(dashTab && settingsTab && frame);
+  assert.equal(workspaceBar.hidden, false);
+  assert.equal(dashTab.getAttribute('aria-selected'), 'true');
+  assert.equal(settingsTab.getAttribute('aria-selected'), 'false');
+  assert.equal(dashWrap.hidden, false);
+  assert.equal(settingsScroll.hidden, true);
+  assert.equal(
+    frame.getAttribute('src'),
+    'plugin://antigravity-pulse--panel-51975/?token=abc123&conversationId=11111111-2222-3333-4444-555555555555'
+  );
+
+  // Switch to Settings tab
+  settingsTab.click();
+  assert.equal(panelHost.querySelector('[data-workspace-tab="dashboard"]').getAttribute('aria-selected'), 'false');
+  assert.equal(panelHost.querySelector('[data-workspace-tab="settings"]').getAttribute('aria-selected'), 'true');
+  assert.equal(dashWrap.hidden, true);
+  assert.equal(settingsScroll.hidden, false);
+
+  // Toggle sidebarDashboard -> false (settings-only mode hides workspace tab bar)
+  const offBtn = panelHost.querySelector('[data-sidebar-dashboard-choice="false"]');
+  assert.ok(offBtn);
+  offBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  hs.sync();
+  assert.equal(ctrls.sidebarDashboard.enabled, false);
+  assert.equal(workspaceBar.hidden, true);
+  assert.equal(dashWrap.hidden, true);
+  assert.equal(settingsScroll.hidden, false);
+
+  // Toggle sidebarDashboard -> true (unified tab bar returns, keeping current settings tab)
+  const onBtn = panelHost.querySelector('[data-sidebar-dashboard-choice="true"]');
+  onBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  hs.sync();
+  assert.equal(ctrls.sidebarDashboard.enabled, true);
+  assert.equal(workspaceBar.hidden, false);
+  assert.equal(panelHost.querySelector('[data-workspace-tab="settings"]').getAttribute('aria-selected'), 'true');
 });

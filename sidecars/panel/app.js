@@ -1233,34 +1233,42 @@ function renderInsightsView() {
   const svg7d = $('insights-7d-svg');
   const days7 = Array.isArray(insightsData.last7Days) ? insightsData.last7Days : [];
   if (svg7d && days7.length) {
-    const NS = 'http://www.w3.org/2000/svg', W = 280, H = 56, P = 4;
+    const NS = 'http://www.w3.org/2000/svg', P = 6;
+    const W = Math.max(280, Math.round(svg7d.clientWidth || (svg7d.closest('.widget')?.clientWidth || 322) - 42));
+    const H = Math.max(64, Math.round(svg7d.clientHeight || (W >= 760 ? 96 : 76)));
+    svg7d.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const topPad = 6, labelH = 16, maxBarH = Math.max(20, H - labelH - topPad);
     const maxTok = Math.max(1, ...days7.map(d => d.totalTokens || 0));
     const maxCost = Math.max(0.01, ...days7.map(d => d.estimatedCostUsd || 0));
     const slotW = (W - 2 * P) / days7.length;
     const bars = [];
     for (let i = 0; i < days7.length; i++) {
-      const d = days7[i], x0 = P + i * slotW + 2;
-      const bw = Math.max(4, (slotW - 6) * 0.58);
-      const cw = Math.max(3, (slotW - 6) * 0.34);
-      const th = Math.max(1, ((d.totalTokens || 0) / maxTok) * (H - 16));
-      const ch = d.estimatedCostUsd ? Math.max(1, (d.estimatedCostUsd / maxCost) * (H - 16)) : 0;
+      const d = days7[i];
+      const bw = Math.min(28, Math.max(6, (slotW - 10) * 0.56));
+      const cw = Math.min(18, Math.max(4, (slotW - 10) * 0.32));
+      const gap = 3;
+      const th = Math.max(1, ((d.totalTokens || 0) / maxTok) * maxBarH);
+      const ch = d.estimatedCostUsd ? Math.max(1, (d.estimatedCostUsd / maxCost) * maxBarH) : 0;
+      const groupW = ch > 0 ? bw + gap + cw : bw;
+      const x0 = P + i * slotW + Math.max(0, (slotW - groupW) / 2);
       const g = document.createElementNS(NS, 'g');
       const tip = document.createElementNS(NS, 'title');
       tip.textContent = `${d.date}: ${compact(d.totalTokens)} tok · ${d.sessions} sess · ${d.estimatedCostUsd !== null ? formatUsd(d.estimatedCostUsd) + ' (' + t('estimatedBadge') + ')' : '—'}`;
       g.append(tip);
       const r1 = document.createElementNS(NS, 'rect');
-      r1.setAttribute('class', 'bar-tok'); r1.setAttribute('x', x0.toFixed(1)); r1.setAttribute('y', (H - 12 - th).toFixed(1));
-      r1.setAttribute('width', bw.toFixed(1)); r1.setAttribute('height', th.toFixed(1)); r1.setAttribute('rx', '1.5');
+      r1.setAttribute('class', 'bar-tok'); r1.setAttribute('x', x0.toFixed(1)); r1.setAttribute('y', (H - labelH - th).toFixed(1));
+      r1.setAttribute('width', bw.toFixed(1)); r1.setAttribute('height', th.toFixed(1)); r1.setAttribute('rx', '3');
       g.append(r1);
       if (ch > 0) {
         const r2 = document.createElementNS(NS, 'rect');
-        r2.setAttribute('class', 'bar-cost'); r2.setAttribute('x', (x0 + bw + 2).toFixed(1)); r2.setAttribute('y', (H - 12 - ch).toFixed(1));
-        r2.setAttribute('width', cw.toFixed(1)); r2.setAttribute('height', ch.toFixed(1)); r2.setAttribute('rx', '1.5');
+        r2.setAttribute('class', 'bar-cost'); r2.setAttribute('x', (x0 + bw + gap).toFixed(1)); r2.setAttribute('y', (H - labelH - ch).toFixed(1));
+        r2.setAttribute('width', cw.toFixed(1)); r2.setAttribute('height', ch.toFixed(1)); r2.setAttribute('rx', '3');
         g.append(r2);
       }
       const lbl = document.createElementNS(NS, 'text');
-      lbl.setAttribute('x', (x0 + bw / 2).toFixed(1)); lbl.setAttribute('y', String(H - 1));
-      lbl.setAttribute('font-size', '7'); lbl.setAttribute('fill', 'currentColor'); lbl.setAttribute('opacity', '0.65');
+      lbl.setAttribute('x', (P + (i + 0.5) * slotW).toFixed(1)); lbl.setAttribute('y', String(H - 3));
+      lbl.setAttribute('text-anchor', 'middle');
+      lbl.setAttribute('font-size', '10'); lbl.setAttribute('fill', 'currentColor'); lbl.setAttribute('opacity', '0.68');
       lbl.textContent = d.date.slice(5);
       g.append(lbl);
       bars.push(g);
@@ -1268,6 +1276,17 @@ function renderInsightsView() {
     svg7d.replaceChildren(...bars);
     const total7 = days7.reduce((n, d) => n + (d.totalTokens || 0), 0);
     text('insights-7d-meta', `${compact(total7)} tok`);
+    if (!svg7d._agObserved && typeof ResizeObserver === 'function') {
+      svg7d._agObserved = true;
+      let lastW = W;
+      new ResizeObserver(() => {
+        const nextW = Math.round(svg7d.clientWidth || 0);
+        if (nextW > 0 && Math.abs(nextW - lastW) > 4) {
+          lastW = nextW;
+          renderInsightsView();
+        }
+      }).observe(svg7d);
+    }
   }
 
   // Activity heatmap
