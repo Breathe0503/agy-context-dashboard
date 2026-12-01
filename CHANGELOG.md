@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.12 — 2026-12-01
+
+- **Inline bar resilience on bridge timeout, inflight cap & heartbeat hiccups (`compat/runtime-ui.mjs`, `sidecars/panel/tests/runtime-ui.test.mjs`, [#56](https://github.com/wycocoyu/agy-context-dashboard/issues/56))**: Avoid returning `enabled: false` on transient `rendererBridge` failures or timeouts, reply immediately with `unavailable()` instead of stalling when `inflight >= 8`, tolerate single missed CDP heartbeats (`missedHeartbeats`), and trigger non-destructive `reconnect()` on desktop `detach`.
+- **Context trend click-to-audit, dual `20K` customization budgets & Session Audit signals (`sidecars/panel/{app.js,audit.mjs,composition.mjs,index.html,styles.css}`, `compat/i18n.cjs`, [#168](https://github.com/wycocoyu/agy-context-dashboard/issues/168))**: Linked context trend bars and chart points directly to Session Audit steps, split host customization capacity into dedicated `20K` Rules and `20K` Skills/Subagents/MCP budgets (`40K` combined) while surfacing truncated config, and surfaced file churn counts, command token weights, and cache-drop spikes in Session Audit.
+- **Remove Smart `/compact` Advisor & ignore same-model Orchestrator switches (`compat/{inline-widget.cjs,host-settings.cjs,preferences.mjs,i18n.cjs}`, `sidecars/panel/{app.js,context.mjs,metrics.mjs,store.mjs}`, [#140](https://github.com/wycocoyu/agy-context-dashboard/issues/140))**: Removed the Smart `/compact` Advisor feature and prevented single-model/same-model sessions from triggering false multi-model Orchestrator switch badges.
+- **Windows non-ASCII sidecar runtime adaptation (`compat/{sidecar_runtime.py,update-worker.py,debug-relaunch.mjs}`, `manage.py`, `tools/publish-release.py`, [#166](https://github.com/wycocoyu/agy-context-dashboard/pull/166))**: Adapted and preserved sidecar runtime wrappers across installs and updates for Windows accounts with non-ASCII usernames or broken `agy-node.cmd` shims.
+
 ## 1.0.11 — 2026-11-30
 
 - **Unified sidebar AGY Dashboard & Settings workspace (`compat/host-settings.cjs`, `compat/preferences.mjs`, `sidecars/panel/{app.js,index.html,styles.css}`, [#154](https://github.com/wycocoyu/agy-context-dashboard/issues/154), [#157](https://github.com/wycocoyu/agy-context-dashboard/pull/157))**: Moved the `AGY Dashboard` entry to the Antigravity main Settings sidebar right below Customizations, embedded the unified Dashboard + Settings workspace with wide-screen chart sizing fixes, and whitelisted `sidebarDashboard` in host preferences.
