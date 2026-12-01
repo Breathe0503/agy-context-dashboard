@@ -463,22 +463,30 @@ function renderTokenBaseDrilldown(customization) {
   if (!available) return;
 
   text('token-base-toggle-label', t('tokenBaseDrilldown'));
-  const budgetRatio = customization.budget ? customization.tokens / customization.budget : null;
-  const budgetPct = budgetRatio !== null ? Math.round(budgetRatio * 100) : null;
-  const summary = customization.budget
-    ? `${compact(customization.tokens)} / ${compact(customization.budget)} · ${budgetPct}%`
+  const hasDualPools = Boolean(customization.budget > 0 && customization.rulesBudget > 0);
+  const rulesGrp = customization.drilldown.find(g => g.id === 'rules');
+  const rulesTokens = rulesGrp?.tokens ?? (hasDualPools && customization.remainingRulesBudget !== null ? Math.max(0, customization.rulesBudget - customization.remainingRulesBudget) : 0);
+  const skillsToolsTokens = hasDualPools ? Math.max(0, customization.tokens - (rulesGrp?.tokens ?? 0)) : customization.tokens;
+  const customRatio = customization.budget > 0 ? skillsToolsTokens / customization.budget : null;
+  const rulesRatio = customization.rulesBudget > 0 ? rulesTokens / customization.rulesBudget : null;
+  const totalBudget = hasDualPools ? customization.budget + customization.rulesBudget : (customization.budget || customization.rulesBudget || null);
+  const totalRatio = totalBudget ? customization.tokens / totalBudget : null;
+  const truncated = customization.truncated && customization.truncated.totalItems > 0 ? customization.truncated : null;
+  const isDanger = Boolean(truncated || (customRatio !== null && customRatio >= 0.9) || (rulesRatio !== null && rulesRatio >= 0.9));
+
+  const budgetPct = totalRatio !== null ? Math.round(totalRatio * 100) : null;
+  let summary = totalBudget
+    ? `${compact(customization.tokens)} / ${compact(totalBudget)} · ${budgetPct}%`
     : `${compact(customization.tokens)} ${tokUnit(customization.tokens)}`;
+  if (truncated) summary += ` · ${t('tokenBaseTruncatedShort', { n: smallCount(truncated.totalItems) })}`;
   text('token-base-toggle-summary', summary);
   const summaryEl = $('token-base-toggle-summary');
-  if (summaryEl) {
-    const level = budgetRatio !== null && budgetRatio >= 0.9 ? 'danger' : null;
-    setAttr(summaryEl, 'data-level', level);
-  }
+  if (summaryEl) setAttr(summaryEl, 'data-level', isDanger ? 'danger' : null);
   setAttr(toggle, 'aria-expanded', String(tokenBaseExpanded));
   hidden('token-base-tree', !tokenBaseExpanded);
   if (!tokenBaseExpanded) return;
 
-  const sig = JSON.stringify([customization.tokens, customization.budget, customization.rulesBudget, customization.drilldown, [...expandedDrilldownGroups], [...expandedDrilldownMore], [...expandedMcpServers], language.language]);
+  const sig = JSON.stringify([customization.tokens, customization.budget, customization.rulesBudget, customization.truncated || null, customization.drilldown, [...expandedDrilldownGroups], [...expandedDrilldownMore], [...expandedMcpServers], language.language]);
   if (tree.dataset.signature === sig) return;
   tree.dataset.signature = sig;
 
@@ -489,12 +497,40 @@ function renderTokenBaseDrilldown(customization) {
   if (customization.budget || customization.rulesBudget) {
     const budgets = document.createElement('div');
     budgets.className = 'drilldown-budgets';
-    if (customization.budget) budgets.append(renderDrilldownBudgetCard(t('tokenBaseCustomBudget'), customization.tokens, customization.budget));
-    if (customization.rulesBudget) {
-      const rulesGrp = customization.drilldown.find(g => g.id === 'rules');
-      budgets.append(renderDrilldownBudgetCard(t('tokenBaseRulesBudget'), rulesGrp?.tokens ?? 0, customization.rulesBudget));
-    }
+    if (customization.budget) budgets.append(renderDrilldownBudgetCard(t(hasDualPools ? 'tokenBaseSkillsToolsBudget' : 'tokenBaseCustomBudget'), skillsToolsTokens, customization.budget));
+    if (customization.rulesBudget) budgets.append(renderDrilldownBudgetCard(t('tokenBaseRulesBudget'), rulesTokens, customization.rulesBudget));
     nodes.push(budgets);
+  }
+  if (truncated) {
+    const alertBox = document.createElement('div');
+    alertBox.className = 'drilldown-truncated-alert';
+    alertBox.append(Object.assign(document.createElement('div'), {
+      className: 'drilldown-truncated-head',
+      textContent: t('tokenBaseTruncatedTitle', { n: smallCount(truncated.totalItems) }),
+    }));
+    const flatItems = [];
+    for (const grp of truncated.groups || []) {
+      if (Array.isArray(grp.items) && grp.items.length) {
+        for (const item of grp.items) flatItems.push(item);
+      } else {
+        flatItems.push({ name: grp.name, tokens: grp.tokens });
+      }
+      if (flatItems.length >= 12) break;
+    }
+    for (const item of flatItems.slice(0, 12)) {
+      const row = document.createElement('div');
+      row.className = 'drilldown-truncated-item';
+      const display = sanitizeDisplayPath(item.name);
+      const nameEl = Object.assign(document.createElement('span'), {
+        className: 'drilldown-truncated-name',
+        textContent: splitDrilldownPath(display).base,
+      });
+      setAttr(nameEl, 'title', display);
+      row.append(nameEl);
+      if (item.tokens > 0) row.append(Object.assign(document.createElement('span'), { textContent: `${count(item.tokens)} ${tokUnit(item.tokens)}` }));
+      alertBox.append(row);
+    }
+    nodes.push(alertBox);
   }
 
   for (const grp of customization.drilldown) {

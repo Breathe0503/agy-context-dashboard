@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { tokenBaseMetrics, compositionMetrics, attachTokenBase, hostContextMetrics, attachHostContextUsage } from '../composition.mjs';
+import { tokenBaseMetrics, parseTruncatedTokenBase, compositionMetrics, attachTokenBase, hostContextMetrics, attachHostContextUsage } from '../composition.mjs';
 import { MetricsStore } from '../store.mjs';
 import { SessionHistory, reconcileMetrics, safeMetrics } from '../history.mjs';
 import { TrajectoryJson } from '../trajectory-json.mjs';
@@ -425,4 +425,36 @@ test('MetricsStore lazily calls streamContextWindowUsage on contextDetail and ca
   assert.equal(detailed.speed.contextComposition.source,'host-token-groups');
   assert.equal(detailed.speed.contextComposition.customization.available,true);
   assert.ok(detailed.speed.estimatedCost.hasPriced);
+});
+
+test('parseTruncatedTokenBase normalizes empty groups to null and captures demoted rules/skills',()=>{
+  assert.equal(parseTruncatedTokenBase(null),null);
+  assert.equal(parseTruncatedTokenBase({groups:[]}),null);
+  assert.equal(parseTruncatedTokenBase({totalTokens:0,groups:[{name:'Rules',type:'TOKEN_TYPE_RULES',numTokens:0,children:[]}]}),null);
+
+  const parsed=parseTruncatedTokenBase({
+    totalTokens:4500,
+    groups:[
+      {name:'Rules',type:'TOKEN_TYPE_RULES',numTokens:3200,children:[
+        {name:'/repo/a-rule.md',numTokens:2000},
+        {name:'/repo/b-rule.md',numTokens:1200},
+      ]},
+      {name:'Skills',type:'TOKEN_TYPE_SKILLS',numTokens:1300,children:[{name:'extra-skill',numTokens:1300}]},
+    ],
+  });
+  assert.equal(parsed.totalTokens,4500);
+  assert.equal(parsed.totalItems,3);
+  assert.equal(parsed.groups.length,2);
+  assert.deepEqual(parsed.groups[0].items.map(i=>i.name),['/repo/a-rule.md','/repo/b-rule.md']);
+
+  const withTrunc=tokenBaseMetrics({
+    ...tokenBaseResponse,
+    truncatedCustomizationTokenBase:{totalTokens:3200,groups:[{name:'Rules',type:'TOKEN_TYPE_RULES',numTokens:3200,children:[{name:'/repo/overflow.md',numTokens:3200}]}]},
+  });
+  assert.equal(withTrunc.truncated.totalItems,1);
+  assert.equal(withTrunc.truncated.groups[0].items[0].name,'/repo/overflow.md');
+
+  const comp=attachTokenBase(compositionMetrics({context,steps:[],generators:[]}),withTrunc);
+  assert.equal(comp.customization.truncated.totalItems,1);
+  assert.equal(tokenBaseMetrics({...tokenBaseResponse,truncatedCustomizationTokenBase:{groups:[]}}).truncated,null);
 });

@@ -40,7 +40,7 @@ const tokenBase = tokenBaseMetrics({
     ],
   },
   customizationBudget: 20000,
-  remainingBudget: 3511,
+  remainingBudget: 10153,
   rulesBudget: 20000,
   remainingRulesBudget: 13358,
 });
@@ -270,7 +270,7 @@ window.agPulseHost={
 
 let forceDegradedCidB = false;
 let omitUsage = false;
-let tightBudgetTokens = null;
+let tokenBaseOverride = null;
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
@@ -324,7 +324,7 @@ const server = createServer(async (req, res) => {
     }
     let speed = sessions[cid] || sessions[cidA];
     if (contextDetail) {
-      const tb = tightBudgetTokens !== null ? { ...tokenBase, totalTokens: tightBudgetTokens } : tokenBase;
+      const tb = tokenBaseOverride !== null ? { ...tokenBase, ...tokenBaseOverride } : tokenBase;
       speed = { ...speed, contextComposition: attachHostContextUsage(attachTokenBase(speed.contextComposition, tb), hostUsage) };
     }
     res.setHeader('Content-Type', 'application/json');
@@ -730,7 +730,7 @@ try {
   await page.locator('#context-tab').click();
   await page.locator('#token-base-tree').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#token-base-toggle-label').textContent(), '规则与技能配置');
-  assert.match(await page.locator('#token-base-tree').textContent(), /配置总预算.*规则预算/);
+  assert.match(await page.locator('#token-base-tree').textContent(), /技能与工具预算.*规则预算/);
   assert.equal(await page.locator('#context-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN drilldown tree must fit without horizontal overflow');
 
   await page.locator('#view-insights-tab').click();
@@ -911,8 +911,40 @@ try {
   await coldPage.waitForFunction(() => (document.querySelector('#usage-embed > div')?.shadowRoot?.querySelectorAll('#plot .bar-column')?.length || 0) > 0);
   await coldPage.close();
 
-  // 9. Exact 90% threshold: 89.5% (17900/20000) stays blue, >= 90% (18600/20000) turns danger red
-  tightBudgetTokens = 17900;
+  // 9. Dual 20K pools: combined 24.2K/40K stays blue, single-pool >=90% turns red, and truncated entries alert clearly
+  // Case A: Rules 11410 (57%) + Skills 12746 (64%) = 24156 / 40000 (60%) must NOT false-alarm 121%
+  tokenBaseOverride = {
+    totalTokens: 24156,
+    remainingBudget: 7254,
+    remainingRulesBudget: 8590,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 11410, children: [{ name: '/repo/AGENTS.md', tokens: 11410 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 12746, children: [{ name: 'tabbit', tokens: 12746 }] },
+    ],
+  };
+  const dualNormalPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  dualNormalPage.on('pageerror', err => errors.push(err.message));
+  await dualNormalPage.goto(base + '/');
+  await dualNormalPage.locator('#context-tab').click();
+  await dualNormalPage.locator('#token-base-toggle').waitFor({ state: 'visible' });
+  await dualNormalPage.locator('#token-base-toggle').click();
+  await dualNormalPage.locator('#token-base-tree').waitFor({ state: 'visible' });
+  assert.equal(await dualNormalPage.locator('#token-base-toggle-summary').textContent(), '24.2K / 40K · 60%');
+  assert.equal(await dualNormalPage.locator('#token-base-toggle-summary').getAttribute('data-level'), null);
+  assert.equal(await dualNormalPage.locator('#token-base-tree .is-danger').count(), 0);
+  const dualCards = await dualNormalPage.locator('#token-base-tree .drilldown-budget-card').allTextContents();
+  assert.match(dualCards[0], /技能与工具预算.*64%.*12,746 \/ 20,000/);
+  assert.match(dualCards[1], /规则预算.*57%.*11,410 \/ 20,000/);
+  await dualNormalPage.close();
+
+  // Case B1: Single pool at 89.5% (17900/20000) stays blue
+  tokenBaseOverride = {
+    totalTokens: 6642 + 17900,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 6642, children: [{ name: '/repo/AGENTS.md', tokens: 6642 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 17900, children: [{ name: 'tabbit', tokens: 17900 }] },
+    ],
+  };
   const boundaryPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   boundaryPage.on('pageerror', err => errors.push(err.message));
   await boundaryPage.goto(base + '/');
@@ -924,7 +956,14 @@ try {
   assert.equal(await boundaryPage.locator('#token-base-tree .is-danger').count(), 0);
   await boundaryPage.close();
 
-  tightBudgetTokens = 18600;
+  // Case B2: Skills/MCP pool at 93% (18600/20000) turns danger even when combined 25.2K/40K is 63%
+  tokenBaseOverride = {
+    totalTokens: 6642 + 18600,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 6642, children: [{ name: '/repo/AGENTS.md', tokens: 6642 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 18600, children: [{ name: 'tabbit', tokens: 18600 }] },
+    ],
+  };
   const tightPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   tightPage.on('pageerror', err => errors.push(err.message));
   await tightPage.goto(base + '/');
@@ -935,8 +974,28 @@ try {
   assert.equal(await tightPage.locator('#token-base-toggle-summary').getAttribute('data-level'), 'danger');
   assert.equal(await tightPage.locator('#token-base-tree .drilldown-budget-pct.is-danger').count(), 1);
   assert.equal(await tightPage.locator('#token-base-tree .drilldown-budget-track i.is-danger').count(), 1);
-  tightBudgetTokens = null;
   await tightPage.close();
+
+  // Case C: Populated truncatedCustomizationTokenBase renders demoted entries in red alert box
+  tokenBaseOverride = {
+    truncated: {
+      totalTokens: 3200,
+      totalItems: 1,
+      groups: [{ id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 3200, items: [{ name: '/repo/overflow-rule.md', tokens: 3200 }] }],
+    },
+  };
+  const truncPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  truncPage.on('pageerror', err => errors.push(err.message));
+  await truncPage.goto(base + '/');
+  await truncPage.locator('#context-tab').click();
+  await truncPage.locator('#token-base-toggle').waitFor({ state: 'visible' });
+  await truncPage.locator('#token-base-toggle').click();
+  await truncPage.locator('#token-base-tree .drilldown-truncated-alert').waitFor({ state: 'visible' });
+  assert.match(await truncPage.locator('#token-base-toggle-summary').textContent(), /截断 1 项/);
+  assert.equal(await truncPage.locator('#token-base-toggle-summary').getAttribute('data-level'), 'danger');
+  assert.match(await truncPage.locator('#token-base-tree .drilldown-truncated-alert').textContent(), /overflow-rule\.md.*3,200 toks/);
+  tokenBaseOverride = null;
+  await truncPage.close();
 
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, pageErrors: errors }));
