@@ -205,7 +205,8 @@ const runtimeSettings = () => {
   try { if (JSON.parse(readFileSync(paths.pluginConfig,'utf8').replace(/^\uFEFF/,'')).plugins?.['antigravity-pulse']?.enabled === false) settings.enabled = false; } catch {}
   settingsCache=settings;settingsAt=Date.now();return settings;
 };
-const sidecarStartedAt = Date.now();
+let sidecarStartedAt = Date.now();
+const AUTO_RELAUNCH_WINDOW_MS = process.platform === 'win32' ? 60000 : 20000;
 let autoRelaunchTriggered = false;
 let missingPortTicks = 0, lastLaunchRepairAt = 0, cachedLaunch = null;
 const resolveHostResources = () => {
@@ -277,20 +278,21 @@ const integration = new RuntimeUi({
     const launch = await syncLaunchConfig();
     if (host.requiresDebugFlag || (missingPortTicks >= 2 && store.serverPid)) {
       const configured = Boolean(launch?.configured);
+      const launchHintCmd = process.platform === 'win32' ? 'python manage.py launch' : 'python3 manage.py launch';
       return {
         reason: 'debug-port-disabled',
         ...(host.version ? { hostVersion: host.version } : {}),
         launchConfigured: configured,
         message: configured
-          ? 'Host started without --remote-debugging-port=0; launch shortcuts are configured—fully quit and reopen Antigravity (or run python manage.py launch).'
-          : 'Antigravity 2.33+ requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 (or python3 manage.py launch) for the inline widget.',
+          ? `Host started without --remote-debugging-port=0; launch shortcuts are configured—fully quit and reopen Antigravity (or run ${launchHintCmd}).`
+          : `Antigravity 2.33+ requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 (or ${launchHintCmd}) for the inline widget.`,
       };
     }
     return null;
   },
   onMissingDebugPort: async () => {
     if (autoRelaunchTriggered) return;
-    if (Date.now() - sidecarStartedAt > 20000) return;
+    if (Date.now() - sidecarStartedAt > AUTO_RELAUNCH_WINDOW_MS) return;
     if (ownership && !await ownership.isOwner()) return;
     const prefs = await preferences.snapshot();
     if (!prefs || prefs.error || prefs.autoRelaunchDebug === false) return;
@@ -332,6 +334,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
     catch{return new Response(JSON.stringify({error:'Relaunch failed'}),{status:500,contentType:'application/json'});}
   },'POST');
   app.run();
+  sidecarStartedAt = Date.now();
   integration.start();
   const bridgePort = validateBridgePort(process.env.AG_PULSE_REMOTE_BRIDGE_PORT ?? runtimeSettings().remoteBridgePort);
   const remoteBridge = bridgePort
