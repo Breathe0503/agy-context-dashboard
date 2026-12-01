@@ -202,7 +202,7 @@ def restart_active_sidecar():
 
 
 @lifecycle_operation
-def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, language=None, with_launcher=False, remote_bridge_port=None):
+def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, language=None, with_launcher=False, remote_bridge_port=None, hide_claude=False, show_model=False):
     own_plugin()
     config = json_read(CONFIG)
     if not isinstance(config, dict) or not isinstance(config.get('plugins', {}), dict):
@@ -284,7 +284,7 @@ def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, la
     else:
         print('Fully quit and reopen Antigravity to start the plugin runtime. App updates no longer overwrite the inline adapter.')
     if with_cli:
-        cli_lifecycle().install(SOURCE, HOME, node, language)
+        cli_lifecycle().install(SOURCE, HOME, node, language, hide_claude=hide_claude, show_model=show_model)
     else:
         try:
             cli_state = cli_lifecycle().inspect_status(HOME, SOURCE)
@@ -580,6 +580,8 @@ def main():
     p.add_argument('--remote-bridge-port', type=int, help='Enable optional loopback-only Remote SSH metrics bridge on 127.0.0.1:<port>')
     p.add_argument('--node', help='Node.js 20+ executable when installing the CLI adapter with --with-cli')
     p.add_argument('--language', choices=('en', 'zh-CN', 'zh-TW'), help='Override shared desktop language choice when used with --with-cli')
+    p.add_argument('--hide-claude', action='store_true', help='Hide the known Claude (3p) quota row when used with --with-cli')
+    p.add_argument('--show-model', action='store_true', help='Show the active model name on the top line when used with --with-cli')
     for action in ('enable', 'disable', 'uninstall'): sub.add_parser(action)
     p = sub.add_parser('set-remote-bridge', help='Enable or disable the optional 127.0.0.1 Remote SSH metrics bridge port')
     bg = p.add_mutually_exclusive_group(required=True)
@@ -603,6 +605,8 @@ def main():
     p = sub.add_parser('install-cli', help='Install the official CLI statusLine adapter independently of desktop')
     p.add_argument('--node', help='Node.js 20+ executable (defaults to PATH)')
     p.add_argument('--language', choices=('en', 'zh-CN', 'zh-TW'), help='Override shared desktop language choice')
+    p.add_argument('--hide-claude', action='store_true', help='Hide the known Claude (3p) quota row')
+    p.add_argument('--show-model', action='store_true', help='Show the active model name on the top line (useful on narrow terminals)')
     for action in ('uninstall-cli', 'status-cli'): sub.add_parser(action)
     p = sub.add_parser('package'); p.add_argument('--output')
     args = parser.parse_args()
@@ -611,14 +615,15 @@ def main():
     try:
         if args.action in ('install-cli', 'uninstall-cli', 'status-cli'):
             cli = cli_lifecycle()
-            if args.action == 'install-cli': cli.install(SOURCE, HOME, args.node, args.language)
+            if args.action == 'install-cli': cli.install(SOURCE, HOME, args.node, args.language, hide_claude=args.hide_claude, show_model=args.show_model)
             elif args.action == 'uninstall-cli': cli.uninstall(HOME)
             else: cli.status(HOME, SOURCE)
             return 0
         if args.action == 'install':
             install(args.panel_only, args.legacy_loader, with_cli=args.with_cli, node=args.node,
                     language=args.language, with_launcher=args.with_launcher,
-                    remote_bridge_port=args.remote_bridge_port)
+                    remote_bridge_port=args.remote_bridge_port,
+                    hide_claude=args.hide_claude, show_model=args.show_model)
         elif args.action == 'set-remote-bridge': set_remote_bridge(None if args.off else args.port)
         elif args.action == 'set-remote-endpoint': set_remote_endpoint(args.host, args.endpoint)
         elif args.action == 'remove-remote-endpoint': remove_remote_endpoint(args.host)

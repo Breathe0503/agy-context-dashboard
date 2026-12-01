@@ -12,7 +12,7 @@ Reads the official statusLine JSON from stdin. No network or transcript access.
   --width 1..500       Override terminal columns
   --details           Include capacity and current request token counts
   --hide-claude       Hide Claude (3p) quota row
-  --show-model        Show active model name on top line
+  --show-model        Show active model name on top line (skipped with --details)
   --no-color          Disable ANSI (also honors NO_COLOR and TERM=dumb)
   --json              Print only normalized, whitelisted metrics
   --help              Show this help

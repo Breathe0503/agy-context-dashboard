@@ -267,7 +267,7 @@ test('process accepts stdin and whitelists output without accessing transcripts 
 });
 
 test('malformed and oversized inputs fail quietly without leaking data', () => {
-  for (const input of ['{SECRET', 'null', '[]', '"SECRET"', ' '.repeat(262145)]) {
+  for (const input of ['{SECRET', 'null', '[]', '"SECRET"', '{"pad":"' + 'x'.repeat(4 * 1024 * 1024) + '"}']) {
     const result = run(input);
     assert.equal(result.status, 1); assert.equal(result.stderr, '');
     assert.equal(result.stdout, 'Antigravity Dashboard: --\n');
@@ -522,9 +522,32 @@ test('--show-model renders compact model header for narrow mobile terminals with
   assert.equal(cjk.status, 0);
   assert.equal(cjk.stdout.split('\n')[0], '中文模型');
 
-  const withDetails = run({}, ['--preview', '--show-model', '--details', '--no-color', '--width', '120']);
+  const withDetails = run({}, ['--preview', '--language', 'en', '--show-model', '--details', '--no-color', '--width', '120']);
   assert.equal(withDetails.status, 0);
   assert.match(withDetails.stdout.split('\n')[0], /^Context 44\.2%/);
+
+  const wide = run({}, ['--preview', '--language', 'en', '--show-model', '--no-color', '--width', '100']);
+  assert.equal(wide.status, 0);
+  const wideLines = wide.stdout.trimEnd().split('\n');
+  assert.equal(wideLines[0], 'Gemini 4 Hydrogen (XHigh)');
+  assert.match(wideLines[1], /Working$/);
+
+  const mixedWidths = normalize({
+    ...sample,
+    version: '1.5.9',
+    model: { display_name: '中文模型👨‍👩‍👧‍👦测试' },
+    agent_state: 'working',
+    quota: { 'gemini-5h': { remaining_fraction: 0.8 }, '3p-5h': { remaining_fraction: 0.5 } },
+  });
+  for (const language of ['en', 'zh-CN', 'zh-TW']) {
+    for (const width of [1, 2, 10, 11, 20, 42, 55, 100]) {
+      const rendered = render(mixedWidths, { language, width, color: false, showModel: true, hideClaude: true });
+      for (const line of rendered.split('\n')) {
+        assert.ok(displayWidth(line) <= width, `${language} w=${width}: ${line}`);
+        assert.doesNotMatch(line, /^Claude/);
+      }
+    }
+  }
 });
 
 test('statusline accepts >256KB long-session payloads up to 4MB', () => {
