@@ -791,6 +791,30 @@ try {
     await inlinePage.waitForFunction(pct => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === pct, expectedPct);
   };
   await updateInlineAdvisor(368600, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.42, spikeTokens: null });
+  const inlineDefaultOff = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnHidden: sr.getElementById('context-compact-btn').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+    };
+  });
+  assert.deepEqual(inlineDefaultOff, {
+    pillHidden: true,
+    btnHidden: false,
+    btnAdvisor: null,
+    bubbleHidden: true,
+  });
+  await inlinePage.evaluate(() => {
+    window.__agPulseOnPreferences?.({
+      language: 'en',
+      languageGuideDismissed: true,
+      quotaDisplay: 'both',
+      compactAdvisor: true,
+      revision: 2,
+    });
+  });
   const inlineSuggest = await inlinePage.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const chip = sr.querySelector('[data-card="context"]');
@@ -941,12 +965,15 @@ try {
     },
     compactAdvisor: { level: 'suggest', reason: 'payload-spike', hitRate: 0.82, spikeTokens: 64000 },
   };
+  const prevCompactAdvisor = prefs.compactAdvisor;
+  prefs = { ...prefs, compactAdvisor: true };
   await panelAdvisorPage.goto(base + '/');
   await panelAdvisorPage.locator('#context-tab').click();
   await panelAdvisorPage.locator('#context-advisor-pill').waitFor({ state: 'visible' });
   assert.equal(await panelAdvisorPage.locator('#context-remaining').textContent(), '· 剩 152K');
   assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').textContent(), '建议压缩 · 单步暴涨 +64K');
   assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').getAttribute('data-level'), 'suggest');
+  prefs = { ...prefs, compactAdvisor: prevCompactAdvisor };
   sessions[cidA] = origCidA;
   await panelAdvisorPage.close();
 

@@ -340,7 +340,7 @@ module.exports = function createHostSettings({
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
-    void compactAdvisor?.choose?.(true);
+    void compactAdvisor?.choose?.(false);
   }
 
   function resolvePanelBaseUrl() {
@@ -860,15 +860,15 @@ module.exports = function createHostSettings({
         {
           label: t('compactAdvisorOff'),
           attrs: { 'data-compact-advisor-choice': 'false' },
-          active: compactAdvisor?.enabled === false,
-          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled === false),
+          active: compactAdvisor?.enabled !== true,
+          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled !== true),
           onClick: () => void compactAdvisor?.choose?.(false),
         },
         {
           label: t('compactAdvisorOn'),
           attrs: { 'data-compact-advisor-choice': 'true' },
-          active: compactAdvisor?.enabled !== false,
-          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled !== false),
+          active: compactAdvisor?.enabled === true,
+          failed: Boolean(compactAdvisor?.error && compactAdvisor?.enabled === true),
           onClick: () => void compactAdvisor?.choose?.(true),
         },
       ]),

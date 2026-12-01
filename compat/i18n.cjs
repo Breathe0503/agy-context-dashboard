@@ -397,7 +397,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeTurnFooter(value){return value!==false;}
   function normalizeSidebarDashboard(value){return value!==false;}
   function normalizeQuotaFetch(value){return value!==false;}
-  function normalizeCompactAdvisor(value){return value!==false;}
+  function normalizeCompactAdvisor(value){return value===true;}
   function normalizeHexColor(value){if(typeof value!=='string')return null;const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());if(!m)return null;const h=m[1].length===3?Array.from(m[1],c=>c+c).join(''):m[1];return `#${h.toLowerCase()}`;}
   function normalizeBarColors(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const k of BAR_COLOR_KEYS){const c=normalizeHexColor(value[k]);if(c)out[k]=c;}return out;}
   function normalizeThemeMode(value){return THEME_MODES.includes(value)?value:'auto';}
@@ -477,8 +477,8 @@ module.exports = function createDashboardI18n(initialLanguage) {
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
   function connectCompactAdvisor(options){
-    const ctrl=connectChoicePreference({key:'compactAdvisor',allowed:COMPACT_ADVISORS,fallback:true,...options});
-    return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+    const ctrl=connectChoicePreference({key:'compactAdvisor',allowed:COMPACT_ADVISORS,fallback:false,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
   function connectBarColors({write,initial=null,cache=()=>{},changed=()=>{}}){
     let colors=normalizeBarColors(initial),epoch=0,writes=0,revision=-1,error=false,disposed=false,queue=Promise.resolve();
