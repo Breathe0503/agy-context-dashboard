@@ -40,7 +40,7 @@ const tokenBase = tokenBaseMetrics({
     ],
   },
   customizationBudget: 20000,
-  remainingBudget: 3511,
+  remainingBudget: 10153,
   rulesBudget: 20000,
   remainingRulesBudget: 13358,
 });
@@ -103,18 +103,23 @@ const auditById = {
   [cidA]: {
     version: 1,
     conversationId: cidA,
-    totalSteps: 4,
-    totalFiles: 1,
+    totalSteps: 5,
+    totalFiles: 2,
     totalCommands: 1,
-    counts: { user: 1, thinking: 1, tools: 2, answer: 1, compactions: 1 },
+    spikeCount: 1,
+    counts: { user: 1, thinking: 1, tools: 3, answer: 1, compactions: 1 },
     truncated: false,
-    files: [{ path: '/repo/sidecars/panel/app.js', name: 'app.js', ops: ['read', 'edit'], reads: 1, edits: 1, writes: 0, searches: 0, additions: 14, deletions: 3, stepIndices: [1, 2], lastStepIndex: 2 }],
-    commands: [{ stepIndex: 3, command: 'npm test', cwd: '/repo', exitCode: 0, shell: 'zsh', durationMs: 1250, status: 'DONE' }],
+    files: [
+      { path: '/repo/sidecars/panel/legacy.js', name: 'legacy.js', ops: ['read', 'edit'], reads: 3, edits: 6, writes: 0, searches: 0, thrashing: true, additions: 40, deletions: 28, stepIndices: [4], lastStepIndex: 1 },
+      { path: '/repo/sidecars/panel/app.js', name: 'app.js', ops: ['read', 'edit'], reads: 1, edits: 1, writes: 0, searches: 0, thrashing: false, additions: 14, deletions: 3, stepIndices: [1, 2], lastStepIndex: 2 },
+    ],
+    commands: [{ stepIndex: 3, command: 'npm test', cwd: '/repo', exitCode: 0, shell: 'zsh', durationMs: 1250, outputTokens: 16400, status: 'DONE' }],
     steps: [
       { index: 0, type: 'USER_INPUT', categories: ['user'], model: null, contextDeltaTokens: 400, deltaEstimated: true, label: 'User message' },
       { index: 1, type: 'PLANNER_RESPONSE', categories: ['thinking', 'tools', 'answer'], model: 'Gemini 4 Neon (High)', thinkingTokens: 900, responseTokens: 300, contextDeltaTokens: 40000, deltaEstimated: false, label: 'Tools: read_file' },
       { index: 2, type: 'CODE_ACTION', categories: ['tools'], model: 'Gemini 4 Neon (High)', contextDeltaTokens: 800, deltaEstimated: true, label: 'edit: app.js' },
       { index: 3, type: 'RUN_COMMAND', categories: ['tools'], model: 'Gemini 4 Neon (High)', contextDeltaTokens: 250, deltaEstimated: true, label: '$ npm test' },
+      { index: 4, type: 'PLANNER_RESPONSE', categories: ['tools', 'spikes'], model: 'Gemini 4 Hydrogen (High)', contextDeltaTokens: 5000, deltaEstimated: false, label: 'Tools: run_command', spike: { kind: 'cache-miss', cause: 'model-switch', uncachedTokens: 180000, fromModel: 'Gemini 4 Neon (High)', toModel: 'Gemini 4 Hydrogen (High)' } },
     ],
   },
   [cidB]: {
@@ -265,7 +270,7 @@ window.agPulseHost={
 
 let forceDegradedCidB = false;
 let omitUsage = false;
-let tightBudgetTokens = null;
+let tokenBaseOverride = null;
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
@@ -319,7 +324,7 @@ const server = createServer(async (req, res) => {
     }
     let speed = sessions[cid] || sessions[cidA];
     if (contextDetail) {
-      const tb = tightBudgetTokens !== null ? { ...tokenBase, totalTokens: tightBudgetTokens } : tokenBase;
+      const tb = tokenBaseOverride !== null ? { ...tokenBase, ...tokenBaseOverride } : tokenBase;
       speed = { ...speed, contextComposition: attachHostContextUsage(attachTokenBase(speed.contextComposition, tb), hostUsage) };
     }
     res.setHeader('Content-Type', 'application/json');
@@ -441,18 +446,43 @@ try {
   await page.locator('#panel-audit-section').waitFor({ state: 'visible' });
   await page.locator('#audit-pane-files .audit-row').first().waitFor();
   assert.equal(calls.audit.length, 1);
-  assert.match(await page.locator('#audit-pane-files').textContent(), /app\.js.*\+14.*-3/);
+  const firstAuditFileText = await page.locator('#audit-pane-files .audit-row').first().textContent();
+  assert.match(firstAuditFileText, /legacy\.js.*High churn.*Read ×3.*Edit ×6/);
+  assert.match(await page.locator('#audit-pane-files').textContent(), /app\.js.*Read ×1.*Edit ×1.*\+14.*-3/);
 
   await page.locator('#audit-tab-commands').click();
   await page.locator('#audit-pane-commands .audit-row').first().waitFor();
   assert.match(await page.locator('#audit-pane-commands').textContent(), /npm test.*exit 0/);
+  assert.match(await page.locator('#audit-pane-commands .audit-row.is-warn .audit-badge.is-warn').textContent(), /~16\.4K/);
 
   await page.locator('#audit-tab-files').click();
   await page.locator('.audit-step-link', { hasText: 'S2' }).click();
   await page.locator('#audit-pane-steps').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#audit-steps-list [data-step-index="2"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(await page.locator('#audit-filter-spikes').textContent(), 'Spikes (1)');
   await page.locator('[data-step-filter="thinking"]').click();
   assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
+  await page.locator('#audit-filter-spikes').click();
+  assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
+  assert.match(await page.locator('#audit-steps-list').textContent(), /Neon \(High\) → Hydrogen \(High\).*Uncached 180K/);
+  const wasDeltaTrend = await page.locator('#trend-mode-delta').getAttribute('aria-pressed') === 'true';
+  await page.locator('#context-audit-toggle').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), false);
+  await page.locator('#trend-mode-delta').click();
+  await page.locator('#panel-trend-svg rect.trend-bar-clickable[data-anchor-step="1"]').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), true);
+  assert.equal(await page.locator('#audit-tab-steps').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#audit-steps-list [data-step-index="1"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(calls.audit.length, 1);
+  await page.locator('#context-audit-toggle').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), false);
+  await page.locator('#trend-mode-total').click();
+  await page.locator('#panel-trend-svg circle.trend-point-hit[data-anchor-step="1"]').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), true);
+  assert.equal(await page.locator('#audit-tab-steps').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#audit-steps-list [data-step-index="1"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(calls.audit.length, 1);
+  if (wasDeltaTrend) await page.locator('#trend-mode-delta').click();
 
   // 3b. Token Usage entry inside Cache card + Daily/Weekly Activity & By Model embedded tabs
   assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary').count(), 0);
@@ -718,7 +748,7 @@ try {
   await page.locator('#context-tab').click();
   await page.locator('#token-base-tree').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#token-base-toggle-label').textContent(), '规则与技能配置');
-  assert.match(await page.locator('#token-base-tree').textContent(), /配置总预算.*规则预算/);
+  assert.match(await page.locator('#token-base-tree').textContent(), /技能与工具预算.*规则预算/);
   assert.equal(await page.locator('#context-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN drilldown tree must fit without horizontal overflow');
 
   await page.locator('#view-insights-tab').click();
@@ -767,12 +797,12 @@ try {
   assert.ok(inlineHostCheck.titles.length === 8);
   assert.ok(inlineHostCheck.titles.every(t => t && t.endsWith('· exact')), `Expected exact tag on all 8 host categories, got: ${inlineHostCheck.titles.join(', ')}`);
 
-  // 7b. Verify #context-remaining, #context-advisor-pill, alert colors, and single-shot #compact-bubble
+  // 7b. Verify #context-remaining, alert colors, and /compact button dispatch
   await inlinePage.keyboard.press('Escape');
   await inlinePage.locator('#ag-pulse-status-bar').locator('#context-card').waitFor({ state: 'hidden' });
-  const updateInlineAdvisor = async (used, max, compactAdvisor, compactionState = 'idle') => {
+  const updateInlineContext = async (used, max, compactionState = 'idle') => {
     const expectedPct = `${Math.min(100, Math.round((used / max) * 100))}%`;
-    await inlinePage.evaluate(({ used, max, compactAdvisor, compactionState }) => {
+    await inlinePage.evaluate(({ used, max, compactionState }) => {
       const m = window.__inlineHostMetrics;
       m.speed = {
         ...m.speed,
@@ -785,113 +815,43 @@ try {
           usedFraction: used / max,
           remainingFraction: Math.max(0, 1 - used / max),
         },
-        compactAdvisor,
       };
-    }, { used, max, compactAdvisor, compactionState });
+    }, { used, max, compactionState });
     await inlinePage.waitForFunction(pct => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === pct, expectedPct);
   };
-  await updateInlineAdvisor(368600, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.42, spikeTokens: null });
-  const inlineDefaultOff = await inlinePage.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return {
-      pillHidden: sr.getElementById('context-advisor-pill').hidden,
-      btnHidden: sr.getElementById('context-compact-btn').hidden,
-      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
-      bubbleHidden: sr.getElementById('compact-bubble').hidden,
-    };
-  });
-  assert.deepEqual(inlineDefaultOff, {
-    pillHidden: true,
-    btnHidden: false,
-    btnAdvisor: null,
-    bubbleHidden: true,
-  });
-  await inlinePage.evaluate(() => {
-    window.__agPulseOnPreferences?.({
-      language: 'en',
-      languageGuideDismissed: true,
-      quotaDisplay: 'both',
-      compactAdvisor: true,
-      revision: 2,
-    });
-  });
-  const inlineSuggest = await inlinePage.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    const chip = sr.querySelector('[data-card="context"]');
-    const bubble = sr.getElementById('compact-bubble');
-    return {
-      alert: chip.getAttribute('data-alert'),
-      remHidden: sr.getElementById('context-remaining').hidden,
-      remText: sr.getElementById('context-remaining').textContent,
-      pillHidden: sr.getElementById('context-advisor-pill').hidden,
-      pillText: sr.getElementById('context-advisor-pill').textContent,
-      pillLevel: sr.getElementById('context-advisor-pill').getAttribute('data-level'),
-      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
-      bubbleHidden: bubble.hidden,
-      bubbleLevel: bubble.getAttribute('data-level'),
-      bubbleText: sr.getElementById('compact-bubble-text').textContent,
-      bubbleAct: sr.getElementById('compact-bubble-act').textContent,
-    };
-  });
-  assert.deepEqual(inlineSuggest, {
-    alert: null,
-    remHidden: false,
-    remText: '· 143.4K left',
-    pillHidden: false,
-    pillText: 'Suggest /compact · cache lost',
-    pillLevel: 'suggest',
-    btnAdvisor: 'suggest',
-    bubbleHidden: false,
-    bubbleLevel: 'suggest',
-    bubbleText: 'Warm cache lost (72% full) · compact now to save tokens',
-    bubbleAct: 'Compact',
-  });
-  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble-close').click();
-  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble').waitFor({ state: 'hidden' });
-  await updateInlineAdvisor(373760, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.40, spikeTokens: null });
-  assert.equal(await inlinePage.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('compact-bubble').hidden), true);
-
-  await inlinePage.evaluate(() => {
-    window.__agPulseOnPreferences?.({
-      language: 'en',
-      languageGuideDismissed: true,
-      quotaDisplay: 'both',
-      compactAdvisor: false,
-      revision: 3,
-    });
-  });
-  const advisorDisabled = await inlinePage.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return {
-      pillHidden: sr.getElementById('context-advisor-pill').hidden,
-      btnHidden: sr.getElementById('context-compact-btn').hidden,
-      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
-      bubbleHidden: sr.getElementById('compact-bubble').hidden,
-    };
-  });
-  assert.deepEqual(advisorDisabled, {
-    pillHidden: true,
-    btnHidden: false,
-    btnAdvisor: null,
-    bubbleHidden: true,
-  });
-
   await inlinePage.evaluate(() => {
     window.__agPulseOnPreferences?.({
       language: 'en',
       languageGuideDismissed: true,
       quotaDisplay: 'both',
       barColors: { context: '#16a34a' },
-      compactAdvisor: true,
-      revision: 4,
+      revision: 2,
     });
   });
-  assert.equal(await inlinePage.evaluate(() => {
+  await updateInlineContext(368600, 512000);
+  const inlineDefault = await inlinePage.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return sr.getElementById('context-advisor-pill').hidden === false && sr.getElementById('compact-bubble').hidden === true;
-  }), true);
-  await updateInlineAdvisor(409600, 512000, { level: 'hold', reason: 'warm-cache', hitRate: 0.96, spikeTokens: null });
-  const inlineHold = await inlinePage.evaluate(() => {
+    const chip = sr.querySelector('[data-card="context"]');
+    return {
+      alert: chip.getAttribute('data-alert'),
+      remHidden: sr.getElementById('context-remaining').hidden,
+      remText: sr.getElementById('context-remaining').textContent,
+      btnHidden: sr.getElementById('context-compact-btn').hidden,
+      advisorPill: sr.getElementById('context-advisor-pill'),
+      compactBubble: sr.getElementById('compact-bubble'),
+    };
+  });
+  assert.deepEqual(inlineDefault, {
+    alert: null,
+    remHidden: false,
+    remText: '· 143.4K left',
+    btnHidden: false,
+    advisorPill: null,
+    compactBubble: null,
+  });
+
+  await updateInlineContext(409600, 512000);
+  const inlineWarning = await inlinePage.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const chip = sr.querySelector('[data-card="context"]');
     const pctEl = sr.getElementById('context-percent');
@@ -904,21 +864,13 @@ try {
       alert: chip.getAttribute('data-alert'),
       pctColor: getComputedStyle(pctEl).color,
       warningColor,
-      pillHidden: sr.getElementById('context-advisor-pill').hidden,
-      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
-      btnTitle: sr.getElementById('context-compact-btn').getAttribute('title'),
-      bubbleHidden: sr.getElementById('compact-bubble').hidden,
     };
   });
-  assert.equal(inlineHold.alert, 'warning');
-  assert.equal(inlineHold.pctColor, inlineHold.warningColor);
-  assert.equal(inlineHold.pillHidden, true);
-  assert.equal(inlineHold.btnAdvisor, null);
-  assert.equal(inlineHold.bubbleHidden, true);
-  assert.match(inlineHold.btnTitle || '', /Warm cache \(96% hit\)/);
+  assert.equal(inlineWarning.alert, 'warning');
+  assert.equal(inlineWarning.pctColor, inlineWarning.warningColor);
 
-  await updateInlineAdvisor(460800, 512000, { level: 'urgent', reason: 'near-limit', hitRate: 0.91, spikeTokens: null });
-  const inlineUrgent = await inlinePage.evaluate(() => {
+  await updateInlineContext(460800, 512000);
+  const inlineDanger = await inlinePage.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const chip = sr.querySelector('[data-card="context"]');
     const pctEl = sr.getElementById('context-percent');
@@ -931,27 +883,18 @@ try {
       alert: chip.getAttribute('data-alert'),
       pctColor: getComputedStyle(pctEl).color,
       dangerColor,
-      pillLevel: sr.getElementById('context-advisor-pill').getAttribute('data-level'),
-      pillText: sr.getElementById('context-advisor-pill').textContent,
-      bubbleHidden: sr.getElementById('compact-bubble').hidden,
-      bubbleLevel: sr.getElementById('compact-bubble').getAttribute('data-level'),
-      bubbleText: sr.getElementById('compact-bubble-text').textContent,
     };
   });
-  assert.equal(inlineUrgent.alert, 'danger');
-  assert.equal(inlineUrgent.pctColor, inlineUrgent.dangerColor);
-  assert.equal(inlineUrgent.pillLevel, 'urgent');
-  assert.equal(inlineUrgent.pillText, 'Near limit · /compact soon');
-  assert.equal(inlineUrgent.bubbleHidden, false);
-  assert.equal(inlineUrgent.bubbleLevel, 'urgent');
-  assert.match(inlineUrgent.bubbleText || '', /^90% full/);
-  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble-act').click();
-  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble').waitFor({ state: 'hidden' });
+  assert.equal(inlineDanger.alert, 'danger');
+  assert.equal(inlineDanger.pctColor, inlineDanger.dangerColor);
+  await inlinePage.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#context-compact-btn').waitFor({ state: 'visible' });
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#context-compact-btn').click();
   await inlinePage.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === 'Compacting');
   await inlinePage.close();
 
-  const panelAdvisorPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
-  panelAdvisorPage.on('pageerror', err => errors.push(err.message));
+  const panelContextPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  panelContextPage.on('pageerror', err => errors.push(err.message));
   const origCidA = sessions[cidA];
   sessions[cidA] = {
     ...origCidA,
@@ -963,19 +906,14 @@ try {
       usedFraction: 360000 / 512000,
       remainingFraction: 152000 / 512000,
     },
-    compactAdvisor: { level: 'suggest', reason: 'payload-spike', hitRate: 0.82, spikeTokens: 64000 },
   };
-  const prevCompactAdvisor = prefs.compactAdvisor;
-  prefs = { ...prefs, compactAdvisor: true };
-  await panelAdvisorPage.goto(base + '/');
-  await panelAdvisorPage.locator('#context-tab').click();
-  await panelAdvisorPage.locator('#context-advisor-pill').waitFor({ state: 'visible' });
-  assert.equal(await panelAdvisorPage.locator('#context-remaining').textContent(), '· 剩 152K');
-  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').textContent(), '建议压缩 · 单步暴涨 +64K');
-  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').getAttribute('data-level'), 'suggest');
-  prefs = { ...prefs, compactAdvisor: prevCompactAdvisor };
+  await panelContextPage.goto(base + '/');
+  await panelContextPage.locator('#context-tab').click();
+  await panelContextPage.locator('#context-remaining').waitFor({ state: 'visible' });
+  assert.equal(await panelContextPage.locator('#context-remaining').textContent(), '· 剩 152K');
+  assert.equal(await panelContextPage.locator('#context-advisor-pill').count(), 0);
   sessions[cidA] = origCidA;
-  await panelAdvisorPage.close();
+  await panelContextPage.close();
 
   // 8. Cold-start open(null) -> update(usage) initializes year/anchor cleanly with zero errors
   omitUsage = true;
@@ -991,8 +929,40 @@ try {
   await coldPage.waitForFunction(() => (document.querySelector('#usage-embed > div')?.shadowRoot?.querySelectorAll('#plot .bar-column')?.length || 0) > 0);
   await coldPage.close();
 
-  // 9. Exact 90% threshold: 89.5% (17900/20000) stays blue, >= 90% (18600/20000) turns danger red
-  tightBudgetTokens = 17900;
+  // 9. Dual 20K pools: combined 24.2K/40K stays blue, single-pool >=90% turns red, and truncated entries alert clearly
+  // Case A: Rules 11410 (57%) + Skills 12746 (64%) = 24156 / 40000 (60%) must NOT false-alarm 121%
+  tokenBaseOverride = {
+    totalTokens: 24156,
+    remainingBudget: 7254,
+    remainingRulesBudget: 8590,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 11410, children: [{ name: '/repo/AGENTS.md', tokens: 11410 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 12746, children: [{ name: 'tabbit', tokens: 12746 }] },
+    ],
+  };
+  const dualNormalPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  dualNormalPage.on('pageerror', err => errors.push(err.message));
+  await dualNormalPage.goto(base + '/');
+  await dualNormalPage.locator('#context-tab').click();
+  await dualNormalPage.locator('#token-base-toggle').waitFor({ state: 'visible' });
+  await dualNormalPage.locator('#token-base-toggle').click();
+  await dualNormalPage.locator('#token-base-tree').waitFor({ state: 'visible' });
+  assert.equal(await dualNormalPage.locator('#token-base-toggle-summary').textContent(), '24.2K / 40K · 60%');
+  assert.equal(await dualNormalPage.locator('#token-base-toggle-summary').getAttribute('data-level'), null);
+  assert.equal(await dualNormalPage.locator('#token-base-tree .is-danger').count(), 0);
+  const dualCards = await dualNormalPage.locator('#token-base-tree .drilldown-budget-card').allTextContents();
+  assert.match(dualCards[0], /技能与工具预算.*64%.*12,746 \/ 20,000/);
+  assert.match(dualCards[1], /规则预算.*57%.*11,410 \/ 20,000/);
+  await dualNormalPage.close();
+
+  // Case B1: Single pool at 89.5% (17900/20000) stays blue
+  tokenBaseOverride = {
+    totalTokens: 6642 + 17900,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 6642, children: [{ name: '/repo/AGENTS.md', tokens: 6642 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 17900, children: [{ name: 'tabbit', tokens: 17900 }] },
+    ],
+  };
   const boundaryPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   boundaryPage.on('pageerror', err => errors.push(err.message));
   await boundaryPage.goto(base + '/');
@@ -1004,7 +974,14 @@ try {
   assert.equal(await boundaryPage.locator('#token-base-tree .is-danger').count(), 0);
   await boundaryPage.close();
 
-  tightBudgetTokens = 18600;
+  // Case B2: Skills/MCP pool at 93% (18600/20000) turns danger even when combined 25.2K/40K is 63%
+  tokenBaseOverride = {
+    totalTokens: 6642 + 18600,
+    drilldown: [
+      { id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 6642, children: [{ name: '/repo/AGENTS.md', tokens: 6642 }] },
+      { id: 'skills', name: 'Skills', type: 'TOKEN_TYPE_SKILLS', tokens: 18600, children: [{ name: 'tabbit', tokens: 18600 }] },
+    ],
+  };
   const tightPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   tightPage.on('pageerror', err => errors.push(err.message));
   await tightPage.goto(base + '/');
@@ -1015,8 +992,28 @@ try {
   assert.equal(await tightPage.locator('#token-base-toggle-summary').getAttribute('data-level'), 'danger');
   assert.equal(await tightPage.locator('#token-base-tree .drilldown-budget-pct.is-danger').count(), 1);
   assert.equal(await tightPage.locator('#token-base-tree .drilldown-budget-track i.is-danger').count(), 1);
-  tightBudgetTokens = null;
   await tightPage.close();
+
+  // Case C: Populated truncatedCustomizationTokenBase renders demoted entries in red alert box
+  tokenBaseOverride = {
+    truncated: {
+      totalTokens: 3200,
+      totalItems: 1,
+      groups: [{ id: 'rules', name: 'Rules', type: 'TOKEN_TYPE_RULES', tokens: 3200, items: [{ name: '/repo/overflow-rule.md', tokens: 3200 }] }],
+    },
+  };
+  const truncPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  truncPage.on('pageerror', err => errors.push(err.message));
+  await truncPage.goto(base + '/');
+  await truncPage.locator('#context-tab').click();
+  await truncPage.locator('#token-base-toggle').waitFor({ state: 'visible' });
+  await truncPage.locator('#token-base-toggle').click();
+  await truncPage.locator('#token-base-tree .drilldown-truncated-alert').waitFor({ state: 'visible' });
+  assert.match(await truncPage.locator('#token-base-toggle-summary').textContent(), /截断 1 项/);
+  assert.equal(await truncPage.locator('#token-base-toggle-summary').getAttribute('data-level'), 'danger');
+  assert.match(await truncPage.locator('#token-base-tree .drilldown-truncated-alert').textContent(), /overflow-rule\.md.*3,200 toks/);
+  tokenBaseOverride = null;
+  await truncPage.close();
 
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, pageErrors: errors }));
