@@ -1,5 +1,5 @@
 // Pure transforms. No credentials, prompts, or message text enter the public result.
-import { compactAdvisorMetrics, contextMetrics, formatModelName, quotaPoolForModel } from './context.mjs';
+import { contextMetrics, formatModelName, quotaPoolForModel } from './context.mjs';
 import { estimateTextTokens } from './trajectory-json.mjs';
 import { classifyRates, median, RATE_VERSION, RATE_REASONS } from './rate-quality.mjs';
 const TOOL_STEP_RE=/SEARCH_WEB|BROWSE|RUN_COMMAND|COMMAND|READ|WRITE|EDIT|CODE_ACTION|TOOL|MCP|LIST|GREP|VIEW|FIND|TERMINAL/i;
@@ -171,7 +171,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     ? (formatModelName(orchCfg.orchestratorModel) || orchCfg.orchestratorModel) : null;
   const configuredExecutor = typeof orchCfg?.orchestratorExecutorModel === 'string' && orchCfg.orchestratorExecutorModel
     ? (formatModelName(orchCfg.orchestratorExecutorModel) || orchCfg.orchestratorExecutorModel) : null;
-  const hasConfiguredPair = Boolean(configuredPlanner && configuredExecutor);
+  const hasConfiguredPair = Boolean(configuredPlanner && configuredExecutor && configuredPlanner !== configuredExecutor);
   let plannerBucket = null, pendingPlannerBucket = null, executorBucket = null;
   let hasBuiltInPlanner = false, hasBuiltInExecutor = false;
   let prevOrchRole = null, inActiveExecutorSegment = false, coldStartSwitches = 0;
@@ -206,7 +206,6 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     model: '', models: new Set(), requests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, streamTokens: 0, streamSeconds: 0,
   }));
   let lastSettledContext = null, lastChatStepIdx = -1;
-  const activeRecentRequests = [];
   for (const [index, generator] of generators.entries()) {
     const chat = generator.chatModel;
     if (chat && Array.isArray(generator.stepIndices)) {
@@ -324,11 +323,6 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     if (builtInPlanner) hasBuiltInPlanner = true;
     if (builtInExecutor) hasBuiltInExecutor = true;
     const gStepIndices = Array.isArray(generator.stepIndices) ? generator.stepIndices : [];
-    const inActiveSegment = lastCompactionIdx < 0 || gStepIndices.some(si => Number.isInteger(si) && si > lastCompactionIdx);
-    if (inActiveSegment && input !== null && read !== null && write !== null && reqInput > 0) {
-      if (activeRecentRequests.length === 3) activeRecentRequests.shift();
-      activeRecentRequests.push({ input: reqInput, read: reqRead, model: modelKey });
-    }
     let inExecutorPhase = false, inPlannerPhase = false, inOrchTurn = false;
     for (const si of gStepIndices) {
       if (Number.isInteger(si) && si >= 0 && si < stepPhases.length) {
@@ -343,11 +337,9 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     else if (builtInExecutor) orchRole = 'executor';
     else if (inExecutorPhase) orchRole = 'executor';
     else if (inPlannerPhase && inOrchTurn) orchRole = 'planner';
-    else if (!hasExitPlanMode && hasConfiguredPair && configuredPlanner !== configuredExecutor) {
+    else if (!hasExitPlanMode && hasConfiguredPair) {
       if (formattedModel === configuredPlanner) orchRole = 'planner';
       else if (formattedModel === configuredExecutor) orchRole = 'executor';
-    } else if (!hasExitPlanMode && hasConfiguredPair && formattedModel === configuredPlanner) {
-      orchRole = 'planner';
     }
     if (orchRole === 'planner') {
       plannerBucket ||= createOrchBucket();
@@ -543,12 +535,6 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     return contextMetrics(lastCwm, { model: lastModelRaw, sampledAt, estimated: true });
   })();
   const totalStepsCount = Number(response.numTotalSteps ?? steps.length);
-  const compactAdvisor = compactAdvisorMetrics({
-    context: contextValue,
-    compactionState,
-    activeRequests: activeRecentRequests,
-    hasPriorCompaction: lastCompactionIdx >= 0,
-  });
   return {
     source: 'Antigravity request metadata', status: response.status || null, compactionState,
     conversationId: trajectory.cascadeId || null,
@@ -568,13 +554,6 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     latestOutputTokens, latestDurationSeconds, latestE2eTps, prevQualifiedTps, prevQualifiedSameModel,
     model: latest?.model || null,
     context: contextValue,
-    compactAdvisor,
-    advisorState: {
-      activeRequests: activeRecentRequests,
-      hasPriorCompaction: lastCompactionIdx >= 0,
-      lastCompactionIdx,
-      totalSteps: totalStepsCount,
-    },
     turns: turnAcc.slice(-64).map(item => ({
       model: item.model || null,
       multiModel: item.models.size > 1,

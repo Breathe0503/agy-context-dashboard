@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { formatModelName, quotaPoolForModel, safeCompactAdvisor, safeContext } from './context.mjs';
+import { formatModelName, quotaPoolForModel, safeContext } from './context.mjs';
 import { safeTranscriptStats } from './transcript.mjs';
 import { RATE_VERSION, RATE_REASONS } from './rate-quality.mjs';
 import {safeTaskUsage} from './task-usage.mjs';
@@ -166,8 +166,6 @@ export function safeMetrics(value, conversationId) {
   result.status = typeof value.status === 'string' && /^[A-Z0-9_]+$/.test(value.status) ? value.status : null;
   result.compactionState = ['compacting', 'compacted', 'idle'].includes(value.compactionState) ? value.compactionState : 'idle';
   result.context = safeContext(value.context) || null;
-  const advisor = safeCompactAdvisor(value.compactAdvisor);
-  if (advisor) result.compactAdvisor = advisor;
   if (Object.hasOwn(value, 'modelBreakdown')) result.modelBreakdown = safeSessionModelBreakdown(value.modelBreakdown);
   if (Object.hasOwn(value, 'cacheMissSurges')) result.cacheMissSurges = tokenNumber(value.cacheMissSurges) ? value.cacheMissSurges : 0;
   if (Object.hasOwn(value, 'cacheMissSurgeTokens')) result.cacheMissSurgeTokens = tokenNumber(value.cacheMissSurgeTokens) ? value.cacheMissSurgeTokens : 0;
@@ -232,7 +230,6 @@ export function shouldKeepSaved(saved, fresh) {
 
 export function reconcileMetrics(saved, fresh, savedAt = null) {
   if (shouldKeepSaved(saved,fresh)) return {...saved,taskUsage:safeTaskUsage(fresh.taskUsage)||safeTaskUsage(saved.taskUsage),delegatedConversations:fresh.delegatedConversations||saved.delegatedConversations,transcriptStats:fresh.transcriptStats||null,transcriptRestoredFromHistory:false,context:fresh.context || null,contextRestored:false,
-    compactAdvisor: fresh.compactAdvisor || null,
     ...(fresh.contextComposition ? { contextComposition: fresh.contextComposition } : {}),
     ...(fresh.orchestrator ? { orchestrator: fresh.orchestrator } : saved.orchestrator ? { orchestrator: saved.orchestrator } : {}),
     restoredFromHistory:true,savedAt};
