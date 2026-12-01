@@ -23,7 +23,7 @@ function isFailedWorkerEntry(entry, platform) {
   return true;
 }
 
-const HELPER_OR_NON_MAIN = /(?:--type=|--import=|--headless(?:\s|=|$)|language_server|chrome_crashpad_handler|Antigravity Helper|debug-relaunch-worker\.mjs|sidecars[\\/]+panel[\\/]+main\.mjs)/i;
+const HELPER_OR_NON_MAIN = /(?:--type=|--import=|--headless(?:\s|=|$)|--max-old-space-size=\d+(?:\s|$)|language_server|chrome_crashpad_handler|Antigravity Helper|debug-relaunch-worker\.mjs|(?:^|["'\s\\/])(?:sidecars[\\/]+panel[\\/]+)?main\.mjs(?:["'\s]|$))/i;
 const REMOTE_DEBUG_PORT_FLAG = /(?:^|\s)--remote-debugging-port(?:=|\s+)\d+(?:\s|$)/;
 const WORKER_PATH = join(dirname(fileURLToPath(import.meta.url)), 'debug-relaunch-worker.mjs');
 
