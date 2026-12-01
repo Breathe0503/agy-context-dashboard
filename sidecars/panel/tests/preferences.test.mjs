@@ -254,7 +254,7 @@ test('runtime preference bridges whitelist sidebarDashboard and quotaFetch along
 
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
-    for(const key of ['sidebarDashboard','quotaFetch','compactAdvisor']){
+    for(const key of ['sidebarDashboard','quotaFetch']){
       assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
     }
   }
@@ -262,21 +262,18 @@ test('runtime preference bridges whitelist sidebarDashboard and quotaFetch along
   assert.ok(inlineSrc.includes("sidebarDashboard.error?t('sidebarDashboardSaveFailed')"));
 });
 
-test('compactAdvisor is omitted when unset, defaults to false, validates booleans and syncs controller',async t=>{
+test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves backward compatibility',async t=>{
   const {file,store}=await fixture(t);
-  const language=create(null);assert.equal(language.normalizeCompactAdvisor(undefined),false);assert.equal(language.normalizeCompactAdvisor(true),true);assert.equal(language.normalizeCompactAdvisor('yes'),false);
-  const initial=await store.get();
-  assert.equal(Object.hasOwn(initial,'compactAdvisor'),false);
-  await store.set({compactAdvisor:true});
-  let saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,true);assert.equal(saved.language,null);
-  await store.set({language:'zh-CN'});await store.set({compactAdvisor:false});
-  saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,false);assert.equal(saved.language,'zh-CN');
-  for(const bad of [{compactAdvisor:'false'},{compactAdvisor:0},{compactAdvisor:null},{compactAdvisor:true,extra:'x'}])await assert.rejects(store.set(bad));
-  let revision=1,fail=false;
-  const ctrl=language.connectCompactAdvisor({initial:true,write:async input=>{if(fail)throw Error('io');return {language:null,compactAdvisor:input.compactAdvisor,revision:++revision};}});
-  assert.equal(ctrl.enabled,true);
-  await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,false);
-  ctrl.sync({language:null,compactAdvisor:true,revision:1});assert.equal(ctrl.enabled,false);
-  fail=true;await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,true);
-  ctrl.dispose();
+  const {writeFile}=await import('node:fs/promises');
+  await writeFile(file,JSON.stringify({schema:1,language:'zh-CN',compactAdvisor:true,revision:5})+'\n','utf8');
+  const loaded=await new PreferencesStore({file}).get();
+  assert.equal(loaded.language,'zh-CN');
+  assert.equal(loaded.revision,5);
+  assert.equal(Object.hasOwn(loaded,'compactAdvisor'),false);
+  const updated=await store.set({quotaFetch:false});
+  assert.equal(updated.quotaFetch,false);
+  assert.equal(updated.language,'zh-CN');
+  assert.equal(Object.hasOwn(updated,'compactAdvisor'),false);
+  const savedOnDisk=JSON.parse(await readFile(file,'utf8'));
+  assert.equal(Object.hasOwn(savedOnDisk,'compactAdvisor'),false);
 });

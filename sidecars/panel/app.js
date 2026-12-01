@@ -1609,8 +1609,7 @@ function render() {
   $('strip-context-size').textContent=context?`${compact(context.usedTokens)} / ${context.maxTokens===null?'—':compact(context.maxTokens)}`:'—';
   $('context-tab').title=(context?t('contextTokens',{used:count(context.usedTokens),max:context.maxTokens===null?'—':count(context.maxTokens)}):t('contextUnknown'))+(overWindowTip?` · ${overWindowTip}`:'')+roundSuffix+compSuffix;
   $('context-summary').textContent=hasCapacity?t('contextUsed',{used:contextPct,remaining:Math.round(context.remainingFraction*100)}):(speed?.archivedFallback&&Number.isSafeInteger(context?.usedTokens)?`${compact(context.usedTokens)} ${tokUnit(context.usedTokens)}`:t('contextUnknown'));
-  const advisorCopy=hasCapacity&&speed?.compactionState!=='compacting'?language.compactAdvisorCopy(speed?.compactAdvisor,context,contextPct,compact):null;
-  setTip($('context-summary'),[overWindowTip,advisorCopy?.level==='hold'?advisorCopy.title:''].filter(Boolean).join('\n')||null);
+  setTip($('context-summary'),overWindowTip||null);
   $('context-tokens').textContent=context?t('contextTokens',{used:compact(context.usedTokens),max:context.maxTokens===null?'—':compact(context.maxTokens)}):'—';
   const showRem=hasCapacity&&Number.isSafeInteger(context?.remainingTokens)&&speed?.compactionState!=='compacting';
   hidden('context-remaining',!showRem);
@@ -1663,20 +1662,7 @@ function render() {
       bloatPill.title=bloatWarnings.map(w=>t('bloatWarningLine',{tool:w.tool,step:w.stepIndex,tokens:compact(w.tokens)})).join('\n');
     }else bloatPill.removeAttribute('data-critical');
   }
-  const showAdvisorPill=snapshot?.preferences?.compactAdvisor===true&&Boolean(advisorCopy?.showPill);
-  const advisorPill=$('context-advisor-pill');
-  if(advisorPill){
-    hidden('context-advisor-pill',!showAdvisorPill);
-    if(showAdvisorPill){
-      text('context-advisor-pill',advisorCopy.label);
-      setAttr(advisorPill,'data-level',advisorCopy.level);
-      setTip(advisorPill,advisorCopy.title);
-    }else{
-      setAttr(advisorPill,'data-level',null);
-      setTip(advisorPill,null);
-    }
-  }
-  hidden('context-submeta-row',roundCount===null&&!(compactions!==null&&compactions>0)&&!hasBloat&&!showAdvisorPill);
+  hidden('context-submeta-row',roundCount===null&&!(compactions!==null&&compactions>0)&&!hasBloat);
   if(stepsDrawer){
     const showDrawer=canExpandSteps&&stepsDrawerOpen;
     hidden('context-steps-drawer',!showDrawer);
