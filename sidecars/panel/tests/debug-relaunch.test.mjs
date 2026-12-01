@@ -92,6 +92,7 @@ test('inspectHostDebugState filters helpers/language_server and detects debug po
           { ProcessId: 401, ExecutablePath: 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', CommandLine: '"C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe"' },
           { ProcessId: 402, ExecutablePath: 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', CommandLine: '"C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe" --type=gpu-process' },
           { ProcessId: 403, ExecutablePath: 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', CommandLine: '"C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe" --import=file:///register_loader.js main.mjs' },
+          { ProcessId: 404, ExecutablePath: 'C:\\Users\\中文\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', CommandLine: 'C:\\Users\\中文\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe --max-old-space-size=192 main.mjs' },
         ]),
       };
     },
