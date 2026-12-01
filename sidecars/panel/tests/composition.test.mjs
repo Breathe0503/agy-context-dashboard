@@ -87,6 +87,7 @@ test('trend uses total input per request, dedupes records and anchors markers',(
   const comp=compositionMetrics({context,steps,generators});
   // Total basis: uncached + cache read (+ write). Duplicate record counts once.
   assert.deepEqual(comp.trend.points.map(point=>point.inputTokens),[4000,500,200]);
+  assert.deepEqual(comp.trend.points.map(point=>point.anchor),[0,4,6]);
   assert.deepEqual(comp.trend.markers,[
     {pointIndex:1,kind:'compaction',before:4000,after:500,peakFraction:0.004,peak:false},
     {pointIndex:2,kind:'checkpoint',before:500,after:200,peakFraction:0.0005,peak:false},
