@@ -226,3 +226,57 @@ test('turnFooter is omitted when unset, defaults to true and validates booleans'
   fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
   ctrl.dispose();
 });
+
+test('quotaFetch is omitted when unset, defaults to true, validates booleans and syncs controller',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeQuotaFetch(undefined),true);assert.equal(language.normalizeQuotaFetch(false),false);assert.equal(language.normalizeQuotaFetch('no'),true);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'quotaFetch'),false);
+  await store.set({quotaFetch:false});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.quotaFetch,false);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({quotaFetch:true});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.quotaFetch,true);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{quotaFetch:'false'},{quotaFetch:0},{quotaFetch:null},{quotaFetch:false,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectQuotaFetch({initial:false,write:async input=>{if(fail)throw Error('io');return {language:null,quotaFetch:input.quotaFetch,revision:++revision};}});
+  assert.equal(ctrl.enabled,false);
+  await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,quotaFetch:false,revision:1});assert.equal(ctrl.enabled,true);
+  fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
+
+test('runtime preference bridges whitelist sidebarDashboard and quotaFetch alongside PreferencesStore',async t=>{
+  const {file,store}=await fixture(t);
+  await store.set({sidebarDashboard:false,quotaFetch:false});
+  const saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);
+
+  for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
+    const src=await readFile(new URL(rel,import.meta.url),'utf8');
+    for(const key of ['sidebarDashboard','quotaFetch','compactAdvisor']){
+      assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
+    }
+  }
+  const inlineSrc=await readFile(new URL('../../../compat/inline-widget.cjs',import.meta.url),'utf8');
+  assert.ok(inlineSrc.includes("sidebarDashboard.error?t('sidebarDashboardSaveFailed')"));
+});
+
+test('compactAdvisor is omitted when unset, defaults to false, validates booleans and syncs controller',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeCompactAdvisor(undefined),false);assert.equal(language.normalizeCompactAdvisor(true),true);assert.equal(language.normalizeCompactAdvisor('yes'),false);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'compactAdvisor'),false);
+  await store.set({compactAdvisor:true});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,true);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({compactAdvisor:false});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.compactAdvisor,false);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{compactAdvisor:'false'},{compactAdvisor:0},{compactAdvisor:null},{compactAdvisor:true,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectCompactAdvisor({initial:true,write:async input=>{if(fail)throw Error('io');return {language:null,compactAdvisor:input.compactAdvisor,revision:++revision};}});
+  assert.equal(ctrl.enabled,true);
+  await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,compactAdvisor:true,revision:1});assert.equal(ctrl.enabled,false);
+  fail=true;await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});

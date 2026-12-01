@@ -13,12 +13,41 @@ import {DelegatedUsage} from './delegated-usage.mjs';
 import {safeTaskUsage} from './task-usage.mjs';
 import {delegatedIds} from './delegation.mjs';
 import {classifyAgentRole} from './swarm.mjs';
-import {contextMetrics} from './context.mjs';
+import {compactAdvisorMetrics, contextMetrics} from './context.mjs';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated').digest('hex');
 const BACKGROUND_RECHECK_MS=5*60*1000, BACKGROUND_MANUAL_COOLDOWN_MS=10*1000;
 const settledStatus=s=>/IDLE|DONE|COMPLETED|CANCELLED|CANCELED|STOPPED|FAILED|ERROR/.test(String(s||''));
+
+function refreshCompactAdvisor(speed, contextOverride = null) {
+  const ctx = contextOverride || speed?.context || null;
+  if (!ctx) return null;
+  if (!speed?.advisorState) {
+    if (speed?.compactionState && speed.compactionState !== 'idle') {
+      return { level: 'none', reason: null, hitRate: null, spikeTokens: null };
+    }
+    if (typeof ctx.usedFraction === 'number' && ctx.usedFraction >= 0.88) {
+      return { level: 'urgent', reason: 'near-limit', hitRate: speed?.compactAdvisor?.hitRate ?? null, spikeTokens: null };
+    }
+    return speed?.compactAdvisor ?? null;
+  }
+  const warnings = Array.isArray(speed.transcriptStats?.bloatWarnings) ? speed.transcriptStats.bloatWarnings : [];
+  const minStep = Math.max(speed.advisorState.lastCompactionIdx + 1, speed.advisorState.totalSteps - 8);
+  let activeBloatTokens = 0;
+  for (const w of warnings) {
+    if (w && w.kind !== 'thinking' && Number.isSafeInteger(w.stepIndex) && w.stepIndex >= minStep && Number.isSafeInteger(w.tokens) && w.tokens > activeBloatTokens) {
+      activeBloatTokens = w.tokens;
+    }
+  }
+  return compactAdvisorMetrics({
+    context: ctx,
+    compactionState: speed.compactionState,
+    activeRequests: speed.advisorState.activeRequests,
+    hasPriorCompaction: speed.advisorState.hasPriorCompaction,
+    activeBloatTokens,
+  });
+}
 export class MetricsStore {
   constructor(client = new AntigravityClient(), { history = new SessionHistory(), onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null } = {}) {
     this.client = client; this.history = history; this.onTrajectory=onTrajectory; this.onBackgroundResult=onBackgroundResult; this.transcripts=transcripts; this.owns=owns; this.orchestratorSettings=orchestratorSettings;
@@ -276,6 +305,7 @@ export class MetricsStore {
       fresh.taskUsage=this.delegated.request(scope,id,raw,{saved:entry.data?.taskUsage,knownIds:fresh.delegatedConversations,force,isCurrent:current});
       // Optional background I/O cannot delay or fail the core metrics request.
       try { if(this.transcripts)fresh.transcriptStats=this.transcripts.request(scope,id,raw); } catch {}
+      fresh.compactAdvisor = refreshCompactAdvisor(fresh);
       // Composition is pure arithmetic over already-collected statistics; the
       // exact customization figure is attached lazily in snapshot().
       fresh.contextComposition=compositionMetrics({context:fresh.context,steps:raw.trajectory?.steps,generators:raw.trajectory?.generatorMetadata,transcript:fresh.transcriptStats});
@@ -353,6 +383,7 @@ export class MetricsStore {
         if (raw && this.owned() && epoch === this.epoch) {
           const fresh = trajectoryMetrics(raw, null, { orchestratorSettings });
           try { if (this.transcripts) fresh.transcriptStats = this.transcripts.request(this.storageScope(), lower, raw); } catch {}
+          fresh.compactAdvisor = refreshCompactAdvisor(fresh);
           fresh.contextComposition = compositionMetrics({
             context: fresh.context,
             steps: raw.trajectory?.steps,
@@ -377,9 +408,12 @@ export class MetricsStore {
     return run;
   }
 
-  async snapshot({ conversationId, force = false, quotaRefresh = false, selectLatest = true, contextDetail = false, orchestratorSettings = undefined } = {}) {
+  async snapshot({ conversationId, force = false, quotaRefresh = false, quotaFetch = true, selectLatest = true, contextDetail = false, orchestratorSettings = undefined } = {}) {
     const effectiveOrch = orchestratorSettings !== undefined ? orchestratorSettings : this.orchestratorSettings;
     let connection = 'live', error = null, speed = null, sessionError = null, collection = null;
+    if (quotaFetch === false) {
+      this.quota = null; this.quotaAt = 0; this.accountCredits = null;
+    }
     try {
       if (!this.owned()) throw new Error('后台已重新连接，请等待刷新');
       const server = await this.client.discover();
@@ -387,8 +421,10 @@ export class MetricsStore {
       if (server.pid !== this.serverPid) {
         this.epoch++; this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.identity = null; this.summaries = []; this.summariesAt = 0; this.serverPid = server.pid;this.clearUsagePersistenceErrors();
       }
-      try { await this.refreshQuota(force || quotaRefresh); }
-      catch (e) { connection = this.quota ? 'stale' : 'offline'; error = e.message; }
+      if (quotaFetch !== false) {
+        try { await this.refreshQuota(force || quotaRefresh); }
+        catch (e) { connection = this.quota ? 'stale' : 'offline'; error = e.message; }
+      }
       let summaries = this.summaries;
       // The inline composer already supplies its exact ID. Enumerating every
       // conversation first adds unrelated RPC latency to a route transition.
@@ -452,7 +488,8 @@ export class MetricsStore {
         }
       }
       if (nextComposition !== speed.contextComposition || nextContext !== speed.context) {
-        speed = { ...speed, context: nextContext, contextComposition: nextComposition };
+        const nextAdvisor = nextContext !== speed.context ? refreshCompactAdvisor(speed, nextContext) : speed.compactAdvisor;
+        speed = { ...speed, context: nextContext, contextComposition: nextComposition, ...(nextAdvisor !== undefined ? { compactAdvisor: nextAdvisor } : {}) };
       }
     }
     if (speed?.model && speed?.tokens && !speed.estimatedCost) {

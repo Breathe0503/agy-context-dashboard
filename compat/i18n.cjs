@@ -1,5 +1,6 @@
 // Shared, serializable translations and quota presentation for both renderers.
 module.exports = function createDashboardI18n(initialLanguage) {
+  const pyCmd=(typeof process!=='undefined'&&process?.platform==='win32')||(typeof navigator!=='undefined'&&/Win/i.test(navigator.userAgent||navigator.platform||''))?'python':'python3';
   const dictionary={
     en:{
       collectionBackgroundFailed:'Background collection could not finish. It will retry later.',collectionProcessing:'Completing statistics',collectionProcessingReason:'Processing in the background. You can keep working.',collectionProgress:'Processing details',collectionProgressCounts:'Processed {steps} steps · {requests} request records',collectionQueued:'Queued',collectionSteps:'Reading steps',collectionGenerators:'Reading request records',collectionReducing:'Calculating statistics',collectionPublishing:'Saving verified statistics',
@@ -16,6 +17,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       contextHostLimit:'Active window (host)',contextProviderCapacity:'Provider capacity reference',contextCompressionLimit:'Compaction threshold',contextLimitUnknown:'Unknown',contextReferenceBasis:'Provider specification; not this session\'s available capacity.',
       contextCompactions:'Compactions',contextCompactionCount:'{n}× compacted',contextCompactionSummary:'{n}× compacted',contextCompactionsTitle:'Context compactions recorded in this conversation: {n}',compactionMetricsBasis:'Counted from compaction/checkpoint steps in the conversation trajectory. Compaction is driven by cumulative context tokens, not turn count (a single turn may contain many steps).',trendPeakShare:'▲ {pct}% of window',trendPeakTrigger:'threshold-triggered peak',
       contextCompactBtn:'Compact',contextCompactBtnTitle:'Run /compact to compress conversation context',contextCompactDraftTitle:'Clear or send your draft before compacting',contextCompacting:'Compacting…',contextCompactingChip:'Compacting',
+      contextRemainingShort:'{remaining} left',advisorHoldHint:'Warm cache ({pct}% hit) — hold /compact to keep prefix reuse',advisorSuggestCache:'Suggest /compact · cache lost',advisorSuggestSwitch:'Suggest /compact · cold switch',advisorSuggestSpike:'Suggest /compact · +{tokens} spike',advisorUrgentLimit:'Near limit · /compact soon',advisorReasonCacheTitle:'High occupancy ({pct}%) and the latest request lost warm cache — good time to /compact.',advisorReasonSwitchTitle:'High occupancy ({pct}%) after a cross-model cold start — good time to /compact.',advisorReasonSpikeTitle:'High occupancy ({pct}%) after a +{tokens} single-step spike — consider /compact.',advisorReasonUrgentTitle:'Active window at {pct}% ({remaining} left) — host auto-compaction typically triggers near the ceiling.',advisorBubbleUrgent:'{pct}% full · next turn may auto-compact mid-task',advisorBubbleCache:'Warm cache lost ({pct}% full) · compact now to save tokens',advisorBubbleDismiss:'Dismiss compact tip',
       contextTurnsCount:'{n} turns',contextTurnsSteps:'{rounds} turns · {steps} steps',contextTurnsTitle:'{rounds} user turns · {steps} trajectory steps (replies, tools, commands, compactions)',contextChipRounds:'· {n}T',
       stepBreakdownTitle:'Step breakdown · {n} steps',stepBucketUser:'User input',stepBucketPlanner:'Model replies',stepBucketTool:'Tools & commands',stepBucketCompaction:'Compactions',stepBucketOther:'Other',stepBreakdownHint:'Click to toggle step breakdown',
       context:'Context window',contextShort:'Ctx',contextUsed:'{used}% used',contextTokens:'{used} / {max} toks',contextUnknown:'Context capacity unavailable',contextUnavailable:'Context statistics are unavailable for this request.',contextBasis:'Settled request usage or host stream count, falling back to request-start estimate; not cumulative tokens.',contextModel:'Sampled model',contextLimit:'Window capacity',contextUsage:'Used tokens (estimate)',contextSaved:'Showing saved context statistics ({time}).',contextExceeded:'The host estimate exceeds the reported capacity.',contextOverWindow:'Exceeds active window ({raw}%); compaction pending',
@@ -53,7 +55,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       cacheCoverage:'{measured} of {total} requests',language:'Language',dashboardLanguage:'Dashboard language',switchLanguage:'Switch to Chinese',languageSaveFailed:'Language preference could not be saved. Please retry.',checkUpdate:'Check for updates',reconnecting:'Waiting to reconnect',panelUnavailable:'The statistics panel cannot connect right now.',invalidData:'Incompatible statistics data',
       usageScopeLocal:'All local',usageScopeAccount:'Current account',quotaWindowUsage:'Window tokens',quotaWindowFullRef:'~{full} full',quotaWindowBasis:'Recorded local tokens for this account in this quota window; estimated full capacity is a proportional reference only (weighting varies by model and cache).',
       quotaRingTitle:'Remaining quota',quotaRingUnknown:'Balance unknown',quotaDisplay:'Quota display',quotaDisplayBoth:'Two numbers',quotaDisplayAuto:'Auto',quotaDisplayCompact:'Dot',quotaDisplayWeekly:'Weekly',quotaDisplaySaveFailed:'Display setting could not be saved. Try again.',
-      inlineReconnecting:'Inline widget is reconnecting automatically; statistics remain available in this panel.',panelInlineReconnecting:'Inline widget is reconnecting automatically; statistics remain available in this panel.',panelDebugPortReady:'Host started without remote debugging (launch shortcut configured); fully quit and reopen Antigravity for the inline bar. Statistics remain available here.',panelDebugPortManual:'Antigravity 2.33+ requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 (or python3 manage.py launch) for the inline bar; statistics remain available here.',missingDebugPort:'Antigravity started without a debug port. Relaunch to restore the inline status bar.',relaunchDebugButton:'Relaunch with Debug Port',relaunchingDebug:'Relaunching Antigravity…',relaunchDebugFailed:'Could not relaunch automatically. Use the Antigravity (Debug) launcher.',relaunchDebugCooldown:'Relaunch already requested; waiting for Antigravity to restart.',relaunchDebugNotRunning:'Antigravity is not running right now.',autoRelaunchLabel:'Auto-relaunch when debug port is missing (e.g. after app update)',autoRelaunchSaveFailed:'Auto-relaunch setting could not be saved.',
+      inlineReconnecting:'Inline widget is reconnecting automatically; statistics remain available in this panel.',panelInlineReconnecting:'Inline widget is reconnecting automatically; statistics remain available in this panel.',panelDebugPortReady:'Host started without remote debugging (launch shortcut configured); fully quit and reopen Antigravity for the inline bar. Statistics remain available here.',panelDebugPortManual:'Antigravity 2.33+ requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 (or '+pyCmd+' manage.py launch) for the inline bar; statistics remain available here.',missingDebugPort:'Antigravity started without a debug port. Relaunch to restore the inline status bar.',relaunchDebugButton:'Relaunch with Debug Port',relaunchingDebug:'Relaunching Antigravity…',relaunchDebugFailed:'Could not relaunch automatically. Use the Antigravity (Debug) launcher.',relaunchDebugCooldown:'Relaunch already requested; waiting for Antigravity to restart.',relaunchDebugNotRunning:'Antigravity is not running right now.',autoRelaunchLabel:'Auto-relaunch when debug port is missing (e.g. after app update)',autoRelaunchSaveFailed:'Auto-relaunch setting could not be saved.',
       poolGemini:'Gemini',pool3p:'Claude / 3p',poolLocal:'Local / BYOM',poolOther:'Other',poolRollup:'Quota pools',
       multiAgentDetails:'Multi-agent & model breakdown',sessionRoleLabel:'Agent role',roleCoordinator:'Coordinator',roleWorker:'Worker',roleMonitor:'Monitor',roleSidecar:'Scheduled sidecar',
       orchestrationOverhead:'Orchestration',workerExecution:'Workers',cacheMissSurge:'{n} cache-miss surge ({tokens})',
@@ -71,6 +73,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       stripMode:'Inline bar display',stripFull:'Full bar',stripMinimal:'Minimal bar',stripCollapse:'Collapse to minimal bar',stripExpand:'Expand full bar',stripModeSaveFailed:'Display mode could not be saved. Try again.',
       barPlacement:'Bar placement',barPlacementInline:'Inline',barPlacementFooter:'Bottom row',barPlacementSaveFailed:'Bar placement could not be saved. Try again.',
       turnFooter:'Per-turn reply footer',turnFooterOn:'On',turnFooterOff:'Off',turnFooterSaveFailed:'Reply footer setting could not be saved. Try again.',turnFooterIn:'In',turnFooterOut:'Out',turnFooterCache:'Cache',turnFooterSpeed:'Avg',
+      quotaFetch:'Quota data collection',quotaFetchHint:'Stop polling account quota RPCs in the background when off',quotaFetchOn:'Enable fetch',quotaFetchOff:'Disable fetch',quotaFetchDisabled:'Quota collection off',quotaFetchSaveFailed:'Quota collection setting could not be saved. Try again.',
+      workspaceTabDashboard:'Dashboard',workspaceTabSettings:'Settings',sidebarDashboard:'Sidebar dashboard',sidebarDashboardHint:'Show live dashboard tabs inside the left AGY Dashboard page',sidebarDashboardOn:'Unified',sidebarDashboardOff:'Settings only',sidebarDashboardSaveFailed:'Sidebar dashboard setting could not be saved. Try again.',
+      compactAdvisor:'Compact reminder',compactAdvisorHint:'Show a one-time bubble and card tag when context nears capacity or loses warm cache',compactAdvisorOn:'On',compactAdvisorOff:'Off',compactAdvisorSaveFailed:'Compact reminder setting could not be saved. Try again.',
     },
     'zh-CN':{
       collectionBackgroundFailed:'后台暂时无法完成，稍后会自动重试。',collectionProcessing:'正在补全统计',collectionProcessingReason:'后台处理中，可继续使用。',collectionProgress:'查看进度',collectionProgressCounts:'已处理 {steps} 个步骤 · {requests} 条请求记录',collectionQueued:'等待处理',collectionSteps:'读取步骤',collectionGenerators:'读取请求记录',collectionReducing:'计算统计',collectionPublishing:'保存已校验统计',
@@ -87,6 +92,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       contextHostLimit:'当前窗口容量（宿主）',contextProviderCapacity:'供应商容量参考',contextCompressionLimit:'压缩触发阈值',contextLimitUnknown:'未知',contextReferenceBasis:'供应商规格参考，不代表当前会话可用容量。',
       contextCompactions:'已压缩',contextCompactionCount:'压缩 {n} 次',contextCompactionSummary:'已压缩 {n} 次',contextCompactionsTitle:'当前会话已记录的上下文压缩次数：{n} 次',compactionMetricsBasis:'按会话轨迹中的压缩/检查点步骤计数；压缩由累计上下文 token 驱动，与轮数不成比例（单轮可包含多个步骤）。',trendPeakShare:'▲ 占窗口 {pct}%',trendPeakTrigger:'阈值触发峰值',
       contextCompactBtn:'压缩',contextCompactBtnTitle:'点击向当前会话发送 /compact 压缩上下文',contextCompactDraftTitle:'输入框已有未发送内容，请先清空或发送后再压缩',contextCompacting:'压缩中…',contextCompactingChip:'压缩中',
+      contextRemainingShort:'剩 {remaining}',advisorHoldHint:'热缓存复用中（命中 {pct}%），暂缓压缩更省额度',advisorSuggestCache:'建议压缩 · 热缓存已失效',advisorSuggestSwitch:'建议压缩 · 切模型冷启动',advisorSuggestSpike:'建议压缩 · 单步暴涨 +{tokens}',advisorUrgentLimit:'临近上限 · 建议本步后压缩',advisorReasonCacheTitle:'当前已占 {pct}% 且最近一次请求热缓存已失效，此时执行 /compact 最划算。',advisorReasonSwitchTitle:'当前已占 {pct}% 且刚发生跨模型冷启动，建议考虑 /compact。',advisorReasonSpikeTitle:'当前已占 {pct}% 且刚发生 +{tokens} 单步暴涨，建议考虑 /compact。',advisorReasonUrgentTitle:'当前窗口已达 {pct}%（剩 {remaining}），接近宿主自动清空线，建议本步完成后主动 /compact。',advisorBubbleUrgent:'已占 {pct}%、下条中途易被强清断片',advisorBubbleCache:'热缓存已失效（已占 {pct}%）、现在压缩更省额度',advisorBubbleDismiss:'关闭压缩提示',
       contextTurnsCount:'{n} 轮',contextTurnsSteps:'{rounds} 轮 · {steps} 步',contextTurnsTitle:'{rounds} 轮用户输入 · {steps} 个轨迹步骤（含模型回复、工具调用、命令与压缩等）',contextChipRounds:'· {n}轮',
       stepBreakdownTitle:'步数构成 · 共 {n} 步',stepBucketUser:'用户输入',stepBucketPlanner:'模型回复/思考',stepBucketTool:'工具调用/命令',stepBucketCompaction:'压缩/检查点',stepBucketOther:'其他',stepBreakdownHint:'点击展开或收起步数构成',
       context:'上下文窗口',contextShort:'上下文',contextUsed:'{used}% 已用',contextTokens:'{used} / {max} toks',contextUnknown:'上下文容量不可用',contextUnavailable:'此请求暂无可用上下文统计。',contextBasis:'优先取已完成请求用量或宿主实时计数，生成中回退请求前估计；非累计 Token。',contextModel:'采样模型',contextLimit:'窗口容量',contextUsage:'已用 Token（估计）',contextSaved:'显示已保存的上下文统计（{time}）。',contextExceeded:'宿主估计值超过返回的窗口容量。',contextOverWindow:'已达活跃窗口上限（原始 {raw}%），即将触发压缩',
@@ -121,7 +127,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       language:'语言',dashboardLanguage:'仪表盘语言',switchLanguage:'Switch to English',languageSaveFailed:'语言设置暂时无法保存，请重试。',checkUpdate:'检查更新',reconnecting:'等待控件重新连接',panelUnavailable:'统计面板暂时无法连接',invalidData:'统计数据格式不兼容',
       usageScopeLocal:'本机全部',usageScopeAccount:'当前账号',quotaWindowUsage:'周期用量',quotaWindowFullRef:'约 {full} 满额',quotaWindowBasis:'当前账号该额度周期内本机实测流经 Token；估算满额仅作同比例参考（不同模型与缓存折算权重不同）。',
       quotaRingTitle:'剩余额度',quotaRingUnknown:'余额未知',quotaDisplay:'额度显示',quotaDisplayBoth:'双数字',quotaDisplayAuto:'自动',quotaDisplayCompact:'角标',quotaDisplayWeekly:'仅周',quotaDisplaySaveFailed:'显示模式暂时无法保存，请重试。',
-      inlineReconnecting:'内嵌栏正在自动重连；此面板仍可查看统计。',panelInlineReconnecting:'内嵌栏正在自动重连；此面板仍可查看统计。',panelDebugPortReady:'宿主未开启调试端口（已自动配置启动入口）；请完全退出并从快捷方式重开 Antigravity 以恢复内嵌栏，当前可在此面板查看统计。',panelDebugPortManual:'Antigravity 2.33+ 需带 --remote-debugging-port=0 --remote-debugging-address=127.0.0.1（或运行 python3 manage.py launch）启动以显示内嵌栏；此面板仍可查看统计。',missingDebugPort:'当前 Antigravity 未开启调试端口，无法挂载内嵌状态栏。',relaunchDebugButton:'一键重启并恢复状态栏',relaunchingDebug:'正在重启 Antigravity…',relaunchDebugFailed:'自动重启未能触发，请使用 Antigravity (Debug) 启动器重新打开。',relaunchDebugCooldown:'已发起重启请求，请稍候等待 Antigravity 重新打开。',relaunchDebugNotRunning:'未检测到运行中的 Antigravity 主程序。',autoRelaunchLabel:'缺少调试端口时自动重启恢复（如更新后）',autoRelaunchSaveFailed:'自动重启设置暂时无法保存。',
+      inlineReconnecting:'内嵌栏正在自动重连；此面板仍可查看统计。',panelInlineReconnecting:'内嵌栏正在自动重连；此面板仍可查看统计。',panelDebugPortReady:'宿主未开启调试端口（已自动配置启动入口）；请完全退出并从快捷方式重开 Antigravity 以恢复内嵌栏，当前可在此面板查看统计。',panelDebugPortManual:'Antigravity 2.33+ 需带 --remote-debugging-port=0 --remote-debugging-address=127.0.0.1（或运行 '+pyCmd+' manage.py launch）启动以显示内嵌栏；此面板仍可查看统计。',missingDebugPort:'当前 Antigravity 未开启调试端口，无法挂载内嵌状态栏。',relaunchDebugButton:'一键重启并恢复状态栏',relaunchingDebug:'正在重启 Antigravity…',relaunchDebugFailed:'自动重启未能触发，请使用 Antigravity (Debug) 启动器重新打开。',relaunchDebugCooldown:'已发起重启请求，请稍候等待 Antigravity 重新打开。',relaunchDebugNotRunning:'未检测到运行中的 Antigravity 主程序。',autoRelaunchLabel:'缺少调试端口时自动重启恢复（如更新后）',autoRelaunchSaveFailed:'自动重启设置暂时无法保存。',
       poolGemini:'Gemini',pool3p:'Claude / 3p',poolLocal:'本地 / BYOM',poolOther:'其他',poolRollup:'额度池汇总',
       multiAgentDetails:'多代理与模型拆分',sessionRoleLabel:'代理角色',roleCoordinator:'协调主代理',roleWorker:'执行子代理',roleMonitor:'监控看守',roleSidecar:'定时后台任务',
       orchestrationOverhead:'协调开销',workerExecution:'子代理执行',cacheMissSurge:'{n} 次缓存未命中峰值（{tokens}）',
@@ -139,6 +145,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       stripMode:'状态条显示模式',stripFull:'完整状态条',stripMinimal:'极简状态条',stripCollapse:'收起为极简状态条',stripExpand:'展开完整状态条',stripModeSaveFailed:'显示模式暂时无法保存，请重试。',
       barPlacement:'底栏位置',barPlacementInline:'同行嵌入',barPlacementFooter:'底部独立一行',barPlacementSaveFailed:'底栏位置暂时无法保存，请重试。',
       turnFooter:'回复末尾统计条',turnFooterOn:'开启',turnFooterOff:'关闭',turnFooterSaveFailed:'统计条设置暂时无法保存，请重试。',turnFooterIn:'输入',turnFooterOut:'输出',turnFooterCache:'缓存',turnFooterSpeed:'均速',
+      quotaFetch:'额度数据抓取',quotaFetchHint:'关闭后底层不再抓取额度数据，仅保留其他指标',quotaFetchOn:'开启抓取',quotaFetchOff:'关闭抓取',quotaFetchDisabled:'已关闭额度抓取',quotaFetchSaveFailed:'额度抓取设置暂时无法保存，请重试。',
+      workspaceTabDashboard:'数据看板',workspaceTabSettings:'偏好设置',sidebarDashboard:'左侧入口整合看板',sidebarDashboardHint:'在左侧 AGY 仪表盘内嵌完整数据看板（右侧插件栏仍保留）',sidebarDashboardOn:'看板+设置',sidebarDashboardOff:'仅设置',sidebarDashboardSaveFailed:'左侧看板设置暂时无法保存，请重试。',
+      compactAdvisor:'压缩提醒',compactAdvisorHint:'上下文临近上限或热缓存失效时弹出单次压缩气泡与卡片提示',compactAdvisorOn:'开启',compactAdvisorOff:'关闭',compactAdvisorSaveFailed:'压缩提醒设置暂时无法保存，请重试。',
     },
     'zh-TW':{
       collectionBackgroundFailed:'背景暫時無法完成，稍後會自動重試。',collectionProcessing:'正在補全統計',collectionProcessingReason:'背景處理中，可繼續使用。',collectionProgress:'查看進度',collectionProgressCounts:'已處理 {steps} 個步驟 · {requests} 筆請求記錄',collectionQueued:'等待處理',collectionSteps:'讀取步驟',collectionGenerators:'讀取請求記錄',collectionReducing:'計算統計',collectionPublishing:'儲存已驗證統計',
@@ -155,6 +164,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       contextHostLimit:'目前視窗容量（宿主環境）',contextProviderCapacity:'供應商規格容量參考',contextCompressionLimit:'觸發壓縮門檻',contextLimitUnknown:'未知',contextReferenceBasis:'模型供應商規格參考值，不代表目前對話的可用容量。',
       contextCompactions:'已壓縮',contextCompactionCount:'壓縮 {n} 次',contextCompactionSummary:'已壓縮 {n} 次',contextCompactionsTitle:'目前對話已記錄的上下文壓縮次數：{n} 次',compactionMetricsBasis:'按對話軌跡中的壓縮/檢查點步驟計數；壓縮由累計上下文 token 驅動，與輪數不成比例（單輪可包含多個步驟）。',trendPeakShare:'▲ 佔視窗 {pct}%',trendPeakTrigger:'閾值觸發峰值',
       contextCompactBtn:'壓縮',contextCompactBtnTitle:'點擊向目前對話發送 /compact 壓縮上下文',contextCompactDraftTitle:'輸入框已有未發送內容，請先清空或發送後再壓縮',contextCompacting:'壓縮中…',contextCompactingChip:'壓縮中',
+      contextRemainingShort:'剩 {remaining}',advisorHoldHint:'熱快取複用中（命中 {pct}%），暫緩壓縮更省配額',advisorSuggestCache:'建議壓縮 · 熱快取已失效',advisorSuggestSwitch:'建議壓縮 · 切模型冷啟動',advisorSuggestSpike:'建議壓縮 · 單步暴漲 +{tokens}',advisorUrgentLimit:'臨近上限 · 建議本步後壓縮',advisorReasonCacheTitle:'目前佔用 {pct}% 且最近一次請求熱快取已失效，此時執行 /compact 最划算。',advisorReasonSwitchTitle:'目前佔用 {pct}% 且剛發生跨模型冷啟動，建議考慮 /compact。',advisorReasonSpikeTitle:'目前佔用 {pct}% 且剛發生 +{tokens} 單步暴漲，建議考慮 /compact。',advisorReasonUrgentTitle:'目前視窗已達 {pct}%（剩 {remaining}），接近宿主自動清空線，建議本步完成後主動 /compact。',advisorBubbleUrgent:'已佔 {pct}%、下條中途易被強清斷片',advisorBubbleCache:'熱快取已失效（已佔 {pct}%）、現在壓縮更省配額',advisorBubbleDismiss:'關閉壓縮提示',
       contextTurnsCount:'{n} 輪',contextTurnsSteps:'{rounds} 輪 · {steps} 步',contextTurnsTitle:'{rounds} 輪使用者輸入 · {steps} 個軌跡步驟（含模型回覆、工具呼叫、命令與壓縮等）',contextChipRounds:'· {n}輪',
       stepBreakdownTitle:'步數構成 · 共 {n} 步',stepBucketUser:'使用者輸入',stepBucketPlanner:'模型回覆/思考',stepBucketTool:'工具呼叫/命令',stepBucketCompaction:'壓縮/檢查點',stepBucketOther:'其他',stepBreakdownHint:'點擊展開或收起步數構成',
       context:'上下文視窗',contextShort:'上下文',contextUsed:'{used}% 已使用',contextTokens:'{used} / {max} toks',contextUnknown:'目前無法取得上下文容量',contextUnavailable:'此請求目前無法取得上下文統計資料。',contextBasis:'優先取已完成請求用量或宿主即時統計，生成中回退請求前預估；非累計 Token。',contextModel:'取樣模型',contextLimit:'視窗容量',contextUsage:'已用 Token（預估）',contextSaved:'顯示已儲存的上下文統計資料（{time}）。',contextExceeded:'宿主預估值已超過回傳的視窗容量。',contextOverWindow:'已達作用中視窗上限（原始 {raw}%），即將觸發壓縮',
@@ -189,7 +199,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       language:'語言',dashboardLanguage:'儀表板語言',switchLanguage:'Switch to English',languageSaveFailed:'語言設定暫時無法儲存，請再試一次。',checkUpdate:'檢查更新',reconnecting:'等待控制項重新連線',panelUnavailable:'統計面板暫時無法連線',invalidData:'統計資料格式不相容',
       usageScopeLocal:'本機全部',usageScopeAccount:'目前帳號',quotaWindowUsage:'週期用量',quotaWindowFullRef:'約 {full} 滿額',quotaWindowBasis:'目前帳號此配額週期內本機實測流經 Token；預估滿額僅作等比例參考（不同模型與快取換算權重不同）。',
       quotaRingTitle:'剩餘額度',quotaRingUnknown:'餘額未知',quotaDisplay:'額度顯示',quotaDisplayBoth:'雙數字',quotaDisplayAuto:'自動',quotaDisplayCompact:'角標',quotaDisplayWeekly:'僅週',quotaDisplaySaveFailed:'顯示模式暫時無法儲存，請再試一次。',
-      inlineReconnecting:'內嵌狀態列正在自動重新連線；此面板仍可檢視統計資料。',panelInlineReconnecting:'內嵌狀態列正在自動重新連線；此面板仍可檢視統計資料。',panelDebugPortReady:'宿主未開啟偵錯連接埠（已自動設定啟動捷徑）；請完全退出並由捷徑重開 Antigravity 以恢復內嵌狀態列，目前可在此面板檢視統計資料。',panelDebugPortManual:'Antigravity 2.33+ 需帶 --remote-debugging-port=0 --remote-debugging-address=127.0.0.1（或執行 python3 manage.py launch）啟動以顯示內嵌狀態列；此面板仍可檢視統計資料。',missingDebugPort:'目前的 Antigravity 未開啟除錯連接埠，無法掛載內嵌狀態列。',relaunchDebugButton:'一鍵重啟並恢復狀態列',relaunchingDebug:'正在重啟 Antigravity…',relaunchDebugFailed:'無法自動觸發重啟，請使用 Antigravity (Debug) 啟動器重新開啟。',relaunchDebugCooldown:'已發起重啟請求，請稍候等待 Antigravity 重新開啟。',relaunchDebugNotRunning:'目前未偵測到執行中的 Antigravity 主程式。',autoRelaunchLabel:'缺少除錯連接埠時自動重啟恢復（如更新後）',autoRelaunchSaveFailed:'自動重啟設定暫時無法儲存。',
+      inlineReconnecting:'內嵌狀態列正在自動重新連線；此面板仍可檢視統計資料。',panelInlineReconnecting:'內嵌狀態列正在自動重新連線；此面板仍可檢視統計資料。',panelDebugPortReady:'宿主未開啟偵錯連接埠（已自動設定啟動捷徑）；請完全退出並由捷徑重開 Antigravity 以恢復內嵌狀態列，目前可在此面板檢視統計資料。',panelDebugPortManual:'Antigravity 2.33+ 需帶 --remote-debugging-port=0 --remote-debugging-address=127.0.0.1（或執行 '+pyCmd+' manage.py launch）啟動以顯示內嵌狀態列；此面板仍可檢視統計資料。',missingDebugPort:'目前的 Antigravity 未開啟除錯連接埠，無法掛載內嵌狀態列。',relaunchDebugButton:'一鍵重啟並恢復狀態列',relaunchingDebug:'正在重啟 Antigravity…',relaunchDebugFailed:'無法自動觸發重啟，請使用 Antigravity (Debug) 啟動器重新開啟。',relaunchDebugCooldown:'已發起重啟請求，請稍候等待 Antigravity 重新開啟。',relaunchDebugNotRunning:'目前未偵測到執行中的 Antigravity 主程式。',autoRelaunchLabel:'缺少除錯連接埠時自動重啟恢復（如更新後）',autoRelaunchSaveFailed:'自動重啟設定暫時無法儲存。',
       poolGemini:'Gemini',pool3p:'Claude / 3p',poolLocal:'本機 / BYOM',poolOther:'其他',poolRollup:'配額池彙總',
       multiAgentDetails:'多代理與模型拆分',sessionRoleLabel:'代理角色',roleCoordinator:'協調主代理',roleWorker:'執行子代理',roleMonitor:'監控守望',roleSidecar:'定時背景工作',
       orchestrationOverhead:'協調開銷',workerExecution:'子代理執行',cacheMissSurge:'{n} 次快取未命中峰值（{tokens}）',
@@ -207,6 +217,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       stripMode:'狀態列顯示模式',stripFull:'完整狀態列',stripMinimal:'極簡狀態列',stripCollapse:'收合為極簡狀態列',stripExpand:'展開完整狀態列',stripModeSaveFailed:'顯示模式暫時無法儲存，請重試。',
       barPlacement:'底欄位置',barPlacementInline:'同行嵌入',barPlacementFooter:'底部獨立一行',barPlacementSaveFailed:'底欄位置暫時無法儲存，請再試一次。',
       turnFooter:'回覆末尾統計列',turnFooterOn:'開啟',turnFooterOff:'關閉',turnFooterSaveFailed:'統計列設定暫時無法儲存，請再試一次。',turnFooterIn:'輸入',turnFooterOut:'輸出',turnFooterCache:'快取',turnFooterSpeed:'均速',
+      quotaFetch:'配額資料抓取',quotaFetchHint:'關閉後底層不再抓取配額資料，僅保留其他指標',quotaFetchOn:'開啟抓取',quotaFetchOff:'關閉抓取',quotaFetchDisabled:'已關閉配額抓取',quotaFetchSaveFailed:'配額抓取設定暫時無法儲存，請再試一次。',
+      workspaceTabDashboard:'數據看板',workspaceTabSettings:'偏好設定',sidebarDashboard:'左側入口整合看板',sidebarDashboardHint:'在左側 AGY 儀表板內嵌完整數據看板（右側外掛欄仍保留）',sidebarDashboardOn:'看板+設定',sidebarDashboardOff:'僅設定',sidebarDashboardSaveFailed:'左側看板設定暫時無法儲存，請再試一次。',
+      compactAdvisor:'壓縮提醒',compactAdvisorHint:'上下文臨近上限或熱快取失效時彈出單次壓縮氣泡與卡片提示',compactAdvisorOn:'開啟',compactAdvisorOff:'關閉',compactAdvisorSaveFailed:'壓縮提醒設定暫時無法儲存，請再試一次。',
     },
   };
   let language=initialLanguage==='zh-CN'||initialLanguage==='zh-TW'?initialLanguage:'en';
@@ -366,6 +379,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
   const STRIP_MODES=['full','minimal'];
   const BAR_PLACEMENTS=['inline','footer'];
   const TURN_FOOTERS=[false,true];
+  const SIDEBAR_DASHBOARDS=[true,false];
+  const QUOTA_FETCHES=[true,false];
+  const COMPACT_ADVISORS=[false,true];
   const BAR_COLOR_KEYS=['speed','token','quota','context','cacheHit','cacheHitHigh','cacheHitMid','cacheHitLow','cacheHitCold'];
   const THEME_MODES=['auto','light','dark'];
   const CACHE_HIT_TONES=['accent','semantic'];
@@ -380,6 +396,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeStripMode(value){return STRIP_MODES.includes(value)?value:'full';}
   function normalizeBarPlacement(value){return BAR_PLACEMENTS.includes(value)?value:'inline';}
   function normalizeTurnFooter(value){return value!==false;}
+  function normalizeSidebarDashboard(value){return value!==false;}
+  function normalizeQuotaFetch(value){return value!==false;}
+  function normalizeCompactAdvisor(value){return value===true;}
   function normalizeHexColor(value){if(typeof value!=='string')return null;const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());if(!m)return null;const h=m[1].length===3?Array.from(m[1],c=>c+c).join(''):m[1];return `#${h.toLowerCase()}`;}
   function normalizeBarColors(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const k of BAR_COLOR_KEYS){const c=normalizeHexColor(value[k]);if(c)out[k]=c;}return out;}
   function normalizeThemeMode(value){return THEME_MODES.includes(value)?value:'auto';}
@@ -449,6 +468,18 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function connectTurnFooter(options){
     const ctrl=connectChoicePreference({key:'turnFooter',allowed:TURN_FOOTERS,fallback:true,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectSidebarDashboard(options){
+    const ctrl=connectChoicePreference({key:'sidebarDashboard',allowed:SIDEBAR_DASHBOARDS,fallback:true,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectQuotaFetch(options){
+    const ctrl=connectChoicePreference({key:'quotaFetch',allowed:QUOTA_FETCHES,fallback:true,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectCompactAdvisor(options){
+    const ctrl=connectChoicePreference({key:'compactAdvisor',allowed:COMPACT_ADVISORS,fallback:false,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
   function connectBarColors({write,initial=null,cache=()=>{},changed=()=>{}}){
     let colors=normalizeBarColors(initial),epoch=0,writes=0,revision=-1,error=false,disposed=false,queue=Promise.resolve();
@@ -781,5 +812,21 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot};
   }
-  return {mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeTurnFooter,connectTurnFooter,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  function compactAdvisorCopy(advisor,context,contextPct,formatCompact){
+    if(!advisor||!context||typeof contextPct!=='number')return null;
+    const pct=String(contextPct);
+    const rem=Number.isSafeInteger(context.remainingTokens)?formatCompact(context.remainingTokens):'0';
+    const hit=typeof advisor.hitRate==='number'?String(Math.round(advisor.hitRate*100)):'90';
+    const spike=Number.isSafeInteger(advisor.spikeTokens)?formatCompact(advisor.spikeTokens):'0';
+    if(advisor.level==='hold')return {level:'hold',showPill:false,label:'',title:t('advisorHoldHint',{pct:hit}),bubbleKey:null,bubbleText:''};
+    if(advisor.level==='urgent')return {level:'urgent',showPill:true,label:t('advisorUrgentLimit'),title:t('advisorReasonUrgentTitle',{pct,remaining:rem}),bubbleKey:'urgent',bubbleText:t('advisorBubbleUrgent',{pct})};
+    if(advisor.level==='suggest'){
+      const pair={ 'cache-reset':['advisorSuggestCache','advisorReasonCacheTitle'], 'model-switch':['advisorSuggestSwitch','advisorReasonSwitchTitle'], 'payload-spike':['advisorSuggestSpike','advisorReasonSpikeTitle'] }[advisor.reason];
+      if(!pair)return null;
+      const cacheLost=advisor.reason==='cache-reset'||advisor.reason==='model-switch';
+      return {level:'suggest',showPill:true,label:t(pair[0],{tokens:spike}),title:t(pair[1],{pct,tokens:spike}),bubbleKey:cacheLost?'suggest':null,bubbleText:cacheLost?t('advisorBubbleCache',{pct}):''};
+    }
+    return null;
+  }
+  return {mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeQuotaFetch,connectQuotaFetch,normalizeCompactAdvisor,connectCompactAdvisor,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,compactAdvisorCopy,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };

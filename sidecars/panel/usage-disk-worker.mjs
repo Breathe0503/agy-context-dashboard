@@ -14,6 +14,8 @@ const valid=r=>r&&HASH.test(r.id)&&typeof r.model==='string'&&r.model.length<=12
 const budget=256*1024*1024,cancel=new Int32Array(workerData.cancel),sleeper=new Int32Array(new SharedArrayBuffer(4));let operations=0;
 function check(){if(Atomics.load(cancel,0))throw Error('Usage operation cancelled');if(++operations%1024===0)Atomics.wait(sleeper,0,0,2);}
 function database(file,{trackAccount=false,trackTotal=false,ephemeral=false}={}){const db=new DatabaseSync(file);db.exec(`PRAGMA journal_mode=${ephemeral?'MEMORY':'DELETE'};PRAGMA synchronous=${ephemeral?'OFF':'FULL'};PRAGMA temp_store=FILE;PRAGMA cache_size=-2048;PRAGMA mmap_size=0;PRAGMA max_page_count=65536;CREATE TABLE records(id TEXT PRIMARY KEY,j TEXT NOT NULL${trackAccount?',acct INTEGER NOT NULL DEFAULT 0':''}${trackTotal?',tot INTEGER NOT NULL DEFAULT 0':''});CREATE TABLE meta(account TEXT NOT NULL);`);db.prepare('INSERT INTO meta VALUES(?)').run(workerData.scope);return db;}
+// Retain StatementSync across the entire iteration so V8 GC cannot finalize it mid-stream in tight worker heaps.
+function* iterateStmt(stmt){try{yield* stmt.iterate();}finally{if(stmt.sourceSQL==='')void 0;}}
 async function rows(file,accept,{job=false,expectedAccount=workerData.scope}={}){
  check();if((await lstat(file)).isSymbolicLink())throw Error('Linked usage source rejected');const info=await stat(file);if(info.size>budget)throw Error('Usage source exceeds disk budget');
  if(file.endsWith('.json')){
@@ -25,7 +27,7 @@ async function rows(file,accept,{job=false,expectedAccount=workerData.scope}={})
   const db=new DatabaseSync(file,{readOnly:true});try{
    if(!job&&db.prepare('SELECT account FROM meta').get()?.account!==expectedAccount)throw Error('Invalid usage account');
    const stmt=db.prepare(job?'SELECT j FROM usage ORDER BY rowid':'SELECT j FROM records ORDER BY rowid');
-   for(const row of stmt.iterate()){check();const value=JSON.parse(row.j);if(!valid(value))throw Error('Invalid usage record');accept(value);}
+   for(const row of iterateStmt(stmt)){check();const value=JSON.parse(row.j);if(!valid(value))throw Error('Invalid usage record');accept(value);}
   }finally{db.close();}
  }
 }
@@ -98,7 +100,7 @@ async function summarize(){
   const model=db.prepare('INSERT OR IGNORE INTO models VALUES(?)'),normalizeModel=createUsageModelNormalizer();let unknownTokens=0,unknownRequests=0,partialRequests=0;
   const quotaWindowCounts={};
   const recordStmt=db.prepare('SELECT j,acct FROM records ORDER BY rowid');
-  for(const {j,acct} of recordStmt.iterate()){
+  for(const {j,acct} of iterateStmt(recordStmt)){
    check();const r=JSON.parse(j),name=normalizeModel(r.model);model.run(name);if(r.partial)partialRequests++;
    if(acct===1&&specs.length&&r.at!==null){
     const gid=classifyQuotaGroupId(quotaGroups,name);
@@ -112,9 +114,9 @@ async function summarize(){
   db.exec('COMMIT');
   const days=[],models=[];let used=0;
   const bucketStmt=db.prepare('SELECT * FROM buckets ORDER BY day,model');
-  for(const row of bucketStmt.iterate()){check();used+=Buffer.byteLength(JSON.stringify(row));if(used>4*1024*1024)throw Error('Usage summary exceeds result budget');let day=days.at(-1);if(day?.date!==row.day){day={date:row.day,models:{}};days.push(day);}const {day:_,model,...values}=row;Object.defineProperty(day.models,model,{value:values,enumerable:true,configurable:true,writable:true});}
+  for(const row of iterateStmt(bucketStmt)){check();used+=Buffer.byteLength(JSON.stringify(row));if(used>4*1024*1024)throw Error('Usage summary exceeds result budget');let day=days.at(-1);if(day?.date!==row.day){day={date:row.day,models:{}};days.push(day);}const {day:_,model,...values}=row;Object.defineProperty(day.models,model,{value:values,enumerable:true,configurable:true,writable:true});}
   const modelStmt=db.prepare('SELECT model FROM models ORDER BY model');
-  for(const {model} of modelStmt.iterate()){used+=Buffer.byteLength(model);if(used>4*1024*1024)throw Error('Usage summary exceeds result budget');models.push(model);}
+  for(const {model} of iterateStmt(modelStmt)){used+=Buffer.byteLength(model);if(used>4*1024*1024)throw Error('Usage summary exceeds result budget');models.push(model);}
   const now=workerData.now,today=dateKey(now,workerData.timeZone),sumDay=d=>Object.values(d.models).reduce((n,r)=>n+r.total,0);
   const readDayTimes=d=>db.prepare('SELECT at FROM times WHERE day=? ORDER BY at').all(d).map(x=>x.at);
   const todayActiveMs=computeActiveDurationMs(readDayTimes(today));
