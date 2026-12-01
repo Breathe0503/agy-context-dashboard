@@ -782,6 +782,37 @@ async function loadAudit(force = false) {
   }
 }
 
+const AUDIT_OP_META = {
+  read: ['auditOpRead', 'reads'],
+  edit: ['auditOpEdit', 'edits'],
+  write: ['auditOpWrite', 'writes'],
+  search: ['auditOpSearch', 'searches'],
+};
+
+function shortAuditModel(name) {
+  return typeof name === 'string'
+    ? name.replace(/^(?:Google\s+)?(?:Gemini\s+\d+(?:\.\d+)?\s+|Anthropic\s+)/i, '').trim()
+    : '';
+}
+
+function renderSpikeBadges(meta, spike) {
+  if (!spike || typeof spike !== 'object') return;
+  let causeText = '';
+  if (spike.cause === 'model-switch') {
+    causeText = t('auditSpikeSwitch', { from: shortAuditModel(spike.fromModel), to: shortAuditModel(spike.toModel) });
+  } else if (spike.cause === 'idle-gap' && Number.isFinite(spike.idleSeconds)) {
+    causeText = t('auditSpikeIdle', { dur: language.elapsed(spike.idleSeconds) });
+  } else if (spike.cause === 'post-compaction') {
+    causeText = t('auditSpikePostCompact');
+  } else if (spike.cause === 'uncached' && Number.isFinite(spike.uncachedTokens)) {
+    causeText = t('auditSpikeUncached', { tokens: compact(spike.uncachedTokens) });
+  }
+  if (causeText) meta.append(Object.assign(document.createElement('span'), { className: 'audit-badge is-warn', textContent: causeText }));
+  if (spike.kind === 'cache-miss' && spike.cause !== 'uncached' && Number.isFinite(spike.uncachedTokens) && spike.uncachedTokens > 0) {
+    meta.append(Object.assign(document.createElement('span'), { className: 'audit-badge is-warn', textContent: t('auditSpikeUncached', { tokens: compact(spike.uncachedTokens) }) }));
+  }
+}
+
 function jumpToAuditStep(stepIndex) {
   highlightedStepIndex = stepIndex;
   auditTab = 'steps';
@@ -818,6 +849,14 @@ function renderAuditSection() {
   hidden('audit-status', true);
   if (!auditData) return;
 
+  const spikesBtn = $('audit-filter-spikes');
+  if (spikesBtn) {
+    const spikeCount = Number.isInteger(auditData.spikeCount)
+      ? auditData.spikeCount
+      : (Array.isArray(auditData.steps) ? auditData.steps.filter(s => s?.spike || (Array.isArray(s?.categories) && s.categories.includes('spikes'))).length : 0);
+    spikesBtn.textContent = spikeCount > 0 ? t('auditFilterSpikesCount', { n: smallCount(spikeCount) }) : t('auditFilterSpikes');
+  }
+
   if (auditTab === 'files') {
     const pane = $('audit-pane-files');
     const files = Array.isArray(auditData.files) ? auditData.files : [];
@@ -825,14 +864,18 @@ function renderAuditSection() {
       pane.replaceChildren(Object.assign(document.createElement('div'), { className: 'audit-status', textContent: t('auditEmptyFiles') }));
     } else {
       pane.replaceChildren(...files.slice(0, 120).map(f => {
-        const row = document.createElement('div'); row.className = 'audit-row';
+        const isThrashing = Boolean(f.thrashing || f.edits >= 5);
+        const row = document.createElement('div'); row.className = `audit-row${isThrashing ? ' is-warn' : ''}`;
         const top = document.createElement('div'); top.className = 'audit-row-top';
         const title = Object.assign(document.createElement('span'), { className: 'audit-row-title', textContent: f.name });
         setAttr(title, 'title', sanitizeDisplayPath(f.path));
         const opBadges = document.createElement('span'); opBadges.className = 'audit-row-meta';
+        if (isThrashing) opBadges.append(Object.assign(document.createElement('span'), { className: 'audit-badge is-warn', textContent: t('auditThrashingBadge') }));
         for (const op of f.ops || []) {
-          const key = op === 'read' ? 'auditOpRead' : op === 'edit' ? 'auditOpEdit' : op === 'write' ? 'auditOpWrite' : 'auditOpSearch';
-          opBadges.append(Object.assign(document.createElement('span'), { className: 'audit-badge', textContent: t(key) }));
+          const [key, countField] = AUDIT_OP_META[op] || ['auditOpSearch', 'searches'];
+          const opCount = countField && Number.isInteger(f[countField]) ? f[countField] : 0;
+          const label = opCount > 0 ? `${t(key)} ×${count(opCount)}` : t(key);
+          opBadges.append(Object.assign(document.createElement('span'), { className: 'audit-badge', textContent: label }));
         }
         top.append(title, opBadges);
         const meta = document.createElement('div'); meta.className = 'audit-row-meta';
@@ -855,7 +898,8 @@ function renderAuditSection() {
       pane.replaceChildren(Object.assign(document.createElement('div'), { className: 'audit-status', textContent: t('auditEmptyCommands') }));
     } else {
       pane.replaceChildren(...cmds.slice(0, 120).map(c => {
-        const row = document.createElement('div'); row.className = 'audit-row';
+        const heavyCmd = Number.isInteger(c.outputTokens) && c.outputTokens >= 4000;
+        const row = document.createElement('div'); row.className = `audit-row${heavyCmd ? ' is-warn' : ''}`;
         const top = document.createElement('div'); top.className = 'audit-row-top';
         const cmdEl = Object.assign(document.createElement('span'), { className: 'audit-row-title', textContent: c.command });
         setAttr(cmdEl, 'title', c.command + (c.cwd ? `\ncwd: ${sanitizeDisplayPath(c.cwd)}` : ''));
@@ -864,6 +908,9 @@ function renderAuditSection() {
         badge.textContent = c.exitCode !== null ? t('auditExitCode', { code: c.exitCode }) : (c.status === 'RUNNING' ? t('auditRunning') : '—');
         top.append(cmdEl, badge);
         const meta = document.createElement('div'); meta.className = 'audit-row-meta';
+        if (Number.isInteger(c.outputTokens) && c.outputTokens >= 1000) {
+          meta.append(Object.assign(document.createElement('span'), { className: `audit-badge${heavyCmd ? ' is-warn' : ''}`, textContent: t('auditCommandTokens', { tokens: compact(c.outputTokens) }) }));
+        }
         if (c.durationMs !== null) meta.append(Object.assign(document.createElement('span'), { textContent: language.elapsed(c.durationMs / 1000) }));
         if (c.cwd) meta.append(Object.assign(document.createElement('span'), { textContent: sanitizeDisplayPath(c.cwd).split('/').at(-1) || '' }));
         const link = Object.assign(document.createElement('button'), { type: 'button', className: 'audit-step-link', textContent: `S${c.stepIndex}` });
@@ -881,11 +928,12 @@ function renderAuditSection() {
     const allSteps = Array.isArray(auditData.steps) ? auditData.steps : [];
     const filtered = auditStepFilter === 'all' ? allSteps : allSteps.filter(s => Array.isArray(s.categories) && s.categories.includes(auditStepFilter));
     if (!filtered.length) {
-      list.replaceChildren(Object.assign(document.createElement('div'), { className: 'audit-status', textContent: t('auditEmptySteps') }));
+      list.replaceChildren(Object.assign(document.createElement('div'), { className: 'audit-status', textContent: auditStepFilter === 'spikes' ? t('auditEmptySpikes') : t('auditEmptySteps') }));
     } else {
       list.replaceChildren(...filtered.slice(-200).reverse().map(s => {
+        const hasSpike = Boolean(s.spike || (Array.isArray(s.categories) && s.categories.includes('spikes')));
         const row = document.createElement('div');
-        row.className = `audit-row${highlightedStepIndex === s.index ? ' is-highlighted' : ''}`;
+        row.className = `audit-row${highlightedStepIndex === s.index ? ' is-highlighted' : ''}${hasSpike ? ' is-warn' : ''}`;
         row.dataset.stepIndex = String(s.index);
         const top = document.createElement('div'); top.className = 'audit-row-top';
         const lbl = Object.assign(document.createElement('span'), { className: 'audit-row-title', textContent: `#${s.index} · ${s.label || s.type}` });
@@ -895,6 +943,7 @@ function renderAuditSection() {
         const deltaEl = Object.assign(document.createElement('span'), { className: `audit-badge ${s.contextDeltaTokens < 0 ? 'is-add' : ''}`, textContent: deltaText });
         top.append(lbl, deltaEl);
         const meta = document.createElement('div'); meta.className = 'audit-row-meta';
+        renderSpikeBadges(meta, s.spike);
         meta.append(Object.assign(document.createElement('span'), { textContent: s.type }));
         if (s.model) meta.append(Object.assign(document.createElement('span'), { textContent: s.model }));
         if (s.thinkingTokens > 0) meta.append(Object.assign(document.createElement('span'), { textContent: `T:${compact(s.thinkingTokens)}` }));

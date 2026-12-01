@@ -103,18 +103,23 @@ const auditById = {
   [cidA]: {
     version: 1,
     conversationId: cidA,
-    totalSteps: 4,
-    totalFiles: 1,
+    totalSteps: 5,
+    totalFiles: 2,
     totalCommands: 1,
-    counts: { user: 1, thinking: 1, tools: 2, answer: 1, compactions: 1 },
+    spikeCount: 1,
+    counts: { user: 1, thinking: 1, tools: 3, answer: 1, compactions: 1 },
     truncated: false,
-    files: [{ path: '/repo/sidecars/panel/app.js', name: 'app.js', ops: ['read', 'edit'], reads: 1, edits: 1, writes: 0, searches: 0, additions: 14, deletions: 3, stepIndices: [1, 2], lastStepIndex: 2 }],
-    commands: [{ stepIndex: 3, command: 'npm test', cwd: '/repo', exitCode: 0, shell: 'zsh', durationMs: 1250, status: 'DONE' }],
+    files: [
+      { path: '/repo/sidecars/panel/legacy.js', name: 'legacy.js', ops: ['read', 'edit'], reads: 3, edits: 6, writes: 0, searches: 0, thrashing: true, additions: 40, deletions: 28, stepIndices: [4], lastStepIndex: 1 },
+      { path: '/repo/sidecars/panel/app.js', name: 'app.js', ops: ['read', 'edit'], reads: 1, edits: 1, writes: 0, searches: 0, thrashing: false, additions: 14, deletions: 3, stepIndices: [1, 2], lastStepIndex: 2 },
+    ],
+    commands: [{ stepIndex: 3, command: 'npm test', cwd: '/repo', exitCode: 0, shell: 'zsh', durationMs: 1250, outputTokens: 16400, status: 'DONE' }],
     steps: [
       { index: 0, type: 'USER_INPUT', categories: ['user'], model: null, contextDeltaTokens: 400, deltaEstimated: true, label: 'User message' },
       { index: 1, type: 'PLANNER_RESPONSE', categories: ['thinking', 'tools', 'answer'], model: 'Gemini 4 Neon (High)', thinkingTokens: 900, responseTokens: 300, contextDeltaTokens: 40000, deltaEstimated: false, label: 'Tools: read_file' },
       { index: 2, type: 'CODE_ACTION', categories: ['tools'], model: 'Gemini 4 Neon (High)', contextDeltaTokens: 800, deltaEstimated: true, label: 'edit: app.js' },
       { index: 3, type: 'RUN_COMMAND', categories: ['tools'], model: 'Gemini 4 Neon (High)', contextDeltaTokens: 250, deltaEstimated: true, label: '$ npm test' },
+      { index: 4, type: 'PLANNER_RESPONSE', categories: ['tools', 'spikes'], model: 'Gemini 4 Hydrogen (High)', contextDeltaTokens: 5000, deltaEstimated: false, label: 'Tools: run_command', spike: { kind: 'cache-miss', cause: 'model-switch', uncachedTokens: 180000, fromModel: 'Gemini 4 Neon (High)', toModel: 'Gemini 4 Hydrogen (High)' } },
     ],
   },
   [cidB]: {
@@ -441,18 +446,25 @@ try {
   await page.locator('#panel-audit-section').waitFor({ state: 'visible' });
   await page.locator('#audit-pane-files .audit-row').first().waitFor();
   assert.equal(calls.audit.length, 1);
-  assert.match(await page.locator('#audit-pane-files').textContent(), /app\.js.*\+14.*-3/);
+  const firstAuditFileText = await page.locator('#audit-pane-files .audit-row').first().textContent();
+  assert.match(firstAuditFileText, /legacy\.js.*High churn.*Read ×3.*Edit ×6/);
+  assert.match(await page.locator('#audit-pane-files').textContent(), /app\.js.*Read ×1.*Edit ×1.*\+14.*-3/);
 
   await page.locator('#audit-tab-commands').click();
   await page.locator('#audit-pane-commands .audit-row').first().waitFor();
   assert.match(await page.locator('#audit-pane-commands').textContent(), /npm test.*exit 0/);
+  assert.match(await page.locator('#audit-pane-commands .audit-row.is-warn .audit-badge.is-warn').textContent(), /~16\.4K/);
 
   await page.locator('#audit-tab-files').click();
   await page.locator('.audit-step-link', { hasText: 'S2' }).click();
   await page.locator('#audit-pane-steps').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#audit-steps-list [data-step-index="2"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(await page.locator('#audit-filter-spikes').textContent(), 'Spikes (1)');
   await page.locator('[data-step-filter="thinking"]').click();
   assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
+  await page.locator('#audit-filter-spikes').click();
+  assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
+  assert.match(await page.locator('#audit-steps-list').textContent(), /Neon \(High\) → Hydrogen \(High\).*Uncached 180K/);
 
   // 3b. Token Usage entry inside Cache card + Daily/Weekly Activity & By Model embedded tabs
   assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary').count(), 0);
