@@ -480,6 +480,7 @@ export class DesktopUsage{
     return children;
   }
   capMap(map){while(map.size>this.maxMapEntries)map.delete(map.keys().next().value);}
+  waitItemDelay(ms){return new Promise(resolve=>{const settle=()=>{clearTimeout(timer);this._itemDelayWaiters?.delete(settle);resolve();};const timer=setTimeout(settle,ms);this._itemDelayWaiters??=new Set();this._itemDelayWaiters.add(settle);});}
   async ingest(scope,id,raw){
     const epoch=this.store.epoch,current=()=>!this.disposed&&this.owns()&&scope===this.writeScope()&&epoch===this.store.epoch;
     if(!current())return;this.rememberDelegates(scope,id,raw);await this.ledger.ingest(scope,id,raw,{isCurrent:current});
@@ -788,7 +789,7 @@ export class DesktopUsage{
         // intentionally reads steps until EOF; the shared reader still enforces
         // pagination, revision checks, memory budgets and a wall-time deadline.
         const summary=s?{stepCount:s.stepCount,lastModifiedTime:s.modifiedAt,status:s.status,lastUserInputStepIndex:s.lastUserInputStepIndex}:{};
-        if(sliceRpc&&this.itemDelay>0){await new Promise(r=>{const t=setTimeout(r,this.itemDelay);t.unref?.();});if(!current())return {current};}
+        if(sliceRpc&&this.itemDelay>0){await this.waitItemDelay(this.itemDelay);if(!current())return {current};}
         sliceRpc=true;
         const raw=await this.store.client.trajectory(c.id,{summary,force:forced,isCurrent:current,usageOnly:true});
         if(!current())return {current};
@@ -855,5 +856,5 @@ export class DesktopUsage{
     const stillSyncing=syncing||value?.summaryStale===true;
     return {...value,scope:requestedScope,accountKey:requestedScope==='local'?'all-local':identity,activeAccountKey:identity||null,accountAvailable:Boolean(identity),syncing:stillSyncing,status:stillSyncing?'syncing':this.status,missingConversations:this.missingConversations,confirmedMissingConversations:this.confirmedMissingConversations,retryingConversations:this.retryingConversations,persistenceError:this.store.usagePersistenceError===true||this.ledger.diskSummaryError===true};
   }
-  dispose(){this.disposed=true;this.forceQueued=false;clearTimeout(this.continuation);this.continuation=null;clearTimeout(this.liveRecoveryTimer);this.liveRecoveryTimer=null;this.refreshLiveScope();this.fullRemaining.clear();this.fullJournal=null;}
+  dispose(){this.disposed=true;this.forceQueued=false;clearTimeout(this.continuation);this.continuation=null;clearTimeout(this.liveRecoveryTimer);this.liveRecoveryTimer=null;if(this._itemDelayWaiters){for(const settle of [...this._itemDelayWaiters])settle();}this.refreshLiveScope();this.fullRemaining.clear();this.fullJournal=null;}
 }
