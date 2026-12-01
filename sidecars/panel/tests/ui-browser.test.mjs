@@ -865,7 +865,8 @@ test('font sync, scope switching and quota window reference render end-to-end in
 
   integrationState = { state: 'reconnecting', reason: 'debug-port-disabled', hostVersion: '2.33.0', launchConfigured: false };
   await evalJs(`() => document.getElementById('refresh-button').click()`);
-  await waitUntil(`() => document.getElementById('integration-note').textContent.includes('python3 manage.py launch')`, 'zh-TW debugPortManual note');
+  const expectedPyCmd = process.platform === 'win32' ? 'python' : 'python3';
+  await waitUntil(`() => document.getElementById('integration-note').textContent.includes('${expectedPyCmd} manage.py launch')`, 'zh-TW debugPortManual note');
 
   integrationState = { state: 'reconnecting' };
   await evalJs(`() => document.getElementById('refresh-button').click()`);
