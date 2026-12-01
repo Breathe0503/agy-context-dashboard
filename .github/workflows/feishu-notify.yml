@@ -14,8 +14,6 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
-    # 未配置 FEISHU_WEBHOOK_URL secret 时自动跳过，不会报错
-    if: ${{ secrets.FEISHU_WEBHOOK_URL != '' }}
     steps:
       - name: Build Feishu card and send
         env:
@@ -37,6 +35,10 @@ jobs:
           COMMENT_SUBJECT_TITLE: ${{ github.event.issue.title }}
         run: |
           set -euo pipefail
+          if [ -z "${FEISHU_WEBHOOK_URL:-}" ]; then
+            echo "::notice::未配置 FEISHU_WEBHOOK_URL secret，跳过飞书通知"
+            exit 0
+          fi
 
           case "$EVENT" in
             issues)
