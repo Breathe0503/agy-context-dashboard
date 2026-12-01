@@ -61,15 +61,23 @@ export class SidecarOwner {
     const temporary=this.file+'.'+this.token+'.tmp';
     try {
       const record={pid:this.pid,startedAt:this.startedAt,token:this.token};
-      try{
-        const prior=JSON.parse(readFileSync(this.file,'utf8'));
-        // Serialize claims so concurrent SDK startups always select the newest.
-        if(valid(prior)&&newer(prior,record)&&this.isAlive(prior.pid))return false;
-      }catch(error){if(error.code!=='ENOENT'&&!(error instanceof SyntaxError))throw error;}
+      const priorDeadline=Date.now()+2000;
+      for(;;){
+        try{
+          const prior=JSON.parse(readFileSync(this.file,'utf8'));
+          // Serialize claims so concurrent SDK startups always select the newest.
+          if(valid(prior)&&newer(prior,record)&&this.isAlive(prior.pid))return false;
+          break;
+        }catch(error){
+          if(error.code==='ENOENT'||error instanceof SyntaxError)break;
+          if(!TRANSIENT_FS.has(error.code)||Date.now()>=priorDeadline)throw error;
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+      }
       writeFileSync(temporary,JSON.stringify(record)+'\n',{flag:'wx',mode:0o600});
       // Windows may briefly deny replacement while another owner verifies the
       // marker. Keep atomic replacement and release the event loop before retry.
-      const replaceDeadline=Date.now()+1000;
+      const replaceDeadline=Date.now()+5000;
       for(;;){
         try{renameSync(temporary,this.file);break;}
         catch(error){
@@ -78,7 +86,7 @@ export class SidecarOwner {
         }
       }
     }finally{
-      const tmpDeadline=Date.now()+500;
+      const tmpDeadline=Date.now()+2000;
       for(;;){
         try{unlinkSync(temporary);break;}
         catch(error){
@@ -87,7 +95,7 @@ export class SidecarOwner {
           await new Promise(resolve=>setTimeout(resolve,20));
         }
       }
-      const lockDeadline=Date.now()+1000;
+      const lockDeadline=Date.now()+5000;
       for(;;){
         try{if(JSON.parse(readFileSync(lock,'utf8')).token===this.token)unlinkSync(lock);break;}
         catch(error){
