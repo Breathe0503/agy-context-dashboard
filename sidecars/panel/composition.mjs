@@ -287,7 +287,11 @@ function trendMetrics(steps = [], generators = [], maxPoints = 96, maxTokens = n
     };
   };
   return {
-    points: points.slice(offset).map(point => ({ inputTokens: point.inputTokens })),
+    points: points.slice(offset).map(point => (
+      point.anchor !== null
+        ? { inputTokens: point.inputTokens, anchor: point.anchor }
+        : { inputTokens: point.inputTokens }
+    )),
     markers: markers.filter(marker => marker.pointIndex >= offset).map(markerExtras),
     totalRequests: points.length, totalMarkers: markers.length,
   };

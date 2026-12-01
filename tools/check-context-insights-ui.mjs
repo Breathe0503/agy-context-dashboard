@@ -465,6 +465,24 @@ try {
   await page.locator('#audit-filter-spikes').click();
   assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
   assert.match(await page.locator('#audit-steps-list').textContent(), /Neon \(High\) → Hydrogen \(High\).*Uncached 180K/);
+  const wasDeltaTrend = await page.locator('#trend-mode-delta').getAttribute('aria-pressed') === 'true';
+  await page.locator('#context-audit-toggle').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), false);
+  await page.locator('#trend-mode-delta').click();
+  await page.locator('#panel-trend-svg rect.trend-bar-clickable[data-anchor-step="1"]').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), true);
+  assert.equal(await page.locator('#audit-tab-steps').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#audit-steps-list [data-step-index="1"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(calls.audit.length, 1);
+  await page.locator('#context-audit-toggle').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), false);
+  await page.locator('#trend-mode-total').click();
+  await page.locator('#panel-trend-svg circle.trend-point-hit[data-anchor-step="1"]').click();
+  assert.equal(await page.locator('#panel-audit-section').isVisible(), true);
+  assert.equal(await page.locator('#audit-tab-steps').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#audit-steps-list [data-step-index="1"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  assert.equal(calls.audit.length, 1);
+  if (wasDeltaTrend) await page.locator('#trend-mode-delta').click();
 
   // 3b. Token Usage entry inside Cache card + Daily/Weekly Activity & By Model embedded tabs
   assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary').count(), 0);

@@ -711,7 +711,7 @@ function renderContextComposition(composition) {
 
   const points = trend.points;
   const svg = $('panel-trend-svg');
-  const sig = JSON.stringify([points.map(p => p.inputTokens), trend.markers, trendMode, language.language]);
+  const sig = JSON.stringify([points.map(p => [p.inputTokens, p.anchor ?? null]), trend.markers, trendMode, language.language]);
   if (svg && svg.dataset.signature !== sig) {
     svg.dataset.signature = sig;
     const NS = 'http://www.w3.org/2000/svg', W = 280, H = 42, P = 3;
@@ -745,10 +745,15 @@ function renderContextComposition(composition) {
         const cx = P + ((i + 0.5) / points.length) * (W - 2 * P) - barW / 2;
         const barH = Math.max(1, (Math.abs(d) / absMax) * (midY - P));
         const y = d >= 0 ? midY - barH : midY;
-        return svgEl('rect', {
-          class: d >= 0 ? 'trend-bar-pos' : 'trend-bar-neg',
+        const anchor = points[i]?.anchor;
+        const hasAnchor = Number.isInteger(anchor) && anchor >= 0;
+        const bar = svgEl('rect', {
+          class: `${d >= 0 ? 'trend-bar-pos' : 'trend-bar-neg'}${hasAnchor ? ' trend-bar-clickable' : ''}`,
           x: cx.toFixed(1), y: y.toFixed(1), width: barW.toFixed(1), height: barH.toFixed(1), rx: '0.8',
-        }, [svgEl('title', {}, [document.createTextNode(`#${i + 1}: ${d >= 0 ? '+' : ''}${count(d)}`)])]);
+          ...(hasAnchor ? { 'data-anchor-step': String(anchor) } : {}),
+        }, [svgEl('title', {}, [document.createTextNode(`#${i + 1}: ${d >= 0 ? '+' : ''}${count(d)}${hasAnchor ? ` · #${anchor}` : ''}`)])]);
+        if (hasAnchor) bar.addEventListener('click', () => { void jumpToAuditStep(anchor); });
+        return bar;
       });
       const zeroLine = svgEl('line', { class: 'trend-zero', x1: P, x2: W - P, y1: midY, y2: midY });
       svg.replaceChildren(zeroLine, ...bars, ...markerEls);
@@ -759,7 +764,20 @@ function renderContextComposition(composition) {
         class: 'trend-line',
         d: `M${x(0)} ${y(points[0].inputTokens)}` + points.slice(1).map((p, i) => `L${x(i + 1)} ${y(p.inputTokens)}`).join(''),
       });
-      svg.replaceChildren(...markerEls, path);
+      const pointHits = points.map((p, i) => {
+        const anchor = p?.anchor;
+        if (!Number.isInteger(anchor) || anchor < 0) return null;
+        const circle = svgEl('circle', {
+          class: 'trend-point-hit',
+          cx: String(x(i)),
+          cy: Number(y(p.inputTokens)).toFixed(1),
+          r: '4',
+          'data-anchor-step': String(anchor),
+        }, [svgEl('title', {}, [document.createTextNode(`#${i + 1}: ${count(p.inputTokens)} · #${anchor}`)])]);
+        circle.addEventListener('click', () => { void jumpToAuditStep(anchor); });
+        return circle;
+      }).filter(Boolean);
+      svg.replaceChildren(...markerEls, path, ...pointHits);
     }
   }
 
@@ -849,11 +867,18 @@ function renderSpikeBadges(meta, spike) {
   }
 }
 
-function jumpToAuditStep(stepIndex) {
+async function jumpToAuditStep(stepIndex) {
+  if (!Number.isInteger(stepIndex)) return;
+  const wasOpen = auditOpen;
+  auditOpen = true;
   highlightedStepIndex = stepIndex;
   auditTab = 'steps';
   auditStepFilter = 'all';
-  renderAuditSection();
+  if (!wasOpen || !auditData || auditConvId !== activeConversationId() || auditLoading) {
+    await loadAudit(false);
+  } else {
+    renderAuditSection();
+  }
   const target = document.querySelector(`#audit-steps-list [data-step-index="${stepIndex}"]`);
   target?.scrollIntoView({ block: 'nearest' });
 }
