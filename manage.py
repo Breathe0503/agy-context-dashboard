@@ -32,6 +32,10 @@ DIST_FILES = ('plugin.json', 'assets', 'sidecars', 'compat', 'cli', 'ide', 'mana
               '.gitignore', '.gitattributes', '.github', 'tests', 'tools', 'GITHUB_RELEASE.md', 'README.en.md')
 IGNORED = {'__pycache__', '.data', 'node_modules', '.git', 'dist', 'data', 'history-v1', 'usage-v1', 'sdk'}
 
+
+def _python_cmd():
+    return 'python' if sys.platform == 'win32' else 'python3'
+
 def lifecycle_operation(function):
     @wraps(function)
     def locked(*args, **kwargs):
@@ -248,7 +252,8 @@ def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, la
         print('Fully quit and reopen Antigravity from your shortcut/launcher to start the plugin runtime. App updates no longer overwrite the inline adapter.')
     elif not panel_only and not legacy_loader and host['requiresDebugFlag']:
         print('Note: Antigravity', host['version'] or '2.33+', 'requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 for the inline widget.')
-        print('Auto-relaunch recovery is enabled by default for inline installs, or run `python3 manage.py install-launcher` / `python3 manage.py launch`.')
+        py = _python_cmd()
+        print(f'Auto-relaunch recovery is enabled by default for inline installs, or run `{py} manage.py install-launcher` / `{py} manage.py launch`.')
     else:
         print('Fully quit and reopen Antigravity to start the plugin runtime. App updates no longer overwrite the inline adapter.')
     if with_cli:
@@ -260,9 +265,10 @@ def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, la
             cli_state = None
         if cli_state and cli_state.get('stale'):
             current_ver = cli_state.get('version') or 'legacy/unknown'
+            py = _python_cmd()
             print(
                 f"Note: installed CLI status line ({current_ver}) differs from source ({cli_state['sourceVersion']}). "
-                "Run 'python3 manage.py install-cli' (or pass --with-cli) to update it."
+                f"Run '{py} manage.py install-cli' (or pass --with-cli) to update it."
             )
     if with_launcher:
         launcher_result = desktop_launcher().install_launcher(HOME, LOCAL, APP)
@@ -506,9 +512,10 @@ def status():
         'cli': cli_state,
     }
     if not debug_port_available:
+        py = _python_cmd()
         payload['debugPortHint'] = (
             'Antigravity 2.33+ requires --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 '
-            "for the inline toolbar. Run 'python3 manage.py install-launcher' or 'python3 manage.py launch --relaunch'."
+            f"for the inline toolbar. Run '{py} manage.py install-launcher' or '{py} manage.py launch --relaunch'."
         )
     print(json.dumps(payload, indent=2))
 

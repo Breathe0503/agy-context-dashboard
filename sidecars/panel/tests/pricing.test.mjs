@@ -187,14 +187,14 @@ test('calibrates Gemini 4 tiers and Claude 5.5 rates including Issue #134 worklo
     cacheRead: 1_000_000,
     cacheWrite: 0,
     output: 1_000_000,
-  });
+  }, { date: '2026-11-30' });
   assert.ok(Math.abs(argonCost.totalUsd - (2.00 + 0.10 + 10.00)) < 1e-9);
   const carbonCost = estimateTokenCost('Gemini 4 Carbon (High)', {
     uncached: 1_000_000,
     cacheRead: 1_000_000,
     cacheWrite: 0,
     output: 1_000_000,
-  });
+  }, { date: '2026-11-30' });
   assert.ok(Math.abs(carbonCost.totalUsd - (2.00 + 0.10 + 10.00)) < 1e-9);
 
   // Issue #134 workload: Hydrogen + Neon + Opus 5.5

@@ -238,7 +238,7 @@ export async function inspectHostDebugState({
         execFileImpl,
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', script],
-        { windowsHide: true, timeout: 8000, maxBuffer: 1048576 },
+        { windowsHide: true, timeout: 30000, maxBuffer: 1048576 },
       );
       processes = parseDesktopProcesses(stdout, 'win32');
     } else {

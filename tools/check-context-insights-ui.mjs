@@ -766,7 +766,216 @@ try {
   assert.equal(inlineHostCheck.source, 'host 8-category breakdown');
   assert.ok(inlineHostCheck.titles.length === 8);
   assert.ok(inlineHostCheck.titles.every(t => t && t.endsWith('· exact')), `Expected exact tag on all 8 host categories, got: ${inlineHostCheck.titles.join(', ')}`);
+
+  // 7b. Verify #context-remaining, #context-advisor-pill, alert colors, and single-shot #compact-bubble
+  await inlinePage.keyboard.press('Escape');
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#context-card').waitFor({ state: 'hidden' });
+  const updateInlineAdvisor = async (used, max, compactAdvisor, compactionState = 'idle') => {
+    const expectedPct = `${Math.min(100, Math.round((used / max) * 100))}%`;
+    await inlinePage.evaluate(({ used, max, compactAdvisor, compactionState }) => {
+      const m = window.__inlineHostMetrics;
+      m.speed = {
+        ...m.speed,
+        compactionState,
+        context: {
+          ...m.speed.context,
+          usedTokens: used,
+          maxTokens: max,
+          remainingTokens: Math.max(0, max - used),
+          usedFraction: used / max,
+          remainingFraction: Math.max(0, 1 - used / max),
+        },
+        compactAdvisor,
+      };
+    }, { used, max, compactAdvisor, compactionState });
+    await inlinePage.waitForFunction(pct => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === pct, expectedPct);
+  };
+  await updateInlineAdvisor(368600, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.42, spikeTokens: null });
+  const inlineDefaultOff = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnHidden: sr.getElementById('context-compact-btn').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+    };
+  });
+  assert.deepEqual(inlineDefaultOff, {
+    pillHidden: true,
+    btnHidden: false,
+    btnAdvisor: null,
+    bubbleHidden: true,
+  });
+  await inlinePage.evaluate(() => {
+    window.__agPulseOnPreferences?.({
+      language: 'en',
+      languageGuideDismissed: true,
+      quotaDisplay: 'both',
+      compactAdvisor: true,
+      revision: 2,
+    });
+  });
+  const inlineSuggest = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const chip = sr.querySelector('[data-card="context"]');
+    const bubble = sr.getElementById('compact-bubble');
+    return {
+      alert: chip.getAttribute('data-alert'),
+      remHidden: sr.getElementById('context-remaining').hidden,
+      remText: sr.getElementById('context-remaining').textContent,
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      pillText: sr.getElementById('context-advisor-pill').textContent,
+      pillLevel: sr.getElementById('context-advisor-pill').getAttribute('data-level'),
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      bubbleHidden: bubble.hidden,
+      bubbleLevel: bubble.getAttribute('data-level'),
+      bubbleText: sr.getElementById('compact-bubble-text').textContent,
+      bubbleAct: sr.getElementById('compact-bubble-act').textContent,
+    };
+  });
+  assert.deepEqual(inlineSuggest, {
+    alert: null,
+    remHidden: false,
+    remText: '· 143.4K left',
+    pillHidden: false,
+    pillText: 'Suggest /compact · cache lost',
+    pillLevel: 'suggest',
+    btnAdvisor: 'suggest',
+    bubbleHidden: false,
+    bubbleLevel: 'suggest',
+    bubbleText: 'Warm cache lost (72% full) · compact now to save tokens',
+    bubbleAct: 'Compact',
+  });
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble-close').click();
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble').waitFor({ state: 'hidden' });
+  await updateInlineAdvisor(373760, 512000, { level: 'suggest', reason: 'cache-reset', hitRate: 0.40, spikeTokens: null });
+  assert.equal(await inlinePage.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('compact-bubble').hidden), true);
+
+  await inlinePage.evaluate(() => {
+    window.__agPulseOnPreferences?.({
+      language: 'en',
+      languageGuideDismissed: true,
+      quotaDisplay: 'both',
+      compactAdvisor: false,
+      revision: 3,
+    });
+  });
+  const advisorDisabled = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnHidden: sr.getElementById('context-compact-btn').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+    };
+  });
+  assert.deepEqual(advisorDisabled, {
+    pillHidden: true,
+    btnHidden: false,
+    btnAdvisor: null,
+    bubbleHidden: true,
+  });
+
+  await inlinePage.evaluate(() => {
+    window.__agPulseOnPreferences?.({
+      language: 'en',
+      languageGuideDismissed: true,
+      quotaDisplay: 'both',
+      barColors: { context: '#16a34a' },
+      compactAdvisor: true,
+      revision: 4,
+    });
+  });
+  assert.equal(await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return sr.getElementById('context-advisor-pill').hidden === false && sr.getElementById('compact-bubble').hidden === true;
+  }), true);
+  await updateInlineAdvisor(409600, 512000, { level: 'hold', reason: 'warm-cache', hitRate: 0.96, spikeTokens: null });
+  const inlineHold = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const chip = sr.querySelector('[data-card="context"]');
+    const pctEl = sr.getElementById('context-percent');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--pulse-warning)';
+    chip.append(probe);
+    const warningColor = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      alert: chip.getAttribute('data-alert'),
+      pctColor: getComputedStyle(pctEl).color,
+      warningColor,
+      pillHidden: sr.getElementById('context-advisor-pill').hidden,
+      btnAdvisor: sr.getElementById('context-compact-btn').getAttribute('data-advisor'),
+      btnTitle: sr.getElementById('context-compact-btn').getAttribute('title'),
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+    };
+  });
+  assert.equal(inlineHold.alert, 'warning');
+  assert.equal(inlineHold.pctColor, inlineHold.warningColor);
+  assert.equal(inlineHold.pillHidden, true);
+  assert.equal(inlineHold.btnAdvisor, null);
+  assert.equal(inlineHold.bubbleHidden, true);
+  assert.match(inlineHold.btnTitle || '', /Warm cache \(96% hit\)/);
+
+  await updateInlineAdvisor(460800, 512000, { level: 'urgent', reason: 'near-limit', hitRate: 0.91, spikeTokens: null });
+  const inlineUrgent = await inlinePage.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const chip = sr.querySelector('[data-card="context"]');
+    const pctEl = sr.getElementById('context-percent');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--pulse-danger)';
+    chip.append(probe);
+    const dangerColor = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      alert: chip.getAttribute('data-alert'),
+      pctColor: getComputedStyle(pctEl).color,
+      dangerColor,
+      pillLevel: sr.getElementById('context-advisor-pill').getAttribute('data-level'),
+      pillText: sr.getElementById('context-advisor-pill').textContent,
+      bubbleHidden: sr.getElementById('compact-bubble').hidden,
+      bubbleLevel: sr.getElementById('compact-bubble').getAttribute('data-level'),
+      bubbleText: sr.getElementById('compact-bubble-text').textContent,
+    };
+  });
+  assert.equal(inlineUrgent.alert, 'danger');
+  assert.equal(inlineUrgent.pctColor, inlineUrgent.dangerColor);
+  assert.equal(inlineUrgent.pillLevel, 'urgent');
+  assert.equal(inlineUrgent.pillText, 'Near limit · /compact soon');
+  assert.equal(inlineUrgent.bubbleHidden, false);
+  assert.equal(inlineUrgent.bubbleLevel, 'urgent');
+  assert.match(inlineUrgent.bubbleText || '', /^90% full/);
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble-act').click();
+  await inlinePage.locator('#ag-pulse-status-bar').locator('#compact-bubble').waitFor({ state: 'hidden' });
+  await inlinePage.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('context-percent')?.textContent === 'Compacting');
   await inlinePage.close();
+
+  const panelAdvisorPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
+  panelAdvisorPage.on('pageerror', err => errors.push(err.message));
+  const origCidA = sessions[cidA];
+  sessions[cidA] = {
+    ...origCidA,
+    context: {
+      ...origCidA.context,
+      usedTokens: 360000,
+      maxTokens: 512000,
+      remainingTokens: 152000,
+      usedFraction: 360000 / 512000,
+      remainingFraction: 152000 / 512000,
+    },
+    compactAdvisor: { level: 'suggest', reason: 'payload-spike', hitRate: 0.82, spikeTokens: 64000 },
+  };
+  const prevCompactAdvisor = prefs.compactAdvisor;
+  prefs = { ...prefs, compactAdvisor: true };
+  await panelAdvisorPage.goto(base + '/');
+  await panelAdvisorPage.locator('#context-tab').click();
+  await panelAdvisorPage.locator('#context-advisor-pill').waitFor({ state: 'visible' });
+  assert.equal(await panelAdvisorPage.locator('#context-remaining').textContent(), '· 剩 152K');
+  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').textContent(), '建议压缩 · 单步暴涨 +64K');
+  assert.equal(await panelAdvisorPage.locator('#context-advisor-pill').getAttribute('data-level'), 'suggest');
+  prefs = { ...prefs, compactAdvisor: prevCompactAdvisor };
+  sessions[cidA] = origCidA;
+  await panelAdvisorPage.close();
 
   // 8. Cold-start open(null) -> update(usage) initializes year/anchor cleanly with zero errors
   omitUsage = true;
