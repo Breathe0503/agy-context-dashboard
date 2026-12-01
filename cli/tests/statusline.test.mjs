@@ -476,3 +476,65 @@ test('CLI contract preserves output and cacheCreationTokens without fabricating 
   assert.match(rendered, /Cache write 50/);
   assert.doesNotMatch(rendered, /tok\/s|TTFT/i);
 });
+
+test('--hide-claude hides known Claude rows while preserving Gemini, Argon and unknown buckets', () => {
+  const mixed = run({
+    ...sample,
+    version: '1.5.9',
+    model: { id: 'gemini-4-hydrogen-xhigh' },
+    quota: {
+      'gemini-5h': { remaining_fraction: 0.8, reset_in_seconds: 3600 },
+      '3p-5h': { remaining_fraction: 0.5, reset_in_seconds: 3600 },
+      '3p': { remaining_fraction: 0.77, reset_in_seconds: 7200 },
+    },
+  }, ['--hide-claude', '--language', 'en', '--no-color', '--width', '100']);
+  assert.equal(mixed.status, 0);
+  assert.doesNotMatch(mixed.stdout, /^Claude\s+left/m);
+  assert.match(mixed.stdout, /^Gemini\s+left/m);
+  assert.match(mixed.stdout, /^3p left\s+77%/m);
+
+  const onlyKnownClaude = run({
+    ...sample,
+    version: '1.5.9',
+    model: { id: 'gemini-4-hydrogen-xhigh' },
+    quota: { '3p-5h': { remaining_fraction: 0.5, reset_in_seconds: 3600 } },
+  }, ['--hide-claude', '--language', 'en', '--no-color']);
+  assert.equal(onlyKnownClaude.status, 0);
+  assert.match(onlyKnownClaude.stdout, /^Quota --$/m);
+});
+
+test('--show-model renders compact model header for narrow mobile terminals without duplicating state', () => {
+  const narrow = run({}, ['--preview', '--language', 'zh-CN', '--hide-claude', '--show-model', '--no-color', '--width', '42']);
+  assert.equal(narrow.status, 0);
+  const narrowLines = narrow.stdout.trimEnd().split('\n');
+  assert.equal(narrowLines[0], 'Gemini 4 Hydrogen (XHigh) · 生成中');
+  assert.doesNotMatch(narrowLines[1], /生成中/);
+  assert.doesNotMatch(narrow.stdout, /^Claude\s+剩余/m);
+  for (const line of narrowLines) assert.ok(displayWidth(line) <= 42);
+
+  const cjk = run({
+    ...sample,
+    version: '1.5.9',
+    model: { display_name: '中文模型' },
+    agent_state: 'working',
+    quota: { 'gemini-5h': { remaining_fraction: 0.8, reset_in_seconds: 3600 } },
+  }, ['--show-model', '--language', 'zh-CN', '--no-color', '--width', '11']);
+  assert.equal(cjk.status, 0);
+  assert.equal(cjk.stdout.split('\n')[0], '中文模型');
+
+  const withDetails = run({}, ['--preview', '--show-model', '--details', '--no-color', '--width', '120']);
+  assert.equal(withDetails.status, 0);
+  assert.match(withDetails.stdout.split('\n')[0], /^Context 44\.2%/);
+});
+
+test('statusline accepts >256KB long-session payloads up to 4MB', () => {
+  const largePayload = {
+    ...sample,
+    version: '1.5.9',
+    model: { id: 'gemini-4-hydrogen-xhigh' },
+    subagents: Array.from({ length: 6000 }, (_, i) => ({ name: `agent-${i}`, role: 'worker', status: 'completed' })),
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(largePayload)) > 256 * 1024);
+  const res = run(largePayload, ['--no-color', '--width', '80']);
+  assert.equal(res.status, 0);
+});
