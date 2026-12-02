@@ -324,6 +324,10 @@ Generating README images is an optional developer task: `node tools/build-readme
 
 Source is available under [MIT](LICENSE). Antigravity binaries, SDK resources, and application backups are not distributed. Product names belong to their respective owners; this project is not affiliated with or endorsed by Antigravity.
 
+### Disclaimer & Terms of Service
+
+This project is an independent, unofficial open-source extension and is not affiliated with, endorsed by, or sponsored by Google or Antigravity. Although default installation does not patch `resources/app.asar`, the extension still interacts with the Google Antigravity client through local loopback (`127.0.0.1`) renderer debugging endpoints, read-only local telemetry inspection, and runtime UI mounting. Users are solely responsible for reviewing Google Antigravity's current and future Terms of Service and Acceptable Use Policies and assume all operational and compliance risks from using this extension. If you prefer a strictly minimal footprint, use the native Side Panel view only or disable optional runtime features.
+
 ## Manual App updates
 
 Open **context details → bottom-right Check for updates**. The App-only updater checks stable official Releases after a click, verifies the archive and checksum, preserves settings/usage, and offers plugin reload after installation. Installation failures retain rollback/recovery material. IDE/CLI packages are installed separately. See [verification, recovery and limitations](docs/UPDATES.md).
