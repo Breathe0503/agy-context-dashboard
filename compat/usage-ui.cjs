@@ -882,13 +882,30 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     dialog.style.margin='auto 0';
     dialog.style.width=width+'px';
   }
+  let guardsAttached=false;
+  function attachModalGuards(){
+    if(embedded||disposed||guardsAttached)return;
+    guardsAttached=true;
+    document.addEventListener('focusin',containFocus,true);document.addEventListener('keydown',containKeys,true);
+    document.addEventListener('wheel',containScroll,{capture:true,passive:false});document.addEventListener('touchmove',containScroll,{capture:true,passive:false});
+    for(const type of ['pointerdown','mousedown','click'])document.addEventListener(type,containPointer,true);
+  }
+  function detachModalGuards(){
+    if(!guardsAttached)return;
+    guardsAttached=false;
+    document.removeEventListener('focusin',containFocus,true);document.removeEventListener('keydown',containKeys,true);
+    document.removeEventListener('wheel',containScroll,true);document.removeEventListener('touchmove',containScroll,true);
+    for(const type of ['pointerdown','mousedown','click'])document.removeEventListener(type,containPointer,true);
+  }
   function present(){
     if(embedded||dialog.matches(':popover-open'))return;
     dialog.removeAttribute('open');dialog.showPopover();dialog.setAttribute('open','');
+    attachModalGuards();
     positionDialog();
     $('locale').focus({preventScroll:true});
   }
   function conceal(){
+    detachModalGuards();
     if(!embedded&&dialog.matches(':popover-open'))dialog.hidePopover();
     dialog?.removeAttribute('open');
   }
@@ -922,9 +939,6 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   }
   if(!embedded){
     $('close').addEventListener('click',close);dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
-    document.addEventListener('focusin',containFocus,true);document.addEventListener('keydown',containKeys,true);
-    document.addEventListener('wheel',containScroll,{capture:true,passive:false});document.addEventListener('touchmove',containScroll,{capture:true,passive:false});
-    for(const type of ['pointerdown','mousedown','click'])document.addEventListener(type,containPointer,true);
   }
   // CSS surfaces update immediately; JS model colors must follow in the same
   // theme change, rather than waiting for the next metrics poll.
@@ -960,5 +974,5 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     renderIfVisible(){if(!disposed&&isActive()){lastKey=rawValue?contentKey(rawValue):'';render();}},
     position:positionDialog,
     restoreModal(){if(!embedded&&!disposed&&dialog.open&&dialog.isConnected&&!dialog.matches(':popover-open')){closeYear(false);closeRange(false);present();}},
-    close,syncGuideDismissed(){if(!replayGuide)dismissGuide();},dispose(){disposed=true;languagePicker?.dispose();themeObserver.disconnect();heatObserver?.disconnect();clearTimeout(refreshDelay);finishRefresh?.();refreshMotion?.cancel();for(const anim of scopeAnimations)anim.cancel();scopeAnimations=[];closeYear(false);closeRange(false);view.removeEventListener('pointerdown',handleOutsideMenuPointer);document.removeEventListener('pointerdown',handleOutsideMenuPointer);window.removeEventListener('resize',positionYear);window.removeEventListener('resize',positionRange);window.removeEventListener('resize',positionDialog);if(!embedded){document.removeEventListener('focusin',containFocus,true);document.removeEventListener('keydown',containKeys,true);document.removeEventListener('wheel',containScroll,true);document.removeEventListener('touchmove',containScroll,true);for(const type of ['pointerdown','mousedown','click'])document.removeEventListener(type,containPointer,true);conceal();}surface.remove();backdrop?.remove();},get isOpen(){return embedded?isActive():Boolean(dialog?.open);}};
+    close,syncGuideDismissed(){if(!replayGuide)dismissGuide();},dispose(){disposed=true;languagePicker?.dispose();themeObserver.disconnect();heatObserver?.disconnect();clearTimeout(refreshDelay);finishRefresh?.();refreshMotion?.cancel();for(const anim of scopeAnimations)anim.cancel();scopeAnimations=[];closeYear(false);closeRange(false);view.removeEventListener('pointerdown',handleOutsideMenuPointer);document.removeEventListener('pointerdown',handleOutsideMenuPointer);window.removeEventListener('resize',positionYear);window.removeEventListener('resize',positionRange);window.removeEventListener('resize',positionDialog);if(!embedded)conceal();surface.remove();backdrop?.remove();},get isOpen(){return embedded?isActive():Boolean(dialog?.open);}};
 };

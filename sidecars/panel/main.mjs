@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
@@ -63,8 +63,8 @@ const metrics = async input => {
   runtimeSettings();
   const [prefs, hostTheme, orchestratorSettings] = await Promise.all([
     preferences.snapshot(),
-    readHostTheme(),
-    readHostOrchestrator(),
+    readHostTheme({ file: paths.pluginConfig }),
+    readHostOrchestrator({ file: paths.pluginConfig }),
   ]);
   const liveTheme=integration.rendererTheme;
   const theme=(liveTheme?.fontFamily||liveTheme?.monoFontFamily)?{...liveTheme,...hostTheme}:hostTheme;
@@ -198,12 +198,23 @@ const inlineSource=()=>{
 };
 const i18nModule=()=>{const s=readFileSync(join(HERE,'..','..','compat','i18n.cjs'),'utf8');return 'export const createI18n='+s.slice(s.indexOf('module.exports = ')+'module.exports = '.length);};
 const themeModule=()=>{const s=readFileSync(join(HERE,'..','..','compat','theme.cjs'),'utf8');return 'export const createTheme='+s.slice(s.indexOf('module.exports = ')+'module.exports = '.length);};
+let settingsStatStamp = '';
+const statStamp = files => files.map(f => {
+  try {
+    const st = statSync(f, { bigint: true });
+    return `${st.mtimeNs ?? st.mtimeMs}:${st.ctimeNs ?? st.ctimeMs}:${st.size}`;
+  } catch {
+    return 'missing';
+  }
+}).join('|');
 const runtimeSettings = () => {
   if(Date.now()-settingsAt<1000)return settingsCache;
+  const stamp = statStamp([paths.settings, paths.pluginConfig]);
+  if (stamp === settingsStatStamp) { settingsAt = Date.now(); return settingsCache; }
   let settings = {};
   try { settings = JSON.parse(readFileSync(paths.settings,'utf8').replace(/^\uFEFF/,'')); } catch {}
   try { if (JSON.parse(readFileSync(paths.pluginConfig,'utf8').replace(/^\uFEFF/,'')).plugins?.['antigravity-pulse']?.enabled === false) settings.enabled = false; } catch {}
-  settingsCache=settings;settingsAt=Date.now();return settings;
+  settingsCache=settings;settingsAt=Date.now();settingsStatStamp=stamp;return settings;
 };
 let sidecarStartedAt = Date.now();
 const AUTO_RELAUNCH_WINDOW_MS = process.platform === 'win32' ? 60000 : 20000;
@@ -235,12 +246,13 @@ const syncLaunchConfig = async (force = false) => {
   return cachedLaunch;
 };
 const RENDERER_FILES=[join(HERE,'..','..','compat','i18n.cjs'),join(HERE,'..','..','compat','inline-widget.cjs'),join(HERE,'..','..','compat','theme.cjs'),join(HERE,'..','..','compat','host-settings.cjs')];
+const RENDERER_STAT_FILES=[...RENDERER_FILES,join(HERE,'..','..','compat','update-ui.cjs'),join(HERE,'..','..','compat','usage-ui.cjs'),join(HERE,'..','..','compat','host-i18n.cjs'),join(HERE,'..','..','compat','host-i18n-dict.json'),join(HERE,'..','..','plugin.json')];
 let cachedSourceStamp='',cachedRendererCode='';
 const rendererSource=()=>{
   try{
-    const parts=RENDERER_FILES.map(f=>readFileSync(f,'utf8'));
-    const stamp=parts.join('\0');
+    const stamp=statStamp(RENDERER_STAT_FILES);
     if(stamp!==cachedSourceStamp||!cachedRendererCode){
+      const parts=RENDERER_FILES.map(f=>readFileSync(f,'utf8'));
       cachedRendererCode=makeRendererSource(parts[0],parts[1],parts[2],ownership?.token,ownership?.startedAt,updateSource()+usageSource()+hostI18nSource()+hostSettingsSource());
       cachedSourceStamp=stamp;
     }

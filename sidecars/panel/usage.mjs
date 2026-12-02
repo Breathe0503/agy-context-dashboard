@@ -111,8 +111,17 @@ async function readBounded(file,budget){
     return Buffer.concat(chunks,bytes).toString('utf8');
   }finally{await handle.close();}
 }
+const DATE_FORMATTERS=new Map();
+function dateFormatterFor(zone){
+  let fmt=DATE_FORMATTERS.get(zone);
+  if(fmt){DATE_FORMATTERS.delete(zone);DATE_FORMATTERS.set(zone,fmt);return fmt;}
+  fmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
+  DATE_FORMATTERS.set(zone,fmt);
+  while(DATE_FORMATTERS.size>32)DATE_FORMATTERS.delete(DATE_FORMATTERS.keys().next().value);
+  return fmt;
+}
 export function dateKey(time,zone='Asia/Shanghai'){
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(time);
+  const parts=dateFormatterFor(zone).formatToParts(time);
   const get=key=>parts.find(p=>p.type===key).value;return `${get('year')}-${get('month')}-${get('day')}`;
 }
 export function usageRecords(raw,conversationId,{maxRows=Infinity,maxBytes=Infinity}={}){
@@ -147,13 +156,28 @@ export function usageRecords(raw,conversationId,{maxRows=Infinity,maxBytes=Infin
 }
 const validRow=r=>r&&HASH.test(r.id)&&typeof r.model==='string'&&r.model.length<=120&&
   (r.at===null||Number.isSafeInteger(r.at)&&r.at>=0)&&keys.every(k=>r[k]===null||Number.isSafeInteger(r[k])&&r[k]>=0);
+const MAX_SUMMARY_CACHES=8,MAX_SUMMARY_RETRIES=16;
 export class UsageLedger{
   constructor(directory=join(platformPaths().data,'usage-v1'),{timeZone='Asia/Shanghai',source='desktop-local'}={}){this.directory=directory;this.timeZone=timeZone;this.source=source;}
   _gate=Promise.resolve();_barrier=Promise.resolve();_writes=new Set();_files=new Map();usageWrites=new Map();revision=0;_cache=null;caches=new Map();diskSummaryPending=null;_diskSummaryRetry=null;diskSummaryRetries=new Map();jsonSummaryPending=new Map();_sweptSummaryDirs=new Set();
   get cache(){return this._cache;}
-  set cache(value){this._cache=value;if(!value)this.caches.clear();else if(value.key)this.caches.set(value.key,value);}
+  set cache(value){this._cache=value;if(!value)this.caches.clear();else if(value.key)this.putCache(value.key,value);}
   get diskSummaryRetry(){return this._diskSummaryRetry;}
-  set diskSummaryRetry(value){this._diskSummaryRetry=value;if(!value)this.diskSummaryRetries.clear();else if(value.key)this.diskSummaryRetries.set(value.key,value);}
+  set diskSummaryRetry(value){this._diskSummaryRetry=value;if(!value)this.diskSummaryRetries.clear();else if(value.key)this.putDiskRetry(value.key,value);}
+  putCache(cacheKey,entry){
+    const sep=cacheKey.indexOf(':'),prefix=sep>=0?cacheKey.slice(0,sep+1):null;
+    for(const existing of [...this.caches.keys()])if(existing===cacheKey||(prefix!==null&&existing.startsWith(prefix)))this.caches.delete(existing);
+    this.caches.set(cacheKey,entry);
+    while(this.caches.size>MAX_SUMMARY_CACHES)this.caches.delete(this.caches.keys().next().value);
+    this._cache=entry;
+  }
+  putDiskRetry(cacheKey,retryEntry){
+    const sep=cacheKey.indexOf(':'),prefix=sep>=0?cacheKey.slice(0,sep+1):null;
+    for(const existing of [...this.diskSummaryRetries.keys()])if(existing===cacheKey||(prefix!==null&&existing.startsWith(prefix)))this.diskSummaryRetries.delete(existing);
+    this.diskSummaryRetries.set(cacheKey,retryEntry);
+    while(this.diskSummaryRetries.size>MAX_SUMMARY_RETRIES)this.diskSummaryRetries.delete(this.diskSummaryRetries.keys().next().value);
+    this._diskSummaryRetry=retryEntry;
+  }
   beginUsageWrite(scope){this.usageWrites.set(scope,(this.usageWrites.get(scope)||0)+1);}
   endUsageWrite(scope){const n=(this.usageWrites.get(scope)||0)-1;if(n>0)this.usageWrites.set(scope,n);else this.usageWrites.delete(scope);}
   // Public queue remains a snapshot barrier for all outstanding writes. Its
@@ -312,14 +336,14 @@ export class UsageLedger{
       const {quotaWindowCounts,...value}=raw;
       if(quotaWindowCounts)Object.defineProperty(value,'_quotaWindowCounts',{value:quotaWindowCounts,enumerable:false,configurable:true});
       const entry={key:cacheKey,revision:scanRevision,at:now,value};
-      if(this.revision===scanRevision){this._cache=entry;this.caches.set(cacheKey,entry);this._diskSummaryRetry=null;this.diskSummaryRetries.delete(cacheKey);}
+      if(this.revision===scanRevision){this.putCache(cacheKey,entry);this._diskSummaryRetry=null;this.diskSummaryRetries.delete(cacheKey);}
       else {
         const existing=this.caches.get(cacheKey);
-        if(!existing||existing.revision<=scanRevision){this._cache=entry;this.caches.set(cacheKey,entry);}
+        if(!existing||existing.revision<=scanRevision){this.putCache(cacheKey,entry);}
         const retryEntry={key:cacheKey,at:Date.now()+30000};
-        this._diskSummaryRetry=retryEntry;this.diskSummaryRetries.set(cacheKey,retryEntry);
+        this.putDiskRetry(cacheKey,retryEntry);
       }
-    }).catch(()=>{if(isCurrent()===true){this.diskSummaryError=true;const retryEntry={key:cacheKey,at:Date.now()+30000};this._diskSummaryRetry=retryEntry;this.diskSummaryRetries.set(cacheKey,retryEntry);}}).finally(async()=>{for(const suffix of ['', '-journal'])await unlink(staging+suffix).catch(()=>{});this.diskSummaryPending=null;});
+    }).catch(()=>{if(isCurrent()===true){this.diskSummaryError=true;const retryEntry={key:cacheKey,at:Date.now()+30000};this.putDiskRetry(cacheKey,retryEntry);}}).finally(async()=>{for(const suffix of ['', '-journal'])await unlink(staging+suffix).catch(()=>{});this.diskSummaryPending=null;});
   }
   async listAccountBuckets(){
     let names=[];try{names=await readdir(this.directory);}catch(e){if(e.code==='ENOENT')return [];throw e;}
@@ -431,7 +455,7 @@ export class UsageLedger{
     const value=await scan;
     if(!isCurrent())return null;
     const stillWriting=allBuckets?this.usageWrites.size>0:Boolean(this.usageWrites.get(scope));
-    if(this.revision===scanRevision&&!stillWriting){const entry={key:cacheKey,revision:scanRevision,at:now,value};this._cache=entry;this.caches.set(cacheKey,entry);return finalize(value);}
+    if(this.revision===scanRevision&&!stillWriting){const entry={key:cacheKey,revision:scanRevision,at:now,value};this.putCache(cacheKey,entry);return finalize(value);}
     return {...finalize(value),summaryStale:true};
   }
 }

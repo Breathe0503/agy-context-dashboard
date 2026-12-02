@@ -217,9 +217,9 @@ const frameHref = frame => typeof frame?.url === 'string'
 
 export class RuntimeUi {
   constructor({ snapshot, source, profile = platformPaths().profile,
-    dataDir, preferences, overrideFiles = null, updater=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
+    dataDir, preferences, overrideFiles = null, updater=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
     this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled;
-    this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
+    this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.onTargetInvalidated = onTargetInvalidated; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
     this.targetOrigin=targetOrigin;
     this.sourceForTarget=sourceForTarget;
     this.health = { state: 'waiting', mode: 'runtime', message: 'Waiting for the app renderer', windows: 0 };
@@ -230,6 +230,9 @@ export class RuntimeUi {
     this.onMissingDebugPort=onMissingDebugPort;
     this.binding=owner?BINDING+'_'+owner.replaceAll('-',''):BINDING;
     this.rendererTheme={};
+    this._lastHealthKey='';
+    this._lastHealthWriteAt=0;
+    this.missingPortStreak=0;
   }
   defaultOverrideFiles() {
     const files = [join(homedir(), '.antigravity-pulse', 'host-i18n-override.json')];
@@ -253,7 +256,15 @@ export class RuntimeUi {
     const allowed = {};
     for (const key of ['reason', 'hostVersion', 'launchConfigured']) if (extra && extra[key] !== undefined) allowed[key] = extra[key];
     this.health = { state, mode: 'runtime', ...allowed, message, windows: this.sessions.size, checkedAt: new Date().toISOString() };
-    if (this.dataDir&&await this.owns()) { try { await mkdir(this.dataDir, { recursive: true }); await writeFile(join(this.dataDir, 'integration-state.json'), JSON.stringify(this.health)); } catch { /* Read-only state reporting must not crash collection. */ } }
+    if (this.dataDir&&await this.owns()) {
+      const healthKey = JSON.stringify({ state, mode: 'runtime', ...allowed, message, windows: this.sessions.size });
+      const now = Date.now();
+      if (healthKey !== this._lastHealthKey || now - this._lastHealthWriteAt >= 10000) {
+        this._lastHealthKey = healthKey;
+        this._lastHealthWriteAt = now;
+        try { await mkdir(this.dataDir, { recursive: true }); await writeFile(join(this.dataDir, 'integration-state.json'), JSON.stringify(this.health)); } catch { /* Read-only state reporting must not crash collection. */ }
+      }
+    }
   }
   async event(connection, message) {
     if(this.stopping)return;
@@ -365,9 +376,13 @@ export class RuntimeUi {
       else if (input.type === 'diagnostic' && ['boot', 'mounted', 'mount-error'].includes(input.input?.stage)) {
         if (input.input.stage === 'mounted' && input.input.editorFound && input.input.composerFound) connection.mounted = true;
       } else return;
-      if (JSON.stringify(result).length > 1048576) result = offline('Metrics response too large');
+      let payloadJson = JSON.stringify(result);
+      if (payloadJson.length > 1048576) {
+        result = offline('Metrics response too large');
+        payloadJson = JSON.stringify(result);
+      }
       if(this.stopping||!await this.owns()||!current())return;
-      await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(result) + ')'), contextId: p.executionContextId });
+      await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + payloadJson + ')'), contextId: p.executionContextId });
     } catch {
       const failure=input.type==='preferences'?{error:'Language preference could not be saved or read'}:offline('等待 Antigravity Dashboard 重新连接');
       if(this.stopping||!await this.owns()||!current())return;
@@ -442,6 +457,11 @@ export class RuntimeUi {
     try {
       if(!await this.owns()){await this.detachAll();return;}
       if (!await this.enabled()) { await this.detachAll(); await this.setHealth('disabled', 'Dashboard is disabled'); return; }
+      for (const connection of this.sessions.values()) {
+        if (connection.ideWebview && (connection.closed || connection.revoked)) {
+          this.onTargetInvalidated?.(connection.target ? { ...connection.target, ideWebview: true } : { ideWebview: true });
+        }
+      }
       const targets = await this.discover(this.profile), active = new Set(targets.map(t => t.webSocketDebuggerUrl));
       this.onTargets?.(targets);
       if (this.stopping||!await this.owns()) return;
@@ -513,6 +533,7 @@ export class RuntimeUi {
         if(v&&v.length<=240&&!/[;{}<>\\/\n\r\0]|url\s*\(|var\s*\(|expression\s*\(|javascript:|@import/i.test(v))this.rendererTheme[k]=v;
       }
       const mounted=[...this.sessions.values()].some(c=>c.mounted);
+      this.missingPortStreak = 0;
       this.nextTickAt=0;
       await this.setHealth(mounted ? 'mounted' : this.sessions.size ? 'waiting-for-composer' : 'waiting',
         mounted ? 'Dashboard attached to the conversation composer' : this.sessions.size ? 'Renderer connected; waiting for a conversation composer if needed' : 'Waiting for the app renderer');
@@ -533,15 +554,30 @@ export class RuntimeUi {
           }
         } catch {}
       }
-      this.nextTickAt = state === 'unavailable' ? Date.now() + Math.max(this.interval, 60000) : 0;
+      const isMissingPort = missingDebugPort || extra?.reason === 'missing-debug-port' || extra?.reason === 'debug-port-disabled';
+      if (state === 'unavailable') {
+        this.missingPortStreak = 0;
+        this.nextTickAt = Date.now() + Math.max(this.interval, 60000);
+      } else if (isMissingPort) {
+        this.missingPortStreak++;
+        this.nextTickAt = this.missingPortStreak >= 3
+          ? Date.now() + Math.min(30000, this.interval * 2 ** Math.min(4, this.missingPortStreak - 2))
+          : 0;
+      } else {
+        this.missingPortStreak = 0;
+        this.nextTickAt = 0;
+      }
       await this.setHealth(state, message, extra);
-      if ((missingDebugPort || extra?.reason === 'missing-debug-port' || extra?.reason === 'debug-port-disabled') && state !== 'unavailable' && !this.stopping && await this.owns()) {
+      if (isMissingPort && state !== 'unavailable' && !this.stopping && await this.owns()) {
         try { await this.onMissingDebugPort?.(extra); } catch { /* Missing-port callback must not crash collection. */ }
       }
     }
     finally { this.busy = false; }
   }
   async detach(connection, { preserveUi = false } = {}) {
+    if (connection?.ideWebview) {
+      this.onTargetInvalidated?.(connection.target ? { ...connection.target, ideWebview: true } : { ideWebview: true });
+    }
     // Retired contexts remain cleanup-only: a same-document route change can
     // leave timers and pending bridge calls alive after authorization is revoked.
     const owned=await this.owns();

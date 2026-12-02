@@ -25,7 +25,7 @@ const formatUsd=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '—
 const chips = [...document.querySelectorAll('[data-card]')];
 const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
-let pending = false, timer = null, serverOffset = 0, lastExpiredRefresh = 0;
+let pending = false, timer = null, countdownTimer = null, heatmapResizeObserver = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
 let inspectedConversationId=null,lastContextDetailAt=0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
@@ -2264,7 +2264,9 @@ function refresh(force = false, {usageSync=false}={}) {
   } finally {
     pending = false; refreshRequest=null; inFlightUsageSync=false;
     clearTimeout(timer);
-    if (queuedRefresh) {
+    if (pageHidden) {
+      timer = null;
+    } else if (queuedRefresh) {
       const nextForce = queuedRefreshForce, nextUsageSync = queuedRefreshUsageSync;
       queuedRefresh = false; queuedRefreshForce = false; queuedRefreshUsageSync = false;
       void refresh(nextForce, {usageSync: nextUsageSync});
@@ -2314,8 +2316,20 @@ $('heatmap-metric-tokens')?.addEventListener('click',()=>{heatmapMetric='tokens'
 $('insights-date-filter')?.addEventListener('click',()=>{toggleHeatmapDate(null);});
 $('insights-view')?.addEventListener('scroll',()=>{const cur=$('insights-view')?.scrollTop??0;if(Math.abs(cur-heatmapTipScrollTop)>=2)hideHeatmapTip();},{passive:true});
 const syncHeatmapTipPosition=()=>{if(activeHeatmapTipCell)positionHeatmapTip(activeHeatmapTipCell);};
-window.addEventListener('resize',syncHeatmapTipPosition);
-if(typeof ResizeObserver==='function'&&$('insights-heatmap-grid'))new ResizeObserver(syncHeatmapTipPosition).observe($('insights-heatmap-grid'));
+const onVisibilityChange=()=>{if(!document.hidden)refresh();};
+const heatmapGrid=$('insights-heatmap-grid');
+const startPanelLoops=()=>{
+  pageHidden=false;
+  if(!countdownTimer)countdownTimer=setInterval(updateCountdowns,1000);
+  window.removeEventListener('resize',syncHeatmapTipPosition);
+  window.addEventListener('resize',syncHeatmapTipPosition);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
+  document.addEventListener('visibilitychange',onVisibilityChange);
+  if(typeof ResizeObserver==='function'&&heatmapGrid&&!heatmapResizeObserver){
+    heatmapResizeObserver=new ResizeObserver(syncHeatmapTipPosition);
+    heatmapResizeObserver.observe(heatmapGrid);
+  }
+};
 
 $('quota-group').addEventListener('change', event => { selectedGroup = event.target.value === autoGroupId ? null : event.target.value; render(); });
 $('refresh-button').addEventListener('click', refreshManually);
@@ -2324,10 +2338,23 @@ $('open-panel-models')?.addEventListener('click',()=>showPanelView('models'));
 languagePicker=language.mountLanguagePicker({button:$('language-toggle'),parent:document.body,choose:value=>preferences.choose(value)});
 for(const button of document.querySelectorAll('[data-speed-style-choice]'))button.addEventListener('click',()=>void speedStyle.choose(button.dataset.speedStyleChoice));
 $('host-i18n-toggle')?.addEventListener('click',()=>void hostUiLocalization.choose(!hostUiLocalization.enabled));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-window.addEventListener('pagehide',()=>{preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);});
-window.addEventListener('pageshow',event=>{if(event.persisted)preferences=connectPreferences();});
-setInterval(updateCountdowns,1000);
+window.addEventListener('pagehide',()=>{
+  pageHidden=true;
+  clearTimeout(timer);timer=null;
+  clearTimeout(insightsSearchTimer);insightsSearchTimer=null;
+  clearInterval(countdownTimer);countdownTimer=null;
+  window.removeEventListener('resize',syncHeatmapTipPosition);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
+  heatmapResizeObserver?.disconnect();heatmapResizeObserver=null;
+  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);
+});
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  preferences=connectPreferences();
+  startPanelLoops();
+  void refresh();
+});
+startPanelLoops();
 applySpeedStyle();
 localize();
 showCard('speed');
