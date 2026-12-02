@@ -270,10 +270,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       'Antigravity 接口返回了无法解析的数据':{tw:'Antigravity API 回傳了無法解析的資料',en:'Antigravity returned an invalid response.'},
       'Antigravity 本地接口超时':{tw:'Antigravity 本機 API 連線逾時',en:'The local Antigravity API timed out.'},
       '会话标识无效':{tw:'對話識別碼無效',en:'Invalid conversation identifier.'},
-      '等待 Antigrative Dashboard 后台启动':{tw:'等待 Antigrative Dashboard 背景程式啟動',en:'Waiting for the dashboard background process.'},
-      '等待 Antigrative Dashboard 重新连接':{tw:'等待 Antigrative Dashboard 重新連線',en:'Waiting for the dashboard to reconnect.'},
-      '等待 AG Pulse 后台启动':{tw:'等待 AG Pulse 背景程式啟動',en:'Waiting for the dashboard background process.'},
-      '等待 AG Pulse 重新连接':{tw:'等待 AG Pulse 重新連線',en:'Waiting for the dashboard to reconnect.'},
+      '等待 Antigravity Dashboard 后台启动':{tw:'等待 Antigravity Dashboard 背景程式啟動',en:'Waiting for the dashboard background process.'},
+      '等待 Antigravity Dashboard 重新连接':{tw:'等待 Antigravity Dashboard 重新連線',en:'Waiting for the dashboard to reconnect.'},
+      '等待 Antigrative Dashboard 后台启动':{zh:'等待 Antigravity Dashboard 后台启动',tw:'等待 Antigravity Dashboard 背景程式啟動',en:'Waiting for the dashboard background process.'},
+      '等待 Antigrative Dashboard 重新连接':{zh:'等待 Antigravity Dashboard 重新连接',tw:'等待 Antigravity Dashboard 重新連線',en:'Waiting for the dashboard to reconnect.'},
+      '等待 AG Pulse 后台启动':{zh:'等待 Antigravity Dashboard 后台启动',tw:'等待 Antigravity Dashboard 背景程式啟動',en:'Waiting for the dashboard background process.'},
+      '等待 AG Pulse 重新连接':{zh:'等待 Antigravity Dashboard 重新连接',tw:'等待 Antigravity Dashboard 重新連線',en:'Waiting for the dashboard to reconnect.'},
     };
     const ideKnown={
       'Timed out reading Antigravity IDE processes':{zh:'读取 Antigravity IDE 进程信息超时',tw:'讀取 Antigravity IDE 處理程序資訊逾時',en:'Timed out reading Antigravity IDE processes.'},
@@ -285,7 +287,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       'IDE renderer port does not belong to Antigravity IDE':{zh:'当前调试端口不属于 Antigravity IDE',tw:'目前偵錯連接埠不屬於 Antigravity IDE',en:'IDE renderer port does not belong to Antigravity IDE.'},
       'Multiple Antigravity IDE instances own the renderer port':{zh:'检测到多个 Antigravity IDE 实例共用同一端口',tw:'偵測到多個 Antigravity IDE 執行個體共用同一連接埠',en:'Multiple Antigravity IDE instances own the renderer port.'},
     };
-    if(known[text])return language==='zh-CN'?text:language==='zh-TW'?known[text].tw:known[text].en;
+    if(known[text])return language==='zh-CN'?(known[text].zh||text):language==='zh-TW'?known[text].tw:known[text].en;
     if(ideKnown[text])return language==='zh-CN'?ideKnown[text].zh:language==='zh-TW'?ideKnown[text].tw:ideKnown[text].en;
     const match=text.match(/^Antigravity 接口 (\w+) 返回 (\d+)$/);
     if(match)return language==='zh-CN'?text:language==='zh-TW'?`Antigravity API ${match[1]} 回傳 HTTP ${match[2]}`:`Antigravity ${match[1]} returned HTTP ${match[2]}.`;

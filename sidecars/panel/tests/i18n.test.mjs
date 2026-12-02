@@ -109,3 +109,24 @@ test('compaction metric clarification and peak annotation keys exist in all loca
   const zh=create('zh-CN');
   assert.equal(zh.t('trendPeakTrigger'),'阈值触发峰值');
 });
+
+test('status messages normalize legacy AG Pulse and Antigrative Dashboard names (issue #167)',()=>{
+  const pairs=[
+    ['等待 Antigravity Dashboard 后台启动','等待 Antigravity Dashboard 后台启动','等待 Antigravity Dashboard 背景程式啟動','Waiting for the dashboard background process.'],
+    ['等待 Antigrative Dashboard 后台启动','等待 Antigravity Dashboard 后台启动','等待 Antigravity Dashboard 背景程式啟動','Waiting for the dashboard background process.'],
+    ['等待 AG Pulse 后台启动','等待 Antigravity Dashboard 后台启动','等待 Antigravity Dashboard 背景程式啟動','Waiting for the dashboard background process.'],
+    ['等待 Antigravity Dashboard 重新连接','等待 Antigravity Dashboard 重新连接','等待 Antigravity Dashboard 重新連線','Waiting for the dashboard to reconnect.'],
+    ['等待 Antigrative Dashboard 重新连接','等待 Antigravity Dashboard 重新连接','等待 Antigravity Dashboard 重新連線','Waiting for the dashboard to reconnect.'],
+    ['等待 AG Pulse 重新连接','等待 Antigravity Dashboard 重新连接','等待 Antigravity Dashboard 重新連線','Waiting for the dashboard to reconnect.'],
+  ];
+  const zhCn=create('zh-CN'),zhTw=create('zh-TW'),en=create('en');
+  for(const [input,expectedCn,expectedTw,expectedEn] of pairs){
+    const outCn=zhCn.errorMessage(input),outTw=zhTw.errorMessage(input),outEn=en.errorMessage(input);
+    assert.equal(outCn,expectedCn);
+    assert.equal(outTw,expectedTw);
+    assert.equal(outEn,expectedEn);
+    for(const out of [outCn,outTw,outEn]){
+      assert.doesNotMatch(out,/AG Pulse|Antigrative/);
+    }
+  }
+});

@@ -43,7 +43,7 @@ module.exports = function installAgPulseIpc(electron, authorities) {
       [path.join(local,'AntigravityPulse','settings.json'),s=>s.enabled===false],
       [path.join(os.homedir(),'.gemini','config','config.json'),s=>s.plugins?.['antigravity-pulse']?.enabled===false],
     ]) {
-      try {if(disabled(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))))return {...offline('Antigrative Dashboard 已停用'),enabled:false};}catch{}
+      try {if(disabled(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))))return {...offline('Antigravity Dashboard 已停用'),enabled:false};}catch{}
     }
     if (input.conversationId && !GUID.test(input.conversationId)) return offline('会话标识无效');
     let endpoint = [...authorities].find(([key])=>key.startsWith('antigravity-pulse--panel-'))?.[1];
@@ -57,7 +57,7 @@ module.exports = function installAgPulseIpc(electron, authorities) {
         if(port)endpoint=`http://127.0.0.1:${port}/`;
       } catch {}
     }
-    if (!endpoint) return offline('等待 Antigrative Dashboard 后台启动');
+    if (!endpoint) return offline('等待 Antigravity Dashboard 后台启动');
     const url=new URL(endpoint);
     if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.protocol!=='http:') return offline('控件接口地址无效');
     url.hostname='127.0.0.1'; url.pathname='/api/metrics';url.search='';
@@ -73,7 +73,7 @@ module.exports = function installAgPulseIpc(electron, authorities) {
         res.on('data',chunk=>{body+=chunk;if(body.length>1048576)req.destroy(new Error('Metrics too large'));});
         res.on('end',()=>{try{if(res.statusCode!==200)throw new Error();const metrics=JSON.parse(body);if(!['live','stale','offline'].includes(metrics.connection))throw new Error();resolve(metrics);}catch{resolve(offline('控件暂时不可用'));}});
       });
-      req.on('error',()=>resolve(offline('等待 Antigrative Dashboard 重新连接')));
+      req.on('error',()=>resolve(offline('等待 Antigravity Dashboard 重新连接')));
       req.setTimeout(15000,()=>req.destroy(new Error('Metrics timeout')));
     });
   });

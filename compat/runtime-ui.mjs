@@ -169,7 +169,7 @@ function rendererBridge(binding, allowNested = false) {
   if (window.__agPulseRuntimeBridge && window.agPulseHost) return;
   window.__agPulseRuntimeBridge?.dispose();
   const pending = new Map(); let sequence = 0;
-  const unavailable = () => ({ connection: 'offline', error: '等待 Antigrative Dashboard 重新连接', speed: null, groups: [] });
+  const unavailable = () => ({ connection: 'offline', error: '等待 Antigravity Dashboard 重新连接', speed: null, groups: [] });
   const disabled = () => ({ ...unavailable(), enabled: false });
   const call = (type, input) => new Promise(resolve => {
     if (pending.size >= 8) { resolve(unavailable()); return; }
@@ -303,7 +303,7 @@ export class RuntimeUi {
         ? {}
         : input.type === 'preferences'
           ? { error: 'Language preference could not be saved or read' }
-          : offline('等待 Antigrative Dashboard 重新连接');
+          : offline('等待 Antigravity Dashboard 重新连接');
       try { await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(busy) + ')'), contextId: p.executionContextId }); } catch { /* The next poll reconnects. */ }
       return;
     }
@@ -324,7 +324,7 @@ export class RuntimeUi {
           }
           result = await this.snapshot(metricsInput);
         } else {
-          result = { ...offline('Antigrative Dashboard 已停用'), enabled: false };
+          result = { ...offline('Antigravity Dashboard 已停用'), enabled: false };
         }
       }
       else if(input.type==='update'&&this.updater){
@@ -369,7 +369,7 @@ export class RuntimeUi {
       if(this.stopping||!await this.owns()||!current())return;
       await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(result) + ')'), contextId: p.executionContextId });
     } catch {
-      const failure=input.type==='preferences'?{error:'Language preference could not be saved or read'}:offline('等待 Antigrative Dashboard 重新连接');
+      const failure=input.type==='preferences'?{error:'Language preference could not be saved or read'}:offline('等待 Antigravity Dashboard 重新连接');
       if(this.stopping||!await this.owns()||!current())return;
       try { await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(failure) + ')'), contextId: p.executionContextId }); } catch { /* The next poll reconnects. */ }
     } finally { connection.inflight--; }
