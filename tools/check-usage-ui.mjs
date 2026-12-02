@@ -177,10 +177,13 @@ try{
  await page.locator('#locale').click();await page.locator('[data-language-menu] [data-language="zh-CN"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('#usage-intro').isVisible(),true,'Local replay: changing language resets the introduction');
  await page.locator('#usage-intro-done').click();await page.evaluate(()=>document.documentElement.style.setProperty('--primary','#46895e'));await page.waitForTimeout(400);assert.equal(await page.locator('#usage-intro').isVisible(),true,'Local replay: changing theme resets the introduction');
  await page.waitForTimeout(3500);assert.equal(await page.locator('#usage-intro').isVisible(),true,'Polling must not dismiss a replayed introduction');
- const embedPage=await browser.newPage({viewport:{width:640,height:760}});embedPage.on('pageerror',e=>errors.push(e.message));
+  const embedPage=await browser.newPage({viewport:{width:660,height:280}});embedPage.on('pageerror',e=>errors.push(e.message));
  await embedPage.goto(`http://127.0.0.1:${server.address().port}`);
  await embedPage.evaluate(()=>{
-  const host=document.createElement('div');host.id='embed-period-check';host.style.cssText='width:460px;height:620px;background:#fff;position:relative;';document.body.replaceChildren(host);
+   const host=document.createElement('div');host.id='embed-period-check';host.style.cssText='width:460px;background:#fff;';
+   const stickyHead=document.createElement('header');stickyHead.id='embed-sticky-head';stickyHead.textContent='Usage';stickyHead.style.cssText='position:sticky;top:0;height:40px;z-index:20;background:#fff;color:#17181a;';
+   document.body.style.padding='0';document.body.replaceChildren(stickyHead,host);
+   document.documentElement.style.setProperty('--panel-sticky-height','40px');document.documentElement.style.scrollPaddingTop='var(--panel-sticky-height)';
   const lang=window.__agPulseI18nFactory('zh-CN'),theme=window.__agPulseThemeFactory();
   const s=document.createElement('style');s.textContent=theme.css('#embed-period-check');document.head.append(s);host.dataset.pulseTheme='light';
   const ud=window.__agPulseUsageFactory({root:host,language:lang,embedded:true,showHeaderTabs:false,themeHost:host,...(window.__agPulseSurface?{setMarkup:window.__agPulseSurface.setMarkup}:{})});
@@ -211,7 +214,87 @@ try{
    assert.equal(r.firstLegend,r.firstRow,`embed ${w}px ${per} legend order`);
   }
  }
+  const embed=embedPage.locator('#usage-embed');
+  const assertMenuVisible=async menu=>{
+   await menu.waitFor();
+   const bounds=await menu.evaluate(e=>{
+    const box=e.getBoundingClientRect();
+    return {top:box.top,bottom:box.bottom,stickyBottom:document.getElementById('embed-sticky-head').getBoundingClientRect().bottom,viewportBottom:document.documentElement.clientHeight};
+   });
+   assert.ok(bounds.top>=bounds.stickyBottom&&bounds.bottom<=bounds.viewportBottom,JSON.stringify(bounds));
+  };
+  const docScroll=()=>embedPage.evaluate(()=>{
+   const doc=document.scrollingElement,before=doc.scrollTop,max=doc.scrollHeight-doc.clientHeight;
+   doc.scrollTop=before+24<=max?before+24:before-24;
+   return {before,after:doc.scrollTop};
+  });
+  await embedPage.evaluate(()=>window.__embedHost.style.width='100%');
+  await embedPage.setViewportSize({width:660,height:180});
+  const table=embed.locator('.table-wrap');
+  await embed.locator('#table-head th').first().waitFor();
+  const wideTable=await table.evaluate(wrap=>{
+   const doc=document.scrollingElement,head=document.querySelector('#embed-sticky-head'),th=wrap.querySelector('th');
+   const body=wrap.getRootNode().querySelector('.page-body'),tableTop=wrap.getBoundingClientRect().top+doc.scrollTop;
+   doc.scrollTop=tableTop-head.offsetHeight+12;
+   return {flow:getComputedStyle(body).overflowY,bodyExcess:body.scrollHeight-body.clientHeight,documentTop:doc.scrollTop,documentWidth:doc.scrollWidth-doc.clientWidth,tableOverflow:getComputedStyle(wrap).overflowX,tableTop:wrap.getBoundingClientRect().top,headerTop:th.getBoundingClientRect().top,stickyBottom:head.getBoundingClientRect().bottom};
+  });
+  assert.equal(wideTable.flow,'visible');
+  assert.equal(wideTable.tableOverflow,'visible');
+  assert.ok(wideTable.bodyExcess<=1&&wideTable.documentWidth<=1&&wideTable.documentTop>0,JSON.stringify(wideTable));
+  assert.ok(wideTable.tableTop<wideTable.stickyBottom&&Math.abs(wideTable.headerTop-wideTable.stickyBottom)<=1,JSON.stringify(wideTable));
+  await embedPage.screenshot({path:join(repo,`.data/usage/${ide?'ide-':''}fixture-embedded-sticky-table.png`)});
+  await embedPage.setViewportSize({width:280,height:280});
+  await embed.locator('.table-wrap.has-x-overflow').waitFor();
+  const narrowTable=await table.evaluate(wrap=>{
+   wrap.scrollLeft=40;
+   const doc=document.scrollingElement;
+   return {left:wrap.scrollLeft,overflowX:getComputedStyle(wrap).overflowX,verticalExcess:wrap.scrollHeight-wrap.clientHeight,documentExcess:doc.scrollWidth-doc.clientWidth,headerPosition:getComputedStyle(wrap.querySelector('th')).position};
+  });
+  assert.equal(narrowTable.overflowX,'auto');
+  assert.equal(narrowTable.headerPosition,'static');
+  assert.ok(narrowTable.left>0&&narrowTable.verticalExcess<=1&&narrowTable.documentExcess<=1,JSON.stringify(narrowTable));
+  await embedPage.setViewportSize({width:660,height:280});
+  await embed.locator('.table-wrap.has-x-overflow').waitFor({state:'detached'});
+  const rangeTrigger=embed.locator('#range-preset');
+  await rangeTrigger.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await rangeTrigger.click();
+  await assertMenuVisible(embed.locator('#range-menu:popover-open'));
+  let offset=await docScroll();assert.notEqual(offset.after,offset.before);
+  await embed.locator('#range-menu:popover-open').waitFor({state:'detached'});
+  assert.equal(await rangeTrigger.getAttribute('aria-expanded'),'false');
+  const bar=embed.locator('#plot .bar-column:has(.bar-segment)').last();
+  await bar.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await embedPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const tipBeforeScroll=await bar.evaluate(e=>{
+   e.focus({preventScroll:true});
+   const tip=e.getRootNode().getElementById('tip'),box=tip.getBoundingClientRect();
+   return {visible:!tip.hidden,top:box.top,bottom:box.bottom,stickyBottom:document.getElementById('embed-sticky-head').getBoundingClientRect().bottom,viewportBottom:document.documentElement.clientHeight,barTop:e.getBoundingClientRect().top,barBottom:e.getBoundingClientRect().bottom,tipText:tip.textContent};
+  });
+  assert.ok(tipBeforeScroll.visible&&tipBeforeScroll.top>=tipBeforeScroll.stickyBottom&&tipBeforeScroll.bottom<=tipBeforeScroll.viewportBottom,JSON.stringify(tipBeforeScroll));
+  await embed.locator('#tip').waitFor({state:'visible'});
+  offset=await docScroll();assert.notEqual(offset.after,offset.before);
+  await embed.locator('#tip').waitFor({state:'hidden'});
+  // Short viewport + multi-model tooltip must stay bounded and visible rather than disappearing
+  await embedPage.setViewportSize({width:660,height:240});
+  await bar.evaluate(e=>{e.blur();e.scrollIntoView({block:'end'});});
+  await embedPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const shortTip=await bar.evaluate(e=>{
+   e.focus({preventScroll:true});
+   const tip=e.getRootNode().getElementById('tip'),box=tip.getBoundingClientRect(),stickyBottom=document.getElementById('embed-sticky-head').getBoundingClientRect().bottom;
+   return {visible:!tip.hidden,top:box.top,bottom:box.bottom,stickyBottom,viewportBottom:document.documentElement.clientHeight,overflowY:getComputedStyle(tip).overflowY};
+  });
+  assert.ok(shortTip.visible&&shortTip.top>=shortTip.stickyBottom&&shortTip.bottom<=shortTip.viewportBottom&&shortTip.overflowY==='auto',JSON.stringify(shortTip));
+  await embedPage.setViewportSize({width:660,height:280});
  await embedPage.evaluate(()=>{window.__embedUd.setTab('overview');});
+  const yearTrigger=embed.locator('#year');
+  await yearTrigger.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await yearTrigger.click();
+  await assertMenuVisible(embed.locator('#year-menu:popover-open'));
+  offset=await docScroll();assert.notEqual(offset.after,offset.before);
+  await embed.locator('#year-menu:popover-open').waitFor({state:'detached'});
+  assert.equal(await yearTrigger.getAttribute('aria-expanded'),'false');
+  await embedPage.evaluate(()=>{window.__embedHost.style.width='280px';window.__embedUd.renderIfVisible();});
+  await embedPage.setViewportSize({width:660,height:760});
  const embedHeatCols=[];
  for(const w of [420,280]){
   const prevCols=await embedPage.evaluate(()=>window.__embedHost.querySelector('#usage-embed > div').shadowRoot.querySelectorAll('#heat button').length/7);
@@ -284,6 +367,23 @@ try{
  });
  assert.equal(foldAfter.folded,false);
  assert.equal(foldAfter.expanded,'true');
+ // 8-model tooltip in a short viewport must become pointer-scrollable and survive moving pointer into #tip
+ await embedPage.setViewportSize({width:660,height:240});
+ const bar8=embed.locator('#plot .bar-column:has(.bar-segment)').last();
+ await bar8.evaluate(e=>e.scrollIntoView({block:'end'}));
+ await embedPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const barBox=await bar8.boundingBox();
+ await embedPage.mouse.move(barBox.x+barBox.width/2,barBox.y+barBox.height/2);
+ await embed.locator('#tip').waitFor({state:'visible'});
+ const tipBox=await embed.locator('#tip').evaluate(tip=>{const r=tip.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height,scrollH:tip.scrollHeight,clientH:tip.clientHeight,pointerEvents:getComputedStyle(tip).pointerEvents};});
+ assert.ok(tipBox.scrollH>tipBox.clientH+1&&tipBox.pointerEvents==='auto',JSON.stringify(tipBox));
+ await embedPage.mouse.move(tipBox.left+tipBox.width/2,tipBox.top+tipBox.height/2);
+ await embedPage.mouse.wheel(0,120);
+ await embedPage.waitForTimeout(80);
+ const tipScroll=await embed.locator('#tip').evaluate(tip=>({visible:!tip.hidden,scrollTop:tip.scrollTop}));
+ assert.ok(tipScroll.visible&&tipScroll.scrollTop>0,JSON.stringify(tipScroll));
+ await embedPage.mouse.move(4,4);
+ await embed.locator('#tip').waitFor({state:'hidden'});
  await embedPage.close();
  assert.deepEqual(errors,[]);console.log(JSON.stringify({host:ide?'ide':'desktop',trustedTypes:ide,checks:'Usage entry and onboarding persistence/retry/local replay; hover dismissal and keyboard return; themed year menu; stable frame; heatmap and model chart/filter; polling; language/theme; narrow layout; account isolation; missing snapshots and composer replacement',passed:true}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}
