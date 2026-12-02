@@ -148,6 +148,11 @@ try{
  assert.equal(stackGeometry.gap,0);assert.ok(stackGeometry.height<=227.1);assert.ok(stackGeometry.segments.every(s=>s.radius===0));
  const barProportions=await multistack.evaluate(n=>{const h=n.getBoundingClientRect().height;return {h,sum:[...n.children].reduce((s,b)=>s+parseFloat(b.style.height),0),radius:getComputedStyle(n).borderTopLeftRadius};});assert.ok(Math.abs(barProportions.h-barProportions.sum)<.2);assert.equal(barProportions.radius,'4px');
  await multistack.locator('.bar-segment').first().hover();assert.ok(await page.locator('#tip .tip-model.active').isVisible());assert.ok((await page.locator('#tip .model-share').first().textContent()).includes('%'));
+ const standaloneTipClear=await multistack.evaluate(stack=>{
+  const col=stack.closest('.bar-column'),tip=col.getRootNode().getElementById('tip'),cr=col.getBoundingClientRect(),tr=tip.getBoundingClientRect();
+  return {noOverlap:tr.right<=cr.left+1||tr.left>=cr.right-1||tr.bottom<=cr.top+1||tr.top>=cr.bottom-1,cr:{l:cr.left,r:cr.right,t:cr.top,b:cr.bottom},tr:{l:tr.left,r:tr.right,t:tr.top,b:tr.bottom}};
+ });
+ assert.equal(standaloneTipClear.noOverlap,true,'Standalone tooltip must not cover the hovered bar: '+JSON.stringify(standaloneTipClear));
  await page.locator('#legend button').first().click();assert.equal(await page.locator('#legend button').first().getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#table-body tr').count(),4);
  await page.screenshot({path:join(repo,'.data/usage/fixture-details.png')});
  await page.locator('#legend button').first().click();await page.mouse.move(80,80);await page.waitForTimeout(180);await page.screenshot({path:join(repo,'.data/usage/fixture-details-all-models.png')});
@@ -384,6 +389,45 @@ try{
  assert.ok(tipScroll.visible&&tipScroll.scrollTop>0,JSON.stringify(tipScroll));
  await embedPage.mouse.move(4,4);
  await embed.locator('#tip').waitFor({state:'hidden'});
+ // Issue #180: 17-model monthly bucket must cap rows (Top 6 + Other 11), pin hovered tail model, and never cover hovered bar across wide & narrow embedded widths.
+ await embedPage.evaluate(()=>{
+  const models17=Array.from({length:17},(_,i)=>`Model ${String(i+1).padStart(2,'0')}`);
+  const dayModels=Object.fromEntries(models17.map((m,i)=>[m,{uncached:(17-i)*10000,cacheRead:(17-i)*20000,cacheWrite:0,output:(17-i)*5000,total:(17-i)*35000,requests:17-i}]));
+  const clone={...testData,accountKey:'acct-17-models',models:models17,days:testData.days.map(d=>({...d,models:dayModels}))};
+  window.__embedUd.open(clone);
+  const sr=window.__embedHost.querySelector('#usage-embed > div').shadowRoot;
+  sr.querySelector('[data-period="month"]').click();
+ });
+ for(const [w,h,colIndex] of [[820,700,4],[400,700,2]]){
+  await embedPage.setViewportSize({width:Math.max(w,840),height:h});
+  await embedPage.evaluate(width=>{window.__embedHost.style.width=width+'px';window.__embedUd.renderIfVisible();},w);
+  const col=embed.locator('#plot .bar-column:has(.bar-segment)').nth(colIndex);
+  await col.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await embedPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const geom=await col.evaluate(e=>{
+   e.focus({preventScroll:true});
+   const sr=e.getRootNode(),tip=sr.getElementById('tip'),cr=e.getBoundingClientRect(),tr=tip.getBoundingClientRect(),stickyBottom=document.getElementById('embed-sticky-head').getBoundingClientRect().bottom;
+   const noOverlap=tr.right<=cr.left+1||tr.left>=cr.right-1||tr.bottom<=cr.top+1||tr.top>=cr.bottom-1;
+   return {visible:!tip.hidden,rows:tip.querySelectorAll('.tip-model').length,otherText:tip.querySelector('.tip-other')?.textContent||'',noOverlap,inBounds:tr.top>=stickyBottom&&tr.bottom<=document.documentElement.clientHeight&&tr.left>=0&&tr.right<=window.__embedHost.getBoundingClientRect().right+1,cr:{l:cr.left,r:cr.right,t:cr.top,b:cr.bottom},tr:{l:tr.left,r:tr.right,t:tr.top,b:tr.bottom}};
+  });
+  assert.equal(geom.visible,true,`17-model ${w}px tooltip visible`);
+  assert.equal(geom.rows,6,`17-model ${w}px tooltip should cap at 6 models: ${JSON.stringify(geom)}`);
+  assert.match(geom.otherText,/11/,`17-model ${w}px tooltip should summarize remaining 11 models: ${JSON.stringify(geom)}`);
+  assert.equal(geom.noOverlap,true,`17-model ${w}px tooltip must not overlap hovered bar: ${JSON.stringify(geom)}`);
+  assert.equal(geom.inBounds,true,`17-model ${w}px tooltip must stay inside host bounds: ${JSON.stringify(geom)}`);
+  // Hovering a tail model (Model 14) outside Top 6 must still surface it as active without expanding past 6 + Other.
+  const tailSeg=col.locator('.bar-segment[data-model="Model 14"]');
+  const tailCheck=await tailSeg.evaluate(seg=>{
+   const colEl=seg.closest('.bar-column');
+   seg.dispatchEvent(new PointerEvent('pointermove',{bubbles:true}));
+   const tip=colEl.getRootNode().getElementById('tip');
+   return {rows:tip.querySelectorAll('.tip-model').length,activeText:tip.querySelector('.tip-model.active')?.textContent||'',otherText:tip.querySelector('.tip-other')?.textContent||''};
+  });
+  assert.equal(tailCheck.rows,6,`tail hover ${w}px keeps 6 model rows`);
+  assert.match(tailCheck.activeText,/Model 14/,`tail hover ${w}px pins Model 14 as active`);
+  assert.match(tailCheck.otherText,/11/,`tail hover ${w}px keeps remaining count at 11`);
+  await col.evaluate(e=>e.blur());
+ }
  await embedPage.close();
  assert.deepEqual(errors,[]);console.log(JSON.stringify({host:ide?'ide':'desktop',trustedTypes:ide,checks:'Usage entry and onboarding persistence/retry/local replay; hover dismissal and keyboard return; themed year menu; stable frame; heatmap and model chart/filter; polling; language/theme; narrow layout; account isolation; missing snapshots and composer replacement',passed:true}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}
