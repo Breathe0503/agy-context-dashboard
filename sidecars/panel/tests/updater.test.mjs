@@ -411,3 +411,25 @@ test('passive check retries failed boot check on short exponential backoff befor
  assert.equal(service.passiveDiagnostics().failures,0);
  assert.equal(service.passiveDiagnostics().lastError,null);
 });
+
+test('Windows skips non-native POSIX Python on PATH and fails with python-missing when none is native',async()=>{
+ const calls=[],probes=[];
+ const result=await runUpdateWorker('C:\\plugin\\compat\\update-worker.py',['check'],{platform:'win32',spawnImpl:scriptedSpawn(({command,args,respond})=>{
+  calls.push(command);
+  if(args.includes('-c')){
+   probes.push(args[args.indexOf('-c')+1]);
+   respond({pulseUpdatePython:1,supported:true,native:command!=='python'});
+   return;
+  }
+  assert.equal(command,'py');assert.equal(args[0],'-3');
+  respond({ok:true,result:{hasUpdate:false}});
+ })});
+ assert.deepEqual(result,{hasUpdate:false});
+ assert.deepEqual(calls,['python','py','py']);
+ assert.ok(probes[0].includes('os.name == "nt"')&&probes[0].includes('sys.platform == "win32"'));
+
+ await assert.rejects(()=>runUpdateWorker('C:\\plugin\\compat\\update-worker.py',['check'],{platform:'win32',spawnImpl:scriptedSpawn(({args,respond})=>{
+  assert.ok(args.includes('-c'));
+  respond({pulseUpdatePython:1,supported:true,native:false});
+ })}),error=>error.message==='python'&&error.detail==='python-missing');
+});
