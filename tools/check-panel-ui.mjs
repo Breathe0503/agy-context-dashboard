@@ -55,8 +55,9 @@ const assertPanelWidth=async(view)=>{
   const doc=document.scrollingElement,box=widget.getBoundingClientRect();
   return {left:box.left,width:box.width,docWidth:doc.clientWidth,docOverflow:doc.scrollWidth-doc.clientWidth,widgetOverflow:widget.scrollWidth-widget.clientWidth};
  });
- assert.equal(size.left,0);
- assert.ok(Math.abs(size.width-size.docWidth)<=1&&size.docOverflow<=1&&size.widgetOverflow<=1,JSON.stringify(size));
+ const expectedWidth=size.docWidth>=820?Math.min(860,size.docWidth):size.docWidth;
+ const expectedLeft=size.docWidth>=820?(size.docWidth-expectedWidth)/2:0;
+ assert.ok(Math.abs(size.left-expectedLeft)<=1&&Math.abs(size.width-expectedWidth)<=1&&size.docOverflow<=1&&size.widgetOverflow<=1,JSON.stringify(size));
 };
 const assertCardFlow=async card=>{
  const flow=await card.evaluate(e=>({overflowY:getComputedStyle(e).overflowY,excess:e.scrollHeight-e.clientHeight}));
