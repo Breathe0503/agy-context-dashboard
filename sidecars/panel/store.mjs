@@ -20,8 +20,9 @@ const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated'
 const BACKGROUND_RECHECK_MS=5*60*1000, BACKGROUND_MANUAL_COOLDOWN_MS=10*1000;
 const settledStatus=s=>/IDLE|DONE|COMPLETED|CANCELLED|CANCELED|STOPPED|FAILED|ERROR/.test(String(s||''));
 export class MetricsStore {
-  constructor(client = new AntigravityClient(), { history = new SessionHistory(), onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null } = {}) {
+  constructor(client = new AntigravityClient(), { history = new SessionHistory(), onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null, maxSessions = 32 } = {}) {
     this.client = client; this.history = history; this.onTrajectory=onTrajectory; this.onBackgroundResult=onBackgroundResult; this.transcripts=transcripts; this.owns=owns; this.orchestratorSettings=orchestratorSettings;
+    this.maxSessions = Number.isInteger(maxSessions) && maxSessions > 0 ? maxSessions : 32;
     this.background=background===undefined?(typeof client.streamTrajectoryPage==='function'&&history.directory?new BackgroundStatistics({directory:join(dirname(history.directory),'collection-jobs'),owns:()=>this.owned(),onComplete:(...args)=>this.acceptBackground(...args)}):null):background;
     if(this.background&&client.reader)client.reader.isBackgroundManaged=id=>this.sessions.get(id)?.backgroundOnly===true;
     this.delegated=new DelegatedUsage(client,{owns,brainRoot:transcripts?.root??null,
@@ -66,6 +67,19 @@ export class MetricsStore {
   // Collection callbacks need a synchronous boolean. A Promise must never grant
   // ownership, and this hot predicate must not start disk I/O.
   owned(){return !this.disposed&&this.owns()===true;}
+  touchSession(id,entry){this.sessions.delete(id);this.sessions.set(id,entry);}
+  trimSessions(keepId=null){
+    while(this.sessions.size>this.maxSessions){
+      let victim=[...this.sessions.entries()].find(([k,e])=>k!==keepId&&!e?.pending&&!e?.backgroundOnly)?.[0];
+      if(!victim)victim=[...this.sessions.entries()].find(([k,e])=>k!==keepId&&!e?.pending)?.[0];
+      if(!victim)break;
+      this.sessions.delete(victim);
+    }
+  }
+  recordHostContextFailure(id,at=Date.now()){
+    this.hostContextFailedAt.delete(id);this.hostContextFailedAt.set(id,at);
+    while(this.hostContextFailedAt.size>64)this.hostContextFailedAt.delete(this.hostContextFailedAt.keys().next().value);
+  }
   setUsagePersistenceError(source,failed){
     if(failed){this.usagePersistenceFailures.add(source);this.usagePersistenceFailureVersions.set(source,++this.usagePersistenceFailureSerial);}else{this.usagePersistenceFailures.delete(source);this.usagePersistenceFailureVersions.delete(source);}
     this.usagePersistenceError=this.usagePersistenceFailures.size>0;
@@ -78,11 +92,12 @@ export class MetricsStore {
     id=id.toLowerCase();
     const identity = this.identity, scope = this.storageScope(identity), epoch = this.epoch;
     const entry = this.sessions.get(id);
-    if (usableMetrics(entry?.data)) return { ...entry.data, transcriptRestoredFromHistory:!!entry.data.transcriptStats, restoredFromHistory: true, savedAt: entry.savedAt || null };
+    if (usableMetrics(entry?.data)) { this.touchSession(id, entry); return { ...entry.data, transcriptRestoredFromHistory:!!entry.data.transcriptStats, restoredFromHistory: true, savedAt: entry.savedAt || null }; }
     const saved = await this.history.load(scope,id);
     if (!this.owned() || identity !== this.identity || epoch !== this.epoch) return null;
     if (!saved) return null;
-    if (!this.sessions.has(id)) this.sessions.set(id,{data:saved.metrics,savedAt:saved.savedAt,updatedAt:0});
+    if (!this.sessions.has(id)) { this.sessions.set(id,{data:saved.metrics,savedAt:saved.savedAt,updatedAt:0}); this.trimSessions(id); }
+    else this.touchSession(id, this.sessions.get(id));
     return {...saved.metrics,transcriptRestoredFromHistory:!!saved.metrics.transcriptStats,restoredFromHistory:true,savedAt:saved.savedAt};
   }
 
@@ -150,7 +165,7 @@ export class MetricsStore {
         if (!this.owned() || epoch !== this.epoch) return cached?.value || null;
         const hostUsage = hostContextMetrics(update);
         if (!hostUsage) {
-          this.hostContextFailedAt.set(id, Date.now());
+          this.recordHostContextFailure(id);
           return cached?.value || null;
         }
         const creditUsage = extractCreditUsageSummary(update?.creditUsageSummary);
@@ -159,7 +174,7 @@ export class MetricsStore {
         this.hostContextFailedAt.delete(id);
         return value;
       } catch {
-        if (this.owned() && epoch === this.epoch) this.hostContextFailedAt.set(id, Date.now());
+        if (this.owned() && epoch === this.epoch) this.recordHostContextFailure(id);
         return cached?.value || null;
       }
     })().finally(() => {
@@ -230,9 +245,9 @@ export class MetricsStore {
     let entry = this.sessions.get(id);
     if (entry?.pending) return entry.pending;
     const ttlMs = entry?.data?.compactionState === 'compacting' ? 400 : 1800;
-    if (!force && entry?.data && Date.now() - entry.updatedAt < ttlMs && (entry.orchKey || '') === orchKey) return entry.data;
+    if (!force && entry?.data && Date.now() - entry.updatedAt < ttlMs && (entry.orchKey || '') === orchKey) { this.touchSession(id, entry); return entry.data; }
     entry ||= {};
-    this.sessions.set(id, entry);
+    this.touchSession(id, entry); this.trimSessions(id);
     const current = () => this.owned() && identity === this.identity && epoch === this.epoch && this.sessions.get(id) === entry;
     entry.pending = (async () => {
       if (!entry.data) {
@@ -279,7 +294,7 @@ export class MetricsStore {
       // Composition is pure arithmetic over already-collected statistics; the
       // exact customization figure is attached lazily in snapshot().
       fresh.contextComposition=compositionMetrics({context:fresh.context,steps:raw.trajectory?.steps,generators:raw.trajectory?.generatorMetadata,transcript:fresh.transcriptStats});
-      entry.data = {...reconcileMetrics(entry.data,fresh,entry.savedAt || null),conversationId:id}; entry.updatedAt = Date.now(); entry.orchKey = orchKey;
+      entry.data = {...reconcileMetrics(entry.data,fresh,entry.savedAt || null),conversationId:id}; entry.updatedAt = Date.now(); entry.orchKey = orchKey; this.touchSession(id, entry); this.trimSessions(id);
       try { const saved = await this.history.save(scope,id,entry.data,{isCurrent:current}); if (saved&&current()) entry.savedAt = saved.savedAt; if (current()) this.persistenceError = null; }
       catch { if(current())this.persistenceError = '统计暂时无法保存到本地'; }
       if (!current()) throw new Error('后台已重新连接，请等待刷新');
@@ -482,10 +497,10 @@ export class MetricsStore {
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
-      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: this.summaries,
+      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: selectLatest === false ? [] : this.summaries,
       persistenceError: this.persistenceError,
       source: 'Antigravity local API',
     };
   }
-  dispose(){this.disposed=true;this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.archivedCache.dispose();this.archivedPending.clear();this.epoch++;}
+  dispose(){this.disposed=true;this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.hostContextFailedAt.clear();this.archivedCache.dispose();this.archivedPending.clear();this.sessions.clear();this.epoch++;}
 }

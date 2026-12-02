@@ -41,6 +41,7 @@ module.exports = function createHostSettings({
   let activeTab = 'dashboard';
   let mountedSidebar = null;
   let mountedNavContainer = null;
+  let mountedCustomizations = null;
   let mountedContentPane = null;
   let navBtn = null;
   let navLabelEl = null;
@@ -58,6 +59,7 @@ module.exports = function createHostSettings({
   let windowPopstateHandler = null;
   let windowKeydownHandler = null;
   let observer = null;
+  let scanFrame = null;
   let lastSig = '';
   let draggingChipId = null;
 
@@ -1097,6 +1099,7 @@ module.exports = function createHostSettings({
     panelRootEl = null;
     mountedSidebar = null;
     mountedNavContainer = null;
+    mountedCustomizations = null;
     mountedContentPane = null;
     lastSig = '';
   }
@@ -1114,11 +1117,38 @@ module.exports = function createHostSettings({
     }
   }
 
+  function syncActiveContentPane(sidebar) {
+    if (!active) return;
+    const pane = findContentPane(sidebar);
+    if (pane && pane !== mountedContentPane) {
+      mountedContentPane = pane;
+      ensurePanelHost();
+      pane.setAttribute('data-ag-pulse-settings-active', 'true');
+      renderPanel(true);
+    }
+  }
+
   function scan() {
     if (disposed || !doc) return;
     ensureGlobalStyle();
     if (mountedSidebar && !mountedSidebar.isConnected) {
       teardownSidebar();
+    }
+    if (
+      mountedSidebar &&
+      mountedSidebar.isConnected &&
+      mountedNavContainer &&
+      mountedNavContainer.isConnected &&
+      navBtn &&
+      navBtn.parentElement === mountedNavContainer
+    ) {
+      const nextCustomizations = mountedCustomizations?.parentElement === mountedNavContainer
+        ? mountedCustomizations
+        : (mountedNavContainer.querySelector?.('[href="/customizations"]') || null);
+      mountedCustomizations = nextCustomizations;
+      insertNavBtn(mountedNavContainer, nextCustomizations);
+      syncActiveContentPane(mountedSidebar);
+      return;
     }
     const { customizations, navContainer } = findNavContainer();
     const sidebar = navContainer ? findSidebarRoot(navContainer) : null;
@@ -1131,16 +1161,9 @@ module.exports = function createHostSettings({
       mountedNavContainer === navContainer &&
       navContainer.querySelector?.(`[data-testid="${NAV_TEST_ID}"]`)
     ) {
+      mountedCustomizations = customizations || null;
       insertNavBtn(navContainer, customizations);
-      if (active) {
-        const pane = findContentPane(sidebar);
-        if (pane && pane !== mountedContentPane) {
-          mountedContentPane = pane;
-          ensurePanelHost();
-          pane.setAttribute('data-ag-pulse-settings-active', 'true');
-          renderPanel(true);
-        }
-      }
+      syncActiveContentPane(sidebar);
       return;
     }
     if (mountedSidebar && (mountedSidebar !== sidebar || mountedNavContainer !== navContainer)) {
@@ -1150,6 +1173,7 @@ module.exports = function createHostSettings({
 
     mountedSidebar = sidebar;
     mountedNavContainer = navContainer;
+    mountedCustomizations = customizations || null;
     mountedContentPane = findContentPane(sidebar);
 
     navBtn = doc.createElement('button');
@@ -1190,9 +1214,22 @@ module.exports = function createHostSettings({
     }
   }
 
+  const scheduleScan = () => {
+    if (disposed) return;
+    if (typeof win?.requestAnimationFrame !== 'function') {
+      scan();
+      return;
+    }
+    if (scanFrame !== null) return;
+    scanFrame = win.requestAnimationFrame(() => {
+      scanFrame = null;
+      scan();
+    });
+  };
+
   const rootTarget = doc?.documentElement || doc?.body;
   if (typeof MO === 'function' && rootTarget) {
-    observer = new MO(() => scan());
+    observer = new MO(() => scheduleScan());
     observer.observe(rootTarget, { childList: true, subtree: true });
   }
   scan();
@@ -1209,6 +1246,10 @@ module.exports = function createHostSettings({
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (scanFrame !== null) {
+        win?.cancelAnimationFrame?.(scanFrame);
+        scanFrame = null;
+      }
       observer?.disconnect?.();
       observer = null;
       teardownSidebar();
