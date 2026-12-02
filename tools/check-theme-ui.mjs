@@ -67,8 +67,9 @@ async function checkSurfaces(page,scope,inline){
     for(const text of ['foreground','chip','muted','subtle','label','control-text','emphasis'])for(const surface of ['card','background','control']){
       result.ratios.push({text,surface,ratio:ratio(luminance(rgb(text)),luminance(rgb(surface)))});
     }
-    result.cardBackground=getComputedStyle(root.querySelector('#context-card')).backgroundColor;
-    result.backgroundImage=getComputedStyle(root.querySelector('#context-card')).backgroundImage;
+    const surface=node=>{const css=getComputedStyle(node);return {color:css.backgroundColor,image:css.backgroundImage};};
+    result.context=surface(root.querySelector('#context-card'));
+    if(!element.shadowRoot){result.widget=surface(element);result.sticky=surface(root.querySelector('.panel-sticky-head'));}
     return result;
   });
   const wait=async expected=>{
@@ -87,8 +88,14 @@ async function checkSurfaces(page,scope,inline){
       ['light','#e8efff','oklch(95% 0.02 260)','#dce8ff','rgb(232, 239, 255)']
     ]){
       await set(...fixture.slice(0,4));const state=await wait(fixture[4]);
-      assert.equal(state.cardBackground,state.card,'Actual hover-card background must use the host surface');
-      assert.equal(state.backgroundImage,'none','Hover card uses flat surface token without decorative gradient');
+      if(inline){
+        assert.deepEqual(state.context,{color:state.card,image:'none'},'Inline hover card uses the flat host card surface');
+      }else{
+        const surface={color:state.background,image:'none'};
+        assert.deepEqual(state.widget,surface,'Sidebar uses the flat host background');
+        assert.deepEqual(state.sticky,surface,'Sticky header uses the flat host background');
+        assert.deepEqual(state.context,{color:'rgba(0, 0, 0, 0)',image:'none'},'Context details inherit the sidebar surface visually');
+      }
       assert.equal(state.menu,state.card,'Quota menu must follow the card surface');
       assert.ok(state.ratios.every(item=>item.ratio>=4.5),JSON.stringify(state));
       assert.equal(await scope.locator('#context-summary').textContent(),before);

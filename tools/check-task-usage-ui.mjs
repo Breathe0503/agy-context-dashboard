@@ -211,20 +211,25 @@ try {
       await expectOwn(own);
       snapshots[ids.root]=task(own,[child,leaf]);await expectText('cache-coverage','12,600');
       await expectText('cache-note','');
+      const documentScroll=!inline&&mode==='panel';
+      if(documentScroll)await page.setViewportSize({width:360,height:300});
       const callsBefore=metricCalls;
-      const stable=await page.evaluate(async inline=>{
+      const stable=await page.evaluate(async ({inline,documentScroll})=>{
         const root=inline?document.getElementById('ag-pulse-status-bar').shadowRoot:document;
         const card=root.getElementById('cache-card'),chip=root.querySelector('[data-card=cache]');
-        card.scrollTop=20;const scroll=card.scrollTop,changes=[];
+        const scroller=documentScroll?document.scrollingElement:card;
+        scroller.scrollTop=20;const scroll=scroller.scrollTop,changes=[];
         const observer=new MutationObserver(records=>changes.push(...records.map(record=>({id:record.target.id,type:record.type,attribute:record.attributeName}))));
         observer.observe(card,{subtree:true,childList:true,characterData:true,attributes:true});
         observer.observe(chip,{subtree:true,childList:true,characterData:true,attributes:true});
         await new Promise(resolve=>setTimeout(resolve,6500));observer.disconnect();
-        return {changes,scrollBefore:scroll,scrollAfter:card.scrollTop};
-      },inline);
+        return {changes,scrollBefore:scroll,scrollAfter:scroller.scrollTop};
+      },{inline,documentScroll});
       assert.ok(metricCalls-callsBefore>=2,'Observe at least two real polling refreshes');
       assert.deepEqual(stable.changes,[],`${mode}: unchanged task/cache data must not mutate the card or pill on polling`);
+      if(documentScroll)assert.ok(stable.scrollBefore>0,'Polling check must start at a nonzero panel document offset');
       assert.equal(stable.scrollAfter,stable.scrollBefore);
+      if(documentScroll)await page.setViewportSize({width:1180,height:900});
 
       // Open a child which owns a grandchild: its own values, not the root's,
       // must remain the first breakdown row and the rate/context source.

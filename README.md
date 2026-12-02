@@ -37,7 +37,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark-zh.webp?v=1.0.3" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light-zh.webp?v=1.0.3" />
-  <img src="docs/assets/hero-light-zh.webp?v=1.0.3" width="100%" alt="Antigrative Dashboard 交互动效演示：悬停展开四类详情卡与侧栏标签切换。" />
+  <img src="docs/assets/hero-light-zh.webp?v=1.0.3" width="100%" alt="Antigravity Dashboard 交互动效演示：悬停展开四类详情卡与侧栏标签切换。" />
 </picture>
 
 <sub>以上动效由离线渲染舞台直接运行本仓库前端源码逐帧录制，示例数据均为虚构。</sub>

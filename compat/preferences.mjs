@@ -1,5 +1,5 @@
 // App-independent preferences: no renderer origin, account or conversation data.
-import { readFile, mkdir, open, rename, rm } from 'node:fs/promises';
+import { readFile, mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { platformPaths } from './platform.mjs';
@@ -169,13 +169,24 @@ export function validateQuotaDisplay(value) {
 }
 const storedQuotaDisplay=value=>value==='both'||value==='auto'||value==='compact'||value==='weekly'?value:null;
 
+function clonePrefs(v) {
+  const out = { ...v };
+  if (v.barColors) out.barColors = { ...v.barColors };
+  if (v.barOrder) out.barOrder = [...v.barOrder];
+  if (v.barHidden) out.barHidden = [...v.barHidden];
+  return out;
+}
+
 export class PreferencesStore {
   constructor({file=join(dirname(platformPaths().settings),'preferences.json')}={}) {
-    this.file=file;this.queue=Promise.resolve();
+    this.file=file;this.queue=Promise.resolve();this._cache=null;
   }
   async get() {
     await this.queue;
     try {
+      const info=await stat(this.file,{bigint:true});
+      const stamp=`${info.mtimeNs??info.mtimeMs}:${info.ctimeNs??info.ctimeMs}:${info.size}:${info.ino}`;
+      if(this._cache&&this._cache.stamp===stamp)return clonePrefs(this._cache.value);
       const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));
       if(value.schema!==1)throw new Error('Invalid preferences schema');
       const usageScope=storedUsageScope(value.usageScope);
@@ -195,8 +206,11 @@ export class PreferencesStore {
       const turnFooter=storedTurnFooter(value.turnFooter);
       const sidebarDashboard=storedSidebarDashboard(value.sidebarDashboard);
       const quotaFetch=storedQuotaFetch(value.quotaFetch);
-      return {language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
+      const parsed={language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
+      this._cache={stamp,value:parsed};
+      return clonePrefs(parsed);
     } catch(error) {
+      this._cache=null;
       if(error.code==='ENOENT')return {language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,revision:0};
       throw new Error('Language preference could not be read');
     }
@@ -259,6 +273,7 @@ export class PreferencesStore {
         try {await handle.writeFile(JSON.stringify({schema:1,language,languageGuideDismissed,usageGuideDismissed,speedStyle,quotaDisplay,...extra,revision})+'\n','utf8');await handle.sync();}
         finally {await handle.close();}
         await rename(temporary,this.file);
+        this._cache=null;
       } finally {await rm(temporary,{force:true});}
       return {language,languageGuideDismissed,usageGuideDismissed,speedStyle,quotaDisplay,...extra,revision};
     });

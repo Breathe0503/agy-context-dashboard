@@ -354,8 +354,15 @@ const server = createServer(async (req, res) => {
     calls.insights.push({ status, sort, date });
     let filtered = status === 'archived' ? insightsPayload.sessions.filter(s => s.archived) : insightsPayload.sessions;
     if (date) filtered = filtered.filter(s => Array.isArray(s.activeDates) && s.activeDates.includes(date));
-    const total = sort === 'cost' && !date ? 201 : filtered.length;
-    const rows = sort === 'cost' && !date ? filtered.slice(0, 1) : filtered;
+    const manySessions = sort === 'tokens' && !date && status === 'all'
+      ? Array.from({ length: 15 }, (_, idx) => ({
+          ...insightsPayload.sessions[idx % insightsPayload.sessions.length],
+          id: `${idx.toString().padStart(8, '0')}-1111-1111-1111-111111111111`,
+          title: `Paged Session ${idx + 1}`,
+        }))
+      : null;
+    const total = manySessions ? manySessions.length : (sort === 'cost' && !date ? 201 : filtered.length);
+    const rows = manySessions || (sort === 'cost' && !date ? filtered.slice(0, 1) : filtered);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ ...insightsPayload, sessions: rows, totalMatchingSessions: total }));
     return;
@@ -456,9 +463,19 @@ try {
   assert.match(await page.locator('#audit-pane-commands .audit-row.is-warn .audit-badge.is-warn').textContent(), /~16\.4K/);
 
   await page.locator('#audit-tab-files').click();
+  await page.setViewportSize({ width: 460, height: 340 });
   await page.locator('.audit-step-link', { hasText: 'S2' }).click();
   await page.locator('#audit-pane-steps').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('#audit-steps-list [data-step-index="2"]').evaluate(el => el.classList.contains('is-highlighted')), true);
+  const auditJump = await page.locator('#audit-steps-list [data-step-index="2"]').evaluate(el => {
+    const row = el.getBoundingClientRect(), head = document.getElementById('panel-sticky-head').getBoundingClientRect();
+    const pane = document.getElementById('audit-pane-steps');
+    return { highlighted: el.classList.contains('is-highlighted'), top: row.top, bottom: row.bottom, stickyBottom: head.bottom,
+      viewportBottom: document.documentElement.clientHeight, documentScroll: document.scrollingElement.scrollTop, paneOverflow: getComputedStyle(pane).overflowY };
+  });
+  assert.equal(auditJump.highlighted, true);
+  assert.equal(auditJump.paneOverflow, 'visible');
+  assert.ok(auditJump.documentScroll > 0 && auditJump.top >= auditJump.stickyBottom - 1 && auditJump.bottom <= auditJump.viewportBottom + 1, JSON.stringify(auditJump));
+  await page.setViewportSize({ width: 460, height: 700 });
   assert.equal(await page.locator('#audit-filter-spikes').textContent(), 'Spikes (1)');
   await page.locator('[data-step-filter="thinking"]').click();
   assert.equal(await page.locator('#audit-steps-list .audit-row').count(), 1);
@@ -518,7 +535,17 @@ try {
   assert.equal(activityCheck.tabsHidden, 'true');
 
   // Clicking "View breakdown" inside embedded Activity switches top-level panel tab to By model
-  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('selection-details').click());
+  await page.setViewportSize({ width: 460, height: 340 });
+  const usageSwitch = await page.evaluate(() => {
+    const doc = document.scrollingElement;
+    doc.scrollTop = 24;
+    const before = doc.scrollTop;
+    document.querySelector('#usage-embed > div').shadowRoot.getElementById('selection-details').click();
+    return { before, after: doc.scrollTop };
+  });
+  assert.ok(usageSwitch.before > 0);
+  assert.equal(usageSwitch.after, 0, 'Switching usage views resets document scroll');
+  await page.setViewportSize({ width: 460, height: 700 });
   await page.locator('#view-models-tab[aria-selected="true"]').waitFor();
   const modelsText = await page.evaluate(() => {
     const sr = document.querySelector('#usage-embed > div').shadowRoot;
@@ -539,7 +566,11 @@ try {
   await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('totals')?.textContent?.includes('320K'));
   assert.equal(calls.metrics.some(c => c.usageOnly && c.usageScope === 'account'), true);
   assert.equal(await page.locator('#view-models-tab').getAttribute('aria-selected'), 'true');
-  await page.locator('#view-session-tab').click();
+  const rangeMenu = page.locator('#usage-embed #range-menu');
+  await page.locator('#usage-embed #range-preset').click();
+  assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), true);
+  await page.locator('#view-session-tab').evaluate(e => e.click());
+  assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), false, 'Leaving usage dismisses its top-layer menu');
   await page.locator('#view-session-tab[aria-selected="true"]').waitFor();
 
   // 4. Cross-Session Insights tab
@@ -621,10 +652,20 @@ try {
   await page.locator('#insights-heatmap-tip').waitFor({ state: 'visible' });
   const tipBoxNarrow = await page.locator('#insights-heatmap-tip').evaluate(e => {
     const r = e.getBoundingClientRect();
-    return { hidden: e.hidden, left: r.left, right: r.right, iw: window.innerWidth };
+    return { hidden: e.hidden, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      stickyBottom: document.getElementById('panel-sticky-head').getBoundingClientRect().bottom,
+      width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
   });
   assert.equal(tipBoxNarrow.hidden, false);
-  assert.ok(tipBoxNarrow.left >= 8 && tipBoxNarrow.right <= tipBoxNarrow.iw, `Tooltip must stay in viewport: ${JSON.stringify(tipBoxNarrow)}`);
+  assert.ok(tipBoxNarrow.left >= 8 && tipBoxNarrow.right <= tipBoxNarrow.width && tipBoxNarrow.top >= tipBoxNarrow.stickyBottom && tipBoxNarrow.bottom <= tipBoxNarrow.height, JSON.stringify(tipBoxNarrow));
+  const scroll = await page.evaluate(() => {
+    const doc = document.scrollingElement, before = doc.scrollTop;
+    doc.scrollTop = before + 24 <= doc.scrollHeight - doc.clientHeight ? before + 24 : before - 24;
+    return { before, after: doc.scrollTop };
+  });
+  assert.notEqual(scroll.after, scroll.before, 'Insights fixture must scroll the document');
+  await page.locator('#insights-heatmap-tip').waitFor({ state: 'hidden' });
+  assert.equal(await targetCell.evaluate(el => document.activeElement === el), true, 'Scroll dismisses the tip while the cell keeps focus');
   await page.setViewportSize({ width: 460, height: 700 });
   await page.evaluate(() => document.activeElement?.blur?.());
   await targetCell.click();
@@ -645,9 +686,31 @@ try {
   assert.equal(calls.insights.at(-1)?.date, '2026-11-20');
   await page.locator('#insights-date-filter').click();
   await page.locator('#insights-sessions-title').filter({ hasText: '201' }).waitFor();
+  // Verify paginated sessions list: 6 initially, +6 per "Show more", collapsible via "Show less" with keyboard focus preserved
+  await page.locator('#insights-sort').selectOption('tokens');
+  await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (15)' }).waitFor();
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.locator('#insights-sessions-more').textContent(), 'Show more');
+  assert.equal(await page.locator('#insights-sessions-less').count(), 0);
+  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '6 / 15');
+  await page.locator('#insights-sessions-more').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
+  assert.equal(await page.locator('#insights-sessions-less').textContent(), 'Show less');
+  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '12 / 15');
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 15);
+  assert.equal(await page.locator('#insights-sessions-more').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-less');
+  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '15 / 15');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
   await page.locator('#insights-sort').selectOption('recent');
   await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (2)' }).waitFor();
   assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 2);
+  assert.equal(await page.locator('#insights-sessions-foot').isVisible(), false);
 
   await page.locator('#insights-status-filter').selectOption('archived');
   await page.locator('#insights-sessions-list .session-row').filter({ hasText: 'Session Beta' }).waitFor();

@@ -25,7 +25,7 @@ const formatUsd=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '—
 const chips = [...document.querySelectorAll('[data-card]')];
 const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
-let pending = false, timer = null, serverOffset = 0, lastExpiredRefresh = 0;
+let pending = false, timer = null, countdownTimer = null, heatmapResizeObserver = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
 let inspectedConversationId=null,lastContextDetailAt=0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
@@ -36,7 +36,8 @@ const expandedDrilldownGroups=new Set(['Rules']);
 const expandedDrilldownMore=new Set();
 const expandedMcpServers=new Set();
 let auditOpen=false,auditTab='files',auditStepFilter='all',auditData=null,auditConvId=null,auditLoading=false,auditError=null,highlightedStepIndex=null;
-let insightsData=null,insightsLoading=false,insightsError=null,heatmapMetric='sessions',selectedHeatmapDate=null,insightsLoadedDate=null,insightsSearchTimer=null;
+const INSIGHTS_SESSIONS_STEP=6;
+let insightsData=null,insightsLoading=false,insightsError=null,heatmapMetric='sessions',selectedHeatmapDate=null,insightsLoadedDate=null,insightsSearchTimer=null,insightsSessionsLimit=INSIGHTS_SESSIONS_STEP;
 let refreshRequest=null,manualRequest=null;
 let relaunchBusy=false,relaunchStatusKey='',autoRelaunchState={busy:false,error:false,revision:-1,value:true};
 const host = window.sidecar;
@@ -141,6 +142,11 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   const isUsage=nextView==='activity'||nextView==='models';
   const isInsights=nextView==='insights';
   if(!isInsights)hideHeatmapTip();
+  if(!isUsage)usageDashboard?.closeMenus?.();
+  if(prevView!==nextView){
+    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
+    else window.scrollTo?.(0,0);
+  }
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
   const wasUsage=prevView==='activity'||prevView==='models';
@@ -176,6 +182,10 @@ function showCard(name,animate=false) {
   cardMotion?.cancel();cardMotion=null;
   for (const chip of chips){const selected=chip.dataset.card===name;chip.setAttribute('aria-selected',String(selected));chip.tabIndex=selected?0:-1;}
   for (const nameKey of cards) $(`${nameKey}-card`).hidden = name !== nameKey;
+  if(changed){
+    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
+    else window.scrollTo?.(0,0);
+  }
   if(changed&&animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)cardMotion=$(`${name}-card`).animate([{opacity:.6,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'cubic-bezier(.23,1,.32,1)'});
   if(name==='context'&&changed){
     lastContextDetailAt=0;
@@ -1040,6 +1050,7 @@ async function loadInsights(force = false) {
     if (epoch === insightsEpoch) {
       insightsData = value;
       insightsLoadedDate = requestedDate || null;
+      insightsSessionsLimit = INSIGHTS_SESSIONS_STEP;
     }
   } catch (err) {
     if (epoch === insightsEpoch) insightsError = err?.message || t('panelUnavailable');
@@ -1110,13 +1121,20 @@ function positionHeatmapTip(cell) {
   }
   const rect = cell.getBoundingClientRect();
   const rTip = tip.getBoundingClientRect();
-  const frame = $('insights-heatmap-section')?.closest('.widget')?.getBoundingClientRect();
-  const minLeft = Math.max(8, (frame ? frame.left : 0) + 8);
-  const maxRight = Math.min(window.innerWidth - 8, (frame ? frame.right : window.innerWidth) - 8);
+  const stickyH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-sticky-height')) || 0;
+  const {clientWidth, clientHeight} = document.documentElement;
+  const minLeft = 8;
+  const maxRight = Math.max(minLeft, clientWidth - 8);
   const maxLeft = Math.max(minLeft, maxRight - rTip.width);
   const left = Math.max(minLeft, Math.min(maxLeft, rect.left + rect.width / 2 - rTip.width / 2));
+  const minTop = Math.max(8, stickyH + 6);
+  const maxTop = clientHeight - rTip.height - 8;
+  if (rect.bottom <= stickyH || rect.top >= clientHeight || maxTop < minTop) {
+    hideHeatmapTip();
+    return;
+  }
   const above = rect.top - rTip.height - 6;
-  const top = above >= 8 ? above : Math.min(window.innerHeight - rTip.height - 8, rect.bottom + 6);
+  const top = Math.max(minTop, Math.min(maxTop, above >= minTop ? above : rect.bottom + 6));
   tip.style.left = `${left}px`;
   tip.style.top = `${top}px`;
 }
@@ -1125,7 +1143,7 @@ function showHeatmapTip(cell, item) {
   const tip = $('insights-heatmap-tip');
   if (!tip || !cell || !item) return;
   activeHeatmapTipCell = cell;
-  heatmapTipScrollTop = $('insights-view')?.scrollTop ?? 0;
+  heatmapTipScrollTop = document.scrollingElement?.scrollTop ?? window.scrollY ?? 0;
   tip.textContent = t('insightsHeatmapTip', {
     date: item.date,
     sessions: smallCount(item.sessions || 0),
@@ -1137,6 +1155,7 @@ function showHeatmapTip(cell, item) {
 
 function toggleHeatmapDate(nextDate) {
   selectedHeatmapDate = selectedHeatmapDate === nextDate ? null : nextDate;
+  insightsSessionsLimit = INSIGHTS_SESSIONS_STEP;
   const total = insightsData?.totalMatchingSessions ?? 0;
   const loaded = Array.isArray(insightsData?.sessions) ? insightsData.sessions.length : 0;
   if (insightsLoadedDate || total > loaded) {
@@ -1474,24 +1493,33 @@ function renderInsightsView() {
   const sessions = selectedHeatmapDate
     ? allSessions.filter(s => Array.isArray(s.activeDates) && s.activeDates.includes(selectedHeatmapDate))
     : allSessions;
+  const totalMatching = selectedHeatmapDate
+    ? sessions.length
+    : Math.max(sessions.length, Number(insightsData.totalMatchingSessions) || 0);
   const dateFilterBtn = $('insights-date-filter');
   if (dateFilterBtn) {
     dateFilterBtn.hidden = !selectedHeatmapDate;
     dateFilterBtn.textContent = selectedHeatmapDate ? t('insightsHeatmapClearDate', { date: selectedHeatmapDate }) : '';
   }
-  text('insights-sessions-title', t('insightsSessionsTitle', { n: count(selectedHeatmapDate ? sessions.length : (insightsData.totalMatchingSessions ?? sessions.length)) }));
+  text('insights-sessions-title', t('insightsSessionsTitle', { n: count(totalMatching) }));
   if (insightsData.cacheInfo) {
     text('insights-cache-meta', t('insightsCacheMeta', { total: insightsData.cacheInfo.totalScanned, ms: insightsData.cacheInfo.scanMs }));
   }
   const sessList = $('insights-sessions-list');
+  const sessFoot = $('insights-sessions-foot');
+  const activeSessFootId = (document.activeElement?.id === 'insights-sessions-more' || document.activeElement?.id === 'insights-sessions-less')
+    ? document.activeElement.id
+    : null;
   if (sessList) {
     if (!sessions.length) {
       sessList.replaceChildren(Object.assign(document.createElement('div'), {
         className: 'insights-status',
         textContent: selectedHeatmapDate ? t('insightsEmptyDate', { date: selectedHeatmapDate }) : t('insightsEmpty'),
       }));
+      if (sessFoot) { sessFoot.hidden = true; sessFoot.replaceChildren(); }
     } else {
-      sessList.replaceChildren(...sessions.slice(0, 100).map(s => {
+      const visibleLimit = Math.min(sessions.length, Math.max(INSIGHTS_SESSIONS_STEP, insightsSessionsLimit));
+      sessList.replaceChildren(...sessions.slice(0, visibleLimit).map(s => {
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'session-row';
         const top = document.createElement('div'); top.className = 'session-row-top';
         const title = Object.assign(document.createElement('span'), { className: 'session-row-title', textContent: s.title });
@@ -1511,6 +1539,52 @@ function renderInsightsView() {
         });
         return btn;
       }));
+      if (sessFoot) {
+        const hasMore = visibleLimit < sessions.length;
+        const canCollapse = visibleLimit > INSIGHTS_SESSIONS_STEP;
+        if (!hasMore && !canCollapse) {
+          sessFoot.hidden = true;
+          sessFoot.replaceChildren();
+        } else {
+          const actions = document.createElement('div');
+          actions.className = 'insights-sessions-foot-actions';
+          let moreBtn = null, lessBtn = null;
+          if (hasMore) {
+            moreBtn = document.createElement('button');
+            moreBtn.type = 'button';
+            moreBtn.id = 'insights-sessions-more';
+            moreBtn.className = 'drilldown-more-btn';
+            moreBtn.textContent = t('insightsSessionsMore');
+            moreBtn.addEventListener('click', () => {
+              insightsSessionsLimit = Math.min(sessions.length, visibleLimit + INSIGHTS_SESSIONS_STEP);
+              renderInsightsView();
+            });
+            actions.append(moreBtn);
+          }
+          if (canCollapse) {
+            lessBtn = document.createElement('button');
+            lessBtn.type = 'button';
+            lessBtn.id = 'insights-sessions-less';
+            lessBtn.className = 'drilldown-more-btn';
+            lessBtn.textContent = t('insightsSessionsLess');
+            lessBtn.addEventListener('click', () => {
+              insightsSessionsLimit = INSIGHTS_SESSIONS_STEP;
+              renderInsightsView();
+            });
+            actions.append(lessBtn);
+          }
+          const meta = Object.assign(document.createElement('span'), {
+            className: 'insights-sessions-foot-meta',
+            textContent: t('insightsSessionsCount', { shown: count(visibleLimit), total: count(totalMatching) }),
+          });
+          sessFoot.replaceChildren(actions, meta);
+          sessFoot.hidden = false;
+          if (activeSessFootId) {
+            const focusTarget = (activeSessFootId === 'insights-sessions-more' ? (moreBtn || lessBtn) : (lessBtn || moreBtn));
+            focusTarget?.focus({ preventScroll: true });
+          }
+        }
+      }
     }
   }
 }
@@ -2264,7 +2338,9 @@ function refresh(force = false, {usageSync=false}={}) {
   } finally {
     pending = false; refreshRequest=null; inFlightUsageSync=false;
     clearTimeout(timer);
-    if (queuedRefresh) {
+    if (pageHidden) {
+      timer = null;
+    } else if (queuedRefresh) {
       const nextForce = queuedRefreshForce, nextUsageSync = queuedRefreshUsageSync;
       queuedRefresh = false; queuedRefreshForce = false; queuedRefreshUsageSync = false;
       void refresh(nextForce, {usageSync: nextUsageSync});
@@ -2312,10 +2388,42 @@ $('insights-search')?.addEventListener('input',()=>{
 $('heatmap-metric-sessions')?.addEventListener('click',()=>{heatmapMetric='sessions';renderInsightsView();});
 $('heatmap-metric-tokens')?.addEventListener('click',()=>{heatmapMetric='tokens';renderInsightsView();});
 $('insights-date-filter')?.addEventListener('click',()=>{toggleHeatmapDate(null);});
-$('insights-view')?.addEventListener('scroll',()=>{const cur=$('insights-view')?.scrollTop??0;if(Math.abs(cur-heatmapTipScrollTop)>=2)hideHeatmapTip();},{passive:true});
+const onDocScroll=()=>{if(activeHeatmapTipCell&&(document.scrollingElement?.scrollTop??window.scrollY??0)!==heatmapTipScrollTop)hideHeatmapTip();};
 const syncHeatmapTipPosition=()=>{if(activeHeatmapTipCell)positionHeatmapTip(activeHeatmapTipCell);};
-window.addEventListener('resize',syncHeatmapTipPosition);
-if(typeof ResizeObserver==='function'&&$('insights-heatmap-grid'))new ResizeObserver(syncHeatmapTipPosition).observe($('insights-heatmap-grid'));
+const onVisibilityChange=()=>{if(!document.hidden)refresh();};
+const heatmapGrid=$('insights-heatmap-grid');
+const stickyHead=$('panel-sticky-head');
+let stickyObserver=null;
+const syncStickyHeadHeight=()=>{
+  if(!stickyHead)return;
+  const h=Math.ceil(stickyHead.getBoundingClientRect().height);
+  const style=document.documentElement.style;
+  if(h>0&&style.getPropertyValue('--panel-sticky-height')!==`${h}px`){
+    style.setProperty('--panel-sticky-height',`${h}px`);
+    syncHeatmapTipPosition();
+  }
+};
+const startPanelLoops=()=>{
+  pageHidden=false;
+  if(!countdownTimer)countdownTimer=setInterval(updateCountdowns,1000);
+  window.removeEventListener('scroll',onDocScroll);
+  window.addEventListener('scroll',onDocScroll,{passive:true});
+  window.removeEventListener('resize',syncHeatmapTipPosition);
+  window.addEventListener('resize',syncHeatmapTipPosition);
+  window.removeEventListener('resize',syncStickyHeadHeight);
+  window.addEventListener('resize',syncStickyHeadHeight);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
+  document.addEventListener('visibilitychange',onVisibilityChange);
+  if(typeof ResizeObserver==='function'&&heatmapGrid&&!heatmapResizeObserver){
+    heatmapResizeObserver=new ResizeObserver(syncHeatmapTipPosition);
+    heatmapResizeObserver.observe(heatmapGrid);
+  }
+  syncStickyHeadHeight();
+  if(typeof ResizeObserver==='function'&&stickyHead&&!stickyObserver){
+    stickyObserver=new ResizeObserver(syncStickyHeadHeight);
+    stickyObserver.observe(stickyHead);
+  }
+};
 
 $('quota-group').addEventListener('change', event => { selectedGroup = event.target.value === autoGroupId ? null : event.target.value; render(); });
 $('refresh-button').addEventListener('click', refreshManually);
@@ -2324,10 +2432,26 @@ $('open-panel-models')?.addEventListener('click',()=>showPanelView('models'));
 languagePicker=language.mountLanguagePicker({button:$('language-toggle'),parent:document.body,choose:value=>preferences.choose(value)});
 for(const button of document.querySelectorAll('[data-speed-style-choice]'))button.addEventListener('click',()=>void speedStyle.choose(button.dataset.speedStyleChoice));
 $('host-i18n-toggle')?.addEventListener('click',()=>void hostUiLocalization.choose(!hostUiLocalization.enabled));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-window.addEventListener('pagehide',()=>{preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);});
-window.addEventListener('pageshow',event=>{if(event.persisted)preferences=connectPreferences();});
-setInterval(updateCountdowns,1000);
+window.addEventListener('pagehide',()=>{
+  pageHidden=true;
+  clearTimeout(timer);timer=null;
+  clearTimeout(insightsSearchTimer);insightsSearchTimer=null;
+  clearInterval(countdownTimer);countdownTimer=null;
+  window.removeEventListener('scroll',onDocScroll);
+  window.removeEventListener('resize',syncHeatmapTipPosition);
+  window.removeEventListener('resize',syncStickyHeadHeight);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
+  heatmapResizeObserver?.disconnect();heatmapResizeObserver=null;
+  stickyObserver?.disconnect();stickyObserver=null;
+  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);
+});
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  preferences=connectPreferences();
+  startPanelLoops();
+  void refresh();
+});
+startPanelLoops();
 applySpeedStyle();
 localize();
 showCard('speed');

@@ -253,6 +253,57 @@ class JunctionUpdateTests(unittest.TestCase):
         self.assertEqual((outside / 'i18n.cjs').read_text(), 'must not be replaced')
         self.assertTrue((working / 'recovery-backup/plugin.json').is_file())
 
+    def test_windows_non_surrogate_reparse_points_are_accepted_while_links_remain_rejected(self):
+        from types import SimpleNamespace
+        fake_home = (self.root / 'reparse-home').resolve()
+        plugin = fake_home / '.gemini/config/plugins/antigravity-pulse'
+        for name in worker.REQUIRED:
+            self.write(plugin / name, self.content(name, '1.0.12'))
+        real_lstat = Path.lstat
+        def with_reparse_tags(overrides):
+            norm_map = {os.path.normpath(str(k)): v for k, v in overrides.items()}
+            def fake_lstat(path_self, *args, **kwargs):
+                info = real_lstat(path_self, *args, **kwargs)
+                pair = norm_map.get(os.path.normpath(str(path_self)))
+                if pair is None:
+                    return info
+                attrs, tag = pair
+                return SimpleNamespace(st_mode=info.st_mode, st_file_attributes=attrs, st_reparse_tag=tag)
+            return patch.object(Path, 'lstat', fake_lstat)
+
+        non_surrogate_tags = (
+            0x80000017,  # IO_REPARSE_TAG_WOF (CompactOS)
+            0x9000001A,  # IO_REPARSE_TAG_CLOUD (OneDrive)
+            0x9000101A,  # IO_REPARSE_TAG_CLOUD_1
+            0x80000013,  # IO_REPARSE_TAG_DEDUP
+        )
+        for tag in non_surrogate_tags:
+            overrides = {
+                plugin: (0x400, tag),
+                plugin / 'compat': (0x400, tag),
+                plugin / 'compat/inline-widget.cjs': (0x400, tag),
+            }
+            with self.subTest(allowed_tag=hex(tag)), with_reparse_tags(overrides):
+                self.assertFalse(worker.linked(plugin))
+                self.assertFalse(worker.linked(plugin / 'compat/inline-widget.cjs'))
+                self.assertEqual(worker.validate_target(plugin, fake_home), '1.0.12')
+
+        rejected_tags = (
+            0xA000000C,  # IO_REPARSE_TAG_SYMLINK
+            0xA0000003,  # IO_REPARSE_TAG_MOUNT_POINT (Junction)
+            0xA0000027,  # Generic name-surrogate reparse point
+            0,           # Fail closed when tag is missing/zero
+        )
+        for tag in rejected_tags:
+            with self.subTest(rejected_tag=hex(tag)), with_reparse_tags({plugin: (0x400, tag)}):
+                self.assertTrue(worker.linked(plugin))
+                with self.assertRaises(worker.LocationError):
+                    worker.validate_target(plugin, fake_home)
+            with self.subTest(rejected_child_tag=hex(tag)), with_reparse_tags({plugin / 'compat/inline-widget.cjs': (0x400, tag)}):
+                self.assertTrue(worker.linked(plugin / 'compat/inline-widget.cjs'))
+                with self.assertRaises(worker.LocationError):
+                    worker.validate_target(plugin, fake_home)
+
 
 if __name__ == '__main__':
     unittest.main()

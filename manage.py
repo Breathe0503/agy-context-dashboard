@@ -1,4 +1,4 @@
-"""Dependency-free Antigrative Dashboard installer, switch, uninstaller and packager."""
+"""Dependency-free Antigravity Dashboard installer, switch, uninstaller and packager."""
 import argparse
 import hashlib
 import importlib.util
@@ -64,7 +64,7 @@ def own_plugin():
     if PLUGIN.is_symlink() or (PLUGIN.exists() and PLUGIN.resolve().parent != (HOME / '.gemini' / 'config' / 'plugins').resolve()):
         raise RuntimeError('Plugin destination must be a regular directory inside the customization root.')
     if PLUGIN.exists() and json_read(PLUGIN / 'plugin.json').get('name') != 'antigravity-pulse':
-        raise RuntimeError('Destination is not an Antigrative Dashboard installation; refusing to overwrite it.')
+        raise RuntimeError('Destination is not an Antigravity Dashboard installation; refusing to overwrite it.')
 
 def adapter():
     spec = importlib.util.spec_from_file_location('pulse_adapter', SOURCE / 'compat' / 'patch-loader.py')
@@ -90,7 +90,7 @@ def original_for_current(current):
 def set_enabled(enabled):
     own_plugin()
     if not (PLUGIN / 'plugin.json').exists():
-        raise RuntimeError('Install Antigrative Dashboard before changing its state.')
+        raise RuntimeError('Install Antigravity Dashboard before changing its state.')
     config = json_read(CONFIG)
     entry = config.setdefault('plugins', {}).setdefault('antigravity-pulse', {})
     entry['enabled'] = bool(enabled)
@@ -98,7 +98,7 @@ def set_enabled(enabled):
     settings = json_read(SETTINGS)
     settings['enabled'] = bool(enabled)
     atomic_json(SETTINGS, settings)
-    print('Antigrative Dashboard enabled.' if enabled else 'Antigrative Dashboard disabled; the toolbar hides on its next poll.')
+    print('Antigravity Dashboard enabled.' if enabled else 'Antigravity Dashboard disabled; the toolbar hides on its next poll.')
 
 def remove_verified_legacy_adapter():
     if not APP.is_file():
@@ -202,7 +202,7 @@ def restart_active_sidecar():
 
 
 @lifecycle_operation
-def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, language=None, with_launcher=False, remote_bridge_port=None):
+def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, language=None, with_launcher=False, remote_bridge_port=None, hide_claude=False, show_model=False):
     own_plugin()
     config = json_read(CONFIG)
     if not isinstance(config, dict) or not isinstance(config.get('plugins', {}), dict):
@@ -284,7 +284,7 @@ def install(panel_only=False, legacy_loader=False, with_cli=False, node=None, la
     else:
         print('Fully quit and reopen Antigravity to start the plugin runtime. App updates no longer overwrite the inline adapter.')
     if with_cli:
-        cli_lifecycle().install(SOURCE, HOME, node, language)
+        cli_lifecycle().install(SOURCE, HOME, node, language, hide_claude=hide_claude, show_model=show_model)
     else:
         try:
             cli_state = cli_lifecycle().inspect_status(HOME, SOURCE)
@@ -503,7 +503,7 @@ def uninstall():
     if launcher_mod.inspect_launcher(HOME, LOCAL)['installed']:
         launcher_result = launcher_mod.uninstall_launcher(HOME, LOCAL)
         print('Desktop debug launcher removed:', launcher_result['path'])
-    print('Antigrative Dashboard removed. Backups and diagnostic logs are retained for recovery.')
+    print('Antigravity Dashboard removed. Backups and diagnostic logs are retained for recovery.')
     print('Fully quit and reopen Antigravity to unload the UI adapter.')
 
 def status():
@@ -569,7 +569,7 @@ def package(output=None):
 
 def main():
     global APP
-    parser = argparse.ArgumentParser(description='Antigrative Dashboard lifecycle manager')
+    parser = argparse.ArgumentParser(description='Antigravity Dashboard lifecycle manager')
     sub = parser.add_subparsers(dest='action', required=True)
     p = sub.add_parser('install'); group = p.add_mutually_exclusive_group()
     group.add_argument('--panel-only', action='store_true')
@@ -580,6 +580,8 @@ def main():
     p.add_argument('--remote-bridge-port', type=int, help='Enable optional loopback-only Remote SSH metrics bridge on 127.0.0.1:<port>')
     p.add_argument('--node', help='Node.js 20+ executable when installing the CLI adapter with --with-cli')
     p.add_argument('--language', choices=('en', 'zh-CN', 'zh-TW'), help='Override shared desktop language choice when used with --with-cli')
+    p.add_argument('--hide-claude', action='store_true', help='Hide the known Claude (3p) quota row when used with --with-cli')
+    p.add_argument('--show-model', action='store_true', help='Show the active model name on the top line when used with --with-cli')
     for action in ('enable', 'disable', 'uninstall'): sub.add_parser(action)
     p = sub.add_parser('set-remote-bridge', help='Enable or disable the optional 127.0.0.1 Remote SSH metrics bridge port')
     bg = p.add_mutually_exclusive_group(required=True)
@@ -603,6 +605,8 @@ def main():
     p = sub.add_parser('install-cli', help='Install the official CLI statusLine adapter independently of desktop')
     p.add_argument('--node', help='Node.js 20+ executable (defaults to PATH)')
     p.add_argument('--language', choices=('en', 'zh-CN', 'zh-TW'), help='Override shared desktop language choice')
+    p.add_argument('--hide-claude', action='store_true', help='Hide the known Claude (3p) quota row')
+    p.add_argument('--show-model', action='store_true', help='Show the active model name on the top line (useful on narrow terminals)')
     for action in ('uninstall-cli', 'status-cli'): sub.add_parser(action)
     p = sub.add_parser('package'); p.add_argument('--output')
     args = parser.parse_args()
@@ -611,14 +615,15 @@ def main():
     try:
         if args.action in ('install-cli', 'uninstall-cli', 'status-cli'):
             cli = cli_lifecycle()
-            if args.action == 'install-cli': cli.install(SOURCE, HOME, args.node, args.language)
+            if args.action == 'install-cli': cli.install(SOURCE, HOME, args.node, args.language, hide_claude=args.hide_claude, show_model=args.show_model)
             elif args.action == 'uninstall-cli': cli.uninstall(HOME)
             else: cli.status(HOME, SOURCE)
             return 0
         if args.action == 'install':
             install(args.panel_only, args.legacy_loader, with_cli=args.with_cli, node=args.node,
                     language=args.language, with_launcher=args.with_launcher,
-                    remote_bridge_port=args.remote_bridge_port)
+                    remote_bridge_port=args.remote_bridge_port,
+                    hide_claude=args.hide_claude, show_model=args.show_model)
         elif args.action == 'set-remote-bridge': set_remote_bridge(None if args.off else args.port)
         elif args.action == 'set-remote-endpoint': set_remote_endpoint(args.host, args.endpoint)
         elif args.action == 'remove-remote-endpoint': remove_remote_endpoint(args.host)
@@ -631,7 +636,7 @@ def main():
         elif args.action == 'status': status()
         elif args.action == 'package': package(args.output)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f'Antigrative Dashboard: {error}', file=sys.stderr)
+        print(f'Antigravity Dashboard: {error}', file=sys.stderr)
         return 1
     return 0
 

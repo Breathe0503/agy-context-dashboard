@@ -3,9 +3,14 @@ import {budgetError} from './collection-state.mjs';
 // images and executor payloads are validated and skipped, never buffered.
 import {normalizeConversationId} from './delegation.mjs';
 const scalar='scalar',nonempty='nonempty',presence='presence',calls='calls',guid='conversationId',tokenSize='tokenSize';
+function countNonAscii(text){
+ let n=0;
+ for(let i=0;i<text.length;i++)if(text.charCodeAt(i)>0x7f)n++;
+ return n;
+}
 export function estimateTextTokens(text){
  if(typeof text!=='string'||!text.length)return 0;
- const other=(text.match(/[^\x00-\x7f]/g)||[]).length;
+ const other=countNonAscii(text);
  return Math.ceil((text.length-other)/4+other/1.5);
 }
 const usage=Object.fromEntries(['inputTokens','outputTokens','responseOutputTokens','thinkingOutputTokens','cacheReadTokens','cacheWriteTokens','apiProvider','responseId','messageId','model'].map(k=>[k,scalar]));
@@ -39,6 +44,7 @@ const schema={trajectory:{cascadeId:scalar,trajectoryId:scalar,steps,generatorMe
  generatorMetadata:generators,generatorMetadatas:generators,status:scalar,numTotalSteps:scalar,numTotalGeneratorMetadata:scalar,
  trajectorySummaries:summaries};
 const DROP=Symbol('discard');
+const STRING_SPECIAL=/["\\\x00-\x1f]/g,HEX_CHAR=/^[0-9a-f]$/i,LIT_CHAR=/^[a-zA-Z0-9+\-.]$/,SPACE_CHAR=/^[ \r\n\t]$/,LIT_START=/^[tfn\d-]$/,NONEMPTY_RE=/\S/u;
 // Copy retained slices out of large HTTP chunks so V8 does not pin whole chunks.
 const detachString=value=>typeof value==='string'&&value.length>=13?(value.isWellFormed()?Buffer.from(value,'utf8').toString('utf8'):Buffer.from(value,'utf16le').toString('utf16le')):value;
 export class TrajectoryJson {
@@ -100,9 +106,9 @@ export class TrajectoryJson {
   this.token={kind:'string',key,node,sizeAcc:f?.sizeAcc||null,buffer:'',overflow:false,escape:0,hex:'',any:false,ascii:0,other:0};
  }
  stringPart(text){
-  const t=this.token;if(t.node===nonempty&&/\S/u.test(text)||t.node===presence&&text.length)t.any=true;
+  const t=this.token;if(t.node===nonempty&&NONEMPTY_RE.test(text)||t.node===presence&&text.length)t.any=true;
   if(t.node==='textEstimate'||t.node===tokenSize||t.sizeAcc){
-   const other=(text.match(/[^\x00-\x7f]/g)||[]).length;
+   const other=countNonAscii(text);
    if(t.sizeAcc){t.sizeAcc.ascii+=text.length-other;t.sizeAcc.other+=other;return;}
    t.ascii+=text.length-other;t.other+=other;
    if(t.node==='textEstimate'&&t.buffer.length<256)t.buffer+=text.slice(0,256-t.buffer.length);
@@ -149,19 +155,19 @@ export class TrajectoryJson {
      const decoded={'"':'"','\\':'\\','/':'/','b':'\b','f':'\f','n':'\n','r':'\r','t':'\t'}[c];
      if(decoded===undefined)this.fail();this.stringPart(decoded);t.escape=0;continue;
     }
-    if(t.escape===2){const c=text[i++];if(!/[0-9a-f]/i.test(c))this.fail();t.hex+=c;if(t.hex.length===4){this.stringPart(String.fromCharCode(parseInt(t.hex,16)));t.escape=0;}continue;}
-    const special=/["\\\x00-\x1f]/g;special.lastIndex=i;const hit=special.exec(text),end=hit?hit.index:text.length;
+    if(t.escape===2){const c=text[i++];if(!HEX_CHAR.test(c))this.fail();t.hex+=c;if(t.hex.length===4){this.stringPart(String.fromCharCode(parseInt(t.hex,16)));t.escape=0;}continue;}
+    STRING_SPECIAL.lastIndex=i;const hit=STRING_SPECIAL.exec(text),end=hit?hit.index:text.length;
     this.stringPart(text.slice(i,end));i=end;if(!hit)continue;
     const c=text[i++];if(c==='"')this.endString();else if(c==='\\')t.escape=1;else this.fail();continue;
    }
    if(t?.kind==='literal'){
-    const start=i;while(i<text.length&&/[a-zA-Z0-9+\-.]/.test(text[i]))i++;
+    const start=i;while(i<text.length&&LIT_CHAR.test(text[i]))i++;
     t.buffer+=text.slice(start,i);if(t.buffer.length>1024)this.fail();if(i<text.length)this.literalEnd();continue;
    }
-   const c=text[i++];if(/[ \r\n\t]/.test(c))continue;
+   const c=text[i++];if(SPACE_CHAR.test(c))continue;
    if(c==='"'){this.startString();continue;}
    if('{}[]:,'.includes(c)){this.punctuation(c);continue;}
-   if(!this.valueAllowed()||!/[tfn\d-]/.test(c))this.fail();this.token={kind:'literal',node:this.node(),buffer:c};
+   if(!this.valueAllowed()||!LIT_START.test(c))this.fail();this.token={kind:'literal',node:this.node(),buffer:c};
   }
   return i;
  }

@@ -129,7 +129,7 @@ def publish(client, tag, commit, notes, assets):
         contrib = generate_contributor_notes(client, tag)
         if contrib:
             notes = notes.rstrip() + '\n\n---\n\n' + contrib
-    details = {'tag_name': tag, 'target_commitish': commit, 'name': 'Antigrative Dashboard ' + tag,
+    details = {'tag_name': tag, 'target_commitish': commit, 'name': 'Antigravity Dashboard ' + tag,
                'body': notes, 'draft': True, 'prerelease': False}
     release = client.request('PATCH', 'releases/' + str(release['id']), details) if release else client.request('POST', 'releases', details)
     # All replacements happen while the release is private. Failed uploads leave

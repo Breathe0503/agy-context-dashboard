@@ -35,7 +35,7 @@ Keep the summary visible. Hover or switch tabs for full details.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark-en.webp?v=1.0.3" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light-en.webp?v=1.0.3" />
-  <img src="docs/assets/hero-light-en.webp?v=1.0.3" width="100%" alt="Antigrative Dashboard interactive motion demo: hover cards and Side Panel tab switching." />
+  <img src="docs/assets/hero-light-en.webp?v=1.0.3" width="100%" alt="Antigravity Dashboard interactive motion demo: hover cards and Side Panel tab switching." />
 </picture>
 
 <sub>Rendered frame-by-frame from current widget & sidecar source with illustrative data.</sub>

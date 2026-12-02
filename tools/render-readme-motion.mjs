@@ -224,7 +224,7 @@ button{font:inherit;border:0;background:transparent;color:${dark ? '#c9d1d9' : '
 <div class="stage">
   <header class="header">
     <div>
-      <div class="brand">ANTIGRATIVE DASHBOARD · v${version} <span class="pill-live"><i class="dot"></i>${zh ? '源码离线舞台录制' : 'LIVE SOURCE STAGE'}</span></div>
+      <div class="brand">ANTIGRAVITY DASHBOARD · v${version} <span class="pill-live"><i class="dot"></i>${zh ? '源码离线舞台录制' : 'LIVE SOURCE STAGE'}</span></div>
       <h1>${zh ? '主对话与子代理，统计都在输入框旁。' : 'Your agent. Your metrics. In view.'}</h1>
       <p class="sub">${zh ? '生成速度 · 显式缓存命中率 · 5h / 周双窗口额度 · 8 分类上下文构成 · 侧边栏全局洞察' : 'Speed · Explicit cache hit · 5h/weekly quota · 8-group context composition · Insights panel'}</p>
     </div>

@@ -15,8 +15,8 @@ export class TrajectoryReader {
  // the 32K-record case (~100 MiB extra heap). See docs/LONG_CONVERSATIONS.md.
  constructor(client,{budgetBytes=8*1024*1024,idleRecheckMs=10000,maxSummaryEntries=4096,maxPages=4096}={}){this.client=client;this.budgetBytes=budgetBytes;this.idleRecheckMs=idleRecheckMs;this.maxSummaryEntries=maxSummaryEntries;this.maxPages=maxPages;}
  failures=new Map();
- entries=new Map();usagePending=new Map();epoch=0;endpoint=null;summaries=null;summaryAt=-Infinity;summaryPending=null;cachedBytes=0;
- reset(){this.epoch++;this.entries.clear();this.usagePending.clear();this.failures.clear();this.summaries=null;this.summaryAt=-Infinity;this.summaryPending=null;this.cachedBytes=0;}
+ entries=new Map();usagePending=new Map();epoch=0;endpoint=null;summaries=null;summaryKeys=new Map();summaryAt=-Infinity;summaryPending=null;cachedBytes=0;
+ reset(){this.epoch++;this.entries.clear();this.usagePending.clear();this.failures.clear();this.summaries=null;this.summaryKeys.clear();this.summaryAt=-Infinity;this.summaryPending=null;this.cachedBytes=0;}
  trim(keep){for(const [key,e]of this.entries){if(this.cachedBytes<=this.budgetBytes)break;if(key===keep||e.pending)continue;this.cachedBytes-=e.bytes;this.entries.delete(key);}}
  ingestSummaries(all={},keepId=null,endpoint=this.client.server){
   if(endpoint&&(!this.endpoint||['pid','port','csrf'].some(k=>this.endpoint[k]!==endpoint[k]))){
@@ -27,7 +27,7 @@ export class TrajectoryReader {
   // the retained summary budget; ordinary entries are capped deterministically.
   const kept=entries.slice(0,this.maxSummaryEntries);
   if(keepId&&source[keepId]&&!kept.some(([k])=>k===keepId))kept.splice(Math.max(0,this.maxSummaryEntries-1),1,[keepId,source[keepId]]);
-  this.summaries=Object.fromEntries(kept);this.summaryAt=this.client.now();
+  this.summaries=Object.fromEntries(kept);this.summaryKeys=new Map(kept.map(([k])=>[k.toLowerCase(),k]));this.summaryAt=this.client.now();
  }
  async summary(id,provided,force,maxAgeMs=1800){
   if(provided)return provided;
@@ -43,7 +43,8 @@ export class TrajectoryReader {
    await this.summaryPending;
   }
   const lower=String(id).toLowerCase();
-  const s=this.summaries[id]??Object.entries(this.summaries).find(([k])=>k.toLowerCase()===lower)?.[1];
+  const exactKey=Object.hasOwn(this.summaries,id)?id:this.summaryKeys.get(lower);
+  const s=exactKey?this.summaries[exactKey]:undefined;
   if(!s)throw new Error('会话暂时没有可用统计');return s;
  }
  async ensureEndpoint(){
@@ -132,29 +133,34 @@ export class TrajectoryReader {
    }
    const steps=incremental?old.trajectory.steps.slice(0,stepOffset):[];
    const generators=incremental?old.trajectory.generatorMetadata.slice(0,metadataOffset):[];
-   let bytes=Buffer.byteLength(JSON.stringify({steps,generatorMetadata:generators}));const deadline=this.client.now()+30000;
-   const append=(target,items)=>{
-    for(const item of items){bytes+=Buffer.byteLength(JSON.stringify(item))+1;if(bytes>this.budgetBytes)throw budgetError('projected-json',bytes,this.budgetBytes);target.push(item);}
+   const haveByteCounts=incremental&&Array.isArray(entry.stepBytes)&&entry.stepBytes.length===old.trajectory.steps.length&&Array.isArray(entry.genBytes)&&entry.genBytes.length===old.trajectory.generatorMetadata.length;
+   const stepBytes=haveByteCounts?entry.stepBytes.slice(0,stepOffset):steps.map(item=>Buffer.byteLength(JSON.stringify(item))+1);
+   const genBytes=haveByteCounts?entry.genBytes.slice(0,metadataOffset):generators.map(item=>Buffer.byteLength(JSON.stringify(item))+1);
+   let bytes=32;for(const b of stepBytes)bytes+=b;for(const b of genBytes)bytes+=b;
+   const deadline=this.client.now()+30000;
+   const append=(target,byteTarget,items)=>{
+    for(const item of items){const itemBytes=Buffer.byteLength(JSON.stringify(item))+1;bytes+=itemBytes;if(bytes>this.budgetBytes)throw budgetError('projected-json',bytes,this.budgetBytes);target.push(item);byteTarget.push(itemBytes);}
    };
    const check=()=>{assertCurrent();if(this.client.now()>deadline)throw new Error('会话统计分页读取超时');};
    const stepPages=new Set(),metadataPages=new Set();let pageCount=0;
    while(count===null||steps.length<count){
     check();if(++pageCount>this.maxPages)throw new Error('会话统计分页数量超过上限');
     const items=await this.fetchStepPage(id,steps.length,stepPages,check,count);
-    if(!items)break;append(steps,items);
+    if(!items)break;append(steps,stepBytes,items);
    }
    // Full step semantics retain the tool-only timing markers. Their text and
    // large tool payloads are discarded by the streaming projector.
    for(;;){
     check();if(++pageCount>this.maxPages)throw new Error('会话统计分页数量超过上限');
     const items=await this.fetchMetadataPage(id,generators.length,metadataPages,check);
-    if(!items)break;append(generators,items);
+    if(!items)break;append(generators,genBytes,items);
    }
    // A growing host may return newer metadata than the step-count snapshot.
    // Do not cache or persist a mixed/incomplete revision.
    if(generators.some(g=>(g.stepIndices||[]).some(i=>Number.isInteger(i)&&i>=steps.length)))throw new Error('会话仍在更新，请等待下一次刷新');
    const value={trajectory:{cascadeId:id,steps,generatorMetadata:generators},numTotalSteps:steps.length,numTotalGeneratorMetadata:generators.length,status:summary.status};
    assertCurrent();this.cachedBytes-=entry.bytes;entry.bytes=bytes;this.cachedBytes+=bytes;
+   entry.stepBytes=stepBytes;entry.genBytes=genBytes;
    entry.data=value;entry.summary=summary;entry.mark=mark;entry.verifiedAt=this.client.now();this.entries.delete(id);this.entries.set(id,entry);
    this.failures.delete(id);this.trim(id);
    return value;

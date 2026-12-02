@@ -23,18 +23,20 @@ export function releaseRuntimeDirectory(pluginDir,{platform=process.platform,cwd
  }
  return false;
 }
-const pythonProbe='import json,sys; print(json.dumps({"pulseUpdatePython":1,"supported":sys.version_info >= (3,10)}))';
-async function probePython(command,prefix,options,spawnImpl){
+const pythonProbe=platform=>platform==='win32'
+ ?'import json,os,sys; print(json.dumps({"pulseUpdatePython":1,"supported":sys.version_info >= (3,10),"native":os.name == "nt" and sys.platform == "win32"}))'
+ :'import json,sys; print(json.dumps({"pulseUpdatePython":1,"supported":sys.version_info >= (3,10)}))';
+async function probePython(command,prefix,options,spawnImpl,platform){
  return new Promise(resolve=>{
   let child,output='',settled=false,timer;
   const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value);};
-  try{child=spawnImpl(command,[...prefix,'-c',pythonProbe],options);}catch{finish('missing');return;}
+  try{child=spawnImpl(command,[...prefix,'-c',pythonProbe(platform)],options);}catch{finish('missing');return;}
   timer=setTimeout(()=>{finish('missing');try{child.kill();}catch{}},4000);
   child.stdout.on('data',chunk=>{if(output.length<=4096)output=(output+chunk).slice(0,4097);});
   child.stderr.on('data',()=>{});
   child.on('error',()=>finish('missing'));
   child.on('close',code=>{
-   try{const value=JSON.parse(output);finish(code===0&&value.pulseUpdatePython===1?(value.supported===true?'ready':'version'):'missing');}
+   try{const value=JSON.parse(output);if(code!==0||value.pulseUpdatePython!==1){finish('missing');return;}if(platform==='win32'&&value.native===false){finish('missing');return;}finish(value.supported===true?'ready':'version');}
    catch{finish('missing');}
   });
  });
@@ -62,7 +64,7 @@ export async function runUpdateWorker(worker,args,{spawnImpl=spawn,platform=proc
  const options={stdio:['ignore','pipe','pipe'],windowsHide:true,cwd:resolve(cwd??resolve(dirname(worker),'..'))};
  let unsupported=false,selected;
  for(const [command,prefix] of candidates){
-  const status=await probePython(command,prefix,options,spawnImpl);
+  const status=await probePython(command,prefix,options,spawnImpl,platform);
   if(status==='ready'){selected=[command,prefix];break;}
   if(status==='version')unsupported=true;
  }
