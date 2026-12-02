@@ -1,4 +1,4 @@
-# Antigrative Dashboard for Antigravity IDE
+# Antigravity Dashboard for Antigravity IDE
 
 The standalone **Antigravity IDE** has a separate VSIX adapter starting with
 **v0.7.0**. This targets Google's own IDE, not the Antigravity extensions in
@@ -94,7 +94,7 @@ No proprietary app files or CSP policies are modified.
 
 ## Diagnostics and saved data
 
-Run **Antigrative Dashboard: Show IDE Status** in the command palette.
+Run **Antigravity Dashboard: Show IDE Status** in the command palette.
 Only recent health records are treated as current. Disable
 `antigrativeDashboard.ide.enabled` or uninstall the VSIX to stop the integration.
 Updates keep the extension identity, language preference and saved statistics.

@@ -1,4 +1,4 @@
-# Antigrative Dashboard v1.0.12
+# Antigravity Dashboard v1.0.12
 
 ## v1.0.12 更新内容
 
