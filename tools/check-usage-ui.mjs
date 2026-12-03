@@ -385,7 +385,7 @@ try{
  assert.ok(tipBox.scrollH>tipBox.clientH+1&&tipBox.pointerEvents==='auto',JSON.stringify(tipBox));
  await embedPage.mouse.move(tipBox.left+tipBox.width/2,tipBox.top+tipBox.height/2);
  await embedPage.mouse.wheel(0,120);
- await embedPage.waitForTimeout(80);
+ await embedPage.waitForFunction(()=>{const tip=document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('tip');return Boolean(tip&&!tip.hidden&&tip.scrollTop>0);},{timeout:3000});
  const tipScroll=await embed.locator('#tip').evaluate(tip=>({visible:!tip.hidden,scrollTop:tip.scrollTop}));
  assert.ok(tipScroll.visible&&tipScroll.scrollTop>0,JSON.stringify(tipScroll));
  await embedPage.mouse.move(4,4);
