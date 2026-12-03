@@ -149,7 +149,7 @@ const insightsSample = {
   heatmap: days.slice(-112).map((d, i) => ({ date: d.date, sessions: 1 + (i % 4), tokens: Object.values(d.models).reduce((s, r) => s + r.total, 0) })),
   composition: { uncached: 1820000, cacheRead: 6420000, cacheWrite: 0, output: 409600 },
   distributions: {
-    projects: [{ name: 'antigrative-dashboard', sessions: 14, tokens: 5120000 }, { name: 'agy-project-sidebar', sessions: 8, tokens: 2410000 }, { name: 'agent-workflows', sessions: 6, tokens: 1119600 }],
+    projects: [{ name: 'agy-context-dashboard', sessions: 14, tokens: 5120000 }, { name: 'agy-project-sidebar', sessions: 8, tokens: 2410000 }, { name: 'agent-workflows', sessions: 6, tokens: 1119600 }],
     skills: [{ name: 'team-review-governance', count: 18, sessions: 9 }, { name: 'tabbit', count: 12, sessions: 6 }, { name: 'team-diagnosing-bugs', count: 9, sessions: 5 }],
     tools: [{ name: 'read_file', count: 264 }, { name: 'run_command', count: 188 }, { name: 'edit_file', count: 114 }, { name: 'rg', count: 46 }],
     commands: [{ name: 'npm test', count: 54 }, { name: 'git status', count: 48 }, { name: 'node tools/', count: 32 }],
@@ -157,7 +157,7 @@ const insightsSample = {
   },
   totalMatchingSessions: 28,
   sessions: [
-    { id: ids.main, title: 'v1.0.3 Context Insights & Cache Pills', project: 'antigrative-dashboard', model: 'Gemini 4 Hydrogen (Medium)', status: 'IDLE', archived: false, rounds: 12, steps: 48, totalTokens: 589509, currentContextTokens: 112000, cacheHitRate: 0.838, estimatedCostUsd: 0.42 },
+    { id: ids.main, title: 'v1.0.3 Context Insights & Cache Pills', project: 'agy-context-dashboard', model: 'Gemini 4 Hydrogen (Medium)', status: 'IDLE', archived: false, rounds: 12, steps: 48, totalTokens: 589509, currentContextTokens: 112000, cacheHitRate: 0.838, estimatedCostUsd: 0.42 },
   ],
   cacheInfo: { totalScanned: 28, parsedNow: 0, cacheHits: 28, scanMs: 14, shardCount: 16 },
 };
@@ -234,7 +234,7 @@ button{font:inherit;border:0;background:transparent;color:${dark ? '#c9d1d9' : '
     <section class="pane">
       <div class="titlebar">
         <div class="traffic"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i></div>
-        <div>${zh ? '主对话 · antigrative-dashboard' : 'Main Session · antigrative-dashboard'}</div>
+        <div>${zh ? '主对话 · agy-context-dashboard' : 'Main Session · agy-context-dashboard'}</div>
         <div>Gemini 4 Hydrogen</div>
       </div>
       <div class="chat-body">
