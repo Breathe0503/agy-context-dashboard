@@ -567,7 +567,10 @@ try {
   assert.equal(calls.metrics.some(c => c.usageOnly && c.usageScope === 'account'), true);
   assert.equal(await page.locator('#view-models-tab').getAttribute('aria-selected'), 'true');
   const rangeMenu = page.locator('#usage-embed #range-menu');
-  await page.locator('#usage-embed #range-preset').click();
+  const rangeTrigger = page.locator('#usage-embed #range-preset');
+  await rangeTrigger.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await rangeTrigger.click();
   assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), true);
   await page.locator('#view-session-tab').evaluate(e => e.click());
   assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), false, 'Leaving usage dismisses its top-layer menu');

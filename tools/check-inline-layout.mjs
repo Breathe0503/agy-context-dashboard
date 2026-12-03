@@ -122,6 +122,9 @@ try{
       await page.locator('#floating-host-action').click();
       await page.evaluate(()=>{document.getElementById('floating-host-action').remove();document.getElementById('scroll-messages').remove();document.querySelector('.composer').removeAttribute('style')});
       await page.waitForFunction(()=>document.getElementById('ag-pulse-status-bar')?.dataset.layout==='ready');
+      // Overlay removal can leave the pointer on the chip before layout recovers.
+      await page.mouse.move(0,0);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       // New absolutely positioned host controls must dismiss a currently open card.
       await strip.locator('[data-card=context]').hover();await strip.locator('#context-card').waitFor({state:'visible'});
       await page.evaluate(()=>{const controls=document.querySelector('.controls'),strip=document.getElementById('ag-pulse-status-bar');const r=strip.getBoundingClientRect(),row=strip.parentElement.getBoundingClientRect();controls.style.cssText=`position:absolute;left:${r.x-row.x+8}px;top:0`;});

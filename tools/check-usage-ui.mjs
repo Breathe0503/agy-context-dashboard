@@ -237,6 +237,7 @@ try{
   await embedPage.setViewportSize({width:660,height:180});
   const table=embed.locator('.table-wrap');
   await embed.locator('#table-head th').first().waitFor();
+  await embed.locator('.table-wrap.has-x-overflow').waitFor({state:'detached'});
   const wideTable=await table.evaluate(wrap=>{
    const doc=document.scrollingElement,head=document.querySelector('#embed-sticky-head'),th=wrap.querySelector('th');
    const body=wrap.getRootNode().querySelector('.page-body'),tableTop=wrap.getBoundingClientRect().top+doc.scrollTop;
