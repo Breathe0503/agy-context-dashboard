@@ -1,5 +1,5 @@
 // Serialized into Antigravity's main process. Only the app's own local renderer
-// can obtain sanitized Antigrative Dashboard metrics; no API credentials enter the renderer.
+// can obtain sanitized Antigravity Dashboard metrics; no API credentials enter the renderer.
 module.exports = function installAgPulseIpc(electron, authorities) {
   const http = require('node:http');
   const fs = require('node:fs');

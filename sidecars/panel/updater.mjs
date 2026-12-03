@@ -1,4 +1,5 @@
-// Manual updates only. Public release metadata is fetched by the bounded
+// Updates are applied only on explicit user click; passive checks only light
+// the availability badge. Public release metadata is fetched by the bounded
 // Python worker, which uses the user's existing proxy configuration.
 import {readFile,mkdir,writeFile,unlink} from 'node:fs/promises';
 import {join,dirname,resolve,win32} from 'node:path';
@@ -7,7 +8,7 @@ import {spawn} from 'node:child_process';
 
 const progressPhases=new Set(['check','download','verify','extract','backup','install','recover','complete']);
 const errorCodes=new Set(['python','network','busy','verification','install','rollback','location']);
-const errorDetails=new Set(['timeout','dns','certificate','proxy','http','connection','permission','python-version','python-missing','install-location','plan-expired']);
+const errorDetails=new Set(['timeout','dns','certificate','proxy','http','connection','permission','python-version','python-missing','install-location','plugin-conflict','non-native-location','linked-location','runtime-missing','plan-expired']);
 const safeCode=value=>errorCodes.has(value)?value:'install';
 const safeDetail=value=>errorDetails.has(value)?value:undefined;
 const errorDetail=error=>safeDetail(error.detail)||(['EACCES','EPERM'].includes(error.code)?'permission':undefined);
@@ -106,7 +107,7 @@ export class AppUpdater{
  publicState(){const {state,host,currentVersion,latestVersion,notes,error,errorDetail,progress}=this.state;return {state,host,currentVersion,latestVersion,notes,error,errorDetail,progress};}
  passiveSummary(){return this.state.state==='available'?{available:true,latestVersion:this.state.latestVersion||null}:{available:false,latestVersion:null};}
  passiveDiagnostics(){return {lastCheckedAt:this.lastPassiveSuccess??this.lastPassiveFailure??null,lastSuccessAt:this.lastPassiveSuccess,failures:this.passiveFailures,lastError:this.lastPassiveError};}
- async current(){const m=JSON.parse(await readFile(join(this.pluginDir,'plugin.json'),'utf8'));if(m.name!=='antigravity-pulse'||!/^\d+\.\d+\.\d+$/.test(m.version))throw Error('verification');return m.version;}
+ async current(){let raw;try{raw=await readFile(join(this.pluginDir,'plugin.json'),'utf8');}catch(e){if(e?.code==='ENOENT')throw updateError('install','runtime-missing');throw e;}const m=JSON.parse(raw);if(m.name!=='antigravity-pulse'||!/^\d+\.\d+\.\d+$/.test(m.version))throw Error('verification');return m.version;}
  async checkPassive({minIntervalMs=2*60*60*1000,retryIntervalMs=5*60*1000}={}){
   if(this.job||this.applyPending||this.checkPending||['checking','installing','installed','reloading'].includes(this.state.state))return this.passiveSummary();
   if(this.passivePending)return this.passivePending;

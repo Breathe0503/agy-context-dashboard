@@ -9,7 +9,7 @@
 参考 DSH 设计的 Antigravity (`agy`) 上下文构成、Token 速率、缓存命中率、共享额度与全局洞察仪表盘；悬停胶囊展开精细统计，右侧边栏四视图一站式管理每日/每周活动、按模型用量、当前会话与全局洞察。<br>
 缩略信息常驻；鼠标悬停，才展开详细统计。
 
-[![Version 1.0.2](https://img.shields.io/badge/version-1.0.2-91adff?style=flat-square&labelColor=252936)](CHANGELOG.md)
+[![Latest Release](https://img.shields.io/github/v/release/wycocoyu/agy-context-dashboard?style=flat-square&labelColor=252936&color=91adff)](https://github.com/wycocoyu/agy-context-dashboard/releases/latest)
 [![Platforms](https://img.shields.io/badge/host-Windows%20%7C%20Linux%20%7C%20macOS-83d8b9?style=flat-square&labelColor=252936)](COMPATIBILITY.md)
 [![Antigravity 2.21.1 / 2.33.0+ / 2.34.0+](https://img.shields.io/badge/Antigravity-2.21.1%20%2F%202.33.0%2B%20%2F%202.34.0%2B-c5a0ff?style=flat-square&labelColor=252936)](COMPATIBILITY.md)
 [![Languages](https://img.shields.io/badge/languages-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87%20%7C%20%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-f2b880?style=flat-square&labelColor=252936)](#统计口径与技术文档)
@@ -26,7 +26,7 @@
 > - **三语言界面 + 一键宿主汉化**：插件支持 `English / 简体中文 / 繁體中文`；侧栏顶部 `汉` 按钮可无侵入实时汉化 Antigravity 桌面宿主，不改 `app.asar`，关闭即还原。
 > - **`2.33.0+` / `2.34.0+` 自动兼容**：自动适配 `2.34.0+` daemon 凭据与 Windows/Linux 快捷方式调试参数，默认开启 `autoRelaunchDebug`（启动前 `20s` 缺少调试端口时温和重拉恢复，可在侧栏关闭），不篡改应用包。
 
-**近期更新（[完整变更记录 →](CHANGELOG.md)）：**
+**核心里程碑（[最新发行与完整变更记录 →](CHANGELOG.md)）：**
 - **v1.0.2**：修复空对话加载配额后自动展开完整底栏，完善发版预检与社区贡献工作流。
 - **v1.0.1 / v1.0.0**：底栏自由换色与浅/深色非模态设置、模型选择器防截断与极简折叠、轮次/5 分类步数抽屉、Orchestrator/Swarm 拆分、Insights 正方形热力图与 Remote SSH 支持。
 
@@ -105,8 +105,8 @@
 
 ## Antigravity IDE
 
-**v0.7.0** 新增反重力自己的独立 IDE 适配。下载发布页的
-`antigrative-dashboard-ide-1.0.1.vsix`，在 IDE 扩展页选择「从 VSIX 安装」。
+**v0.7.0** 新增反重力自己的独立 IDE 适配。前往 [最新稳定 Release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) 下载对应的
+`antigrative-dashboard-ide-<version>.vsix`，在 IDE 扩展页选择「从 VSIX 安装」。
 仅安装 IDE 的用户也可以使用，无需先装桌面 App。
 
 完全退出 IDE 后，使用带
@@ -134,7 +134,7 @@ Antigravity 扩展目前尚未兼容。详见 [IDE 安装、更新、诊断和�
 不用自己敲命令，直接把下面这句话复制发给 Antigravity 即可自动识别当前宿主（桌面 App / CLI / 独立 IDE）并完成安装：
 
 ```text
-帮我安装并启用这个 Antigravity 插件：https://github.com/wycocoyu/agy-context-dashboard
+帮我安装并启用这个 Antigravity 插件（源码或解压目录请放在 ~/.gemini/config/plugins 之外的独立目录）：https://github.com/wycocoyu/agy-context-dashboard
 ```
 
 如需严格约束安装步骤与 SHA256 校验，可展开下方折叠块里的完整提示词。
@@ -160,17 +160,17 @@ Linux / macOS 使用 `python3 manage.py install` 或 `sh install.sh`，启停和
 
 ### 手动安装
 
-下载 [最新 Release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) 的 ZIP 并解压，或克隆仓库：
+前往 [最新 Release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) 下载 `antigrative-dashboard-<version>.zip` 并解压到**独立目录**（如 `~/src/` 或 `%USERPROFILE%\src\`，**切勿放在 `~/.gemini/config/plugins/` 内**），或将仓库克隆到独立目录：
 
 ```powershell
 git clone https://github.com/wycocoyu/agy-context-dashboard.git
-cd agy-context-dashboard
+cd agy-context-dashboard   # 若使用 Release ZIP 解压，目录名为 antigrative-dashboard
 python manage.py install --with-launcher
 ```
 
 如使用 Antigravity 2.33.0+，请完全退出后改用生成的调试启动器（如 macOS 的 `~/Applications/Antigravity (Debug).app`）或执行 `python3 manage.py launch --relaunch` 打开；2.32 及更早版本仍可直接正常重开 Antigravity。打开对话后，模型选择右侧就会出现额度与速率条。PowerShell 用户也可以运行 `./install.ps1`（不需要生成桌面调试启动器时运行 `python manage.py install` 即可）。
 
-安装器复制并启用插件；迁移时只恢复经过完整校验的旧补丁。后台自动发现当前渲染端口并重新连接。**保留这个源码 / 解压目录**，以便启停、升级和卸载。
+安装器会自动把运行时文件部署到标准插件目录 `~/.gemini/config/plugins/antigravity-pulse` 并启用插件（若源码或解压目录误放在 `~/.gemini/config/plugins/` 下会产生同名插件冲突并导致内置检查更新被拒绝）；迁移时只恢复经过完整校验的旧补丁。后台自动发现当前渲染端口并重新连接。**请在 `~/.gemini/config/plugins/` 之外保留这个源码 / 解压目录**，以便启停、状态诊断和卸载。
 
 <details>
 <summary><strong>让 Agent 帮你安装：展开完整提示词</strong></summary>
@@ -186,8 +186,9 @@ python manage.py install --with-launcher
    则询问可执行文件路径。不要因为我是 Linux 或在终端里就默认安装桌面端。
 3. 查询最新稳定发布，说明插件版本、宿主版本和路径、选定适配器。App 与 CLI
    共用 ZIP，但安装命令不同；独立 IDE 使用单独 VSIX。只下载已确认目标需要的
-   文件并校验 SHA256，将源码解压到固定目录。不要未经单独确认安装、升级、
-   降级或替换 Antigravity 宿主。
+   文件并校验 SHA256，将源码解压到 ~/.gemini/config/plugins/ 之外的固定独立目录
+   （如 ~/src/agy-context-dashboard，切勿放入 plugins 目录以免产生同名冲突）。
+   不要未经单独确认安装、升级、降级或替换 Antigravity 宿主。
 4. 使用 Python 3.10+（Linux/macOS 通常用 python3），按确认的目标执行：
    - App：先 python manage.py status，再 python manage.py install（若宿主为
      Antigravity 2.33.0+ 且用户希望保留原生桌面入口，追加 --with-launcher 生成

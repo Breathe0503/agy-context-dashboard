@@ -1,5 +1,5 @@
 {
-  "name": "antigrative-dashboard",
+  "name": "agy-context-dashboard",
   "version": "1.0.13",
   "private": true,
   "description": "Compact Antigravity token throughput and quota widget",
