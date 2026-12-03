@@ -1,4 +1,4 @@
-// Browser E2E verification for Antigrative Dashboard settings integrated
+// Browser E2E verification for Antigravity Dashboard settings integrated
 // into Antigravity's main left sidebar below Customizations,
 // syncing live with the inline status bar without disturbing native workspace nodes.
 import { createServer } from 'node:http';
@@ -138,7 +138,7 @@ try {
   }), true);
   assert.equal(await page.locator('#native-workspace-pane').isVisible(), true);
 
-  // Open Antigrative Dashboard from left sidebar -> defaults to unified Dashboard tab
+  // Open Antigravity Dashboard from left sidebar -> defaults to unified Dashboard tab
   await navBtn.click();
   const panel = page.locator('[data-ag-pulse-settings-panel="true"]');
   await panel.waitFor({ state: 'visible' });

@@ -1,4 +1,4 @@
-// Injects an Antigrative Dashboard entry into Antigravity's main left sidebar
+// Injects an Antigravity Dashboard entry into Antigravity's main left sidebar
 // below Customizations and renders the full preferences panel inside Shadow DOM.
 module.exports = function createHostSettings({
   language,

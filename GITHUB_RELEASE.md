@@ -10,7 +10,7 @@
 
 ## 安装与升级
 
-- **桌面端扩展包**：下载 `antigrative-dashboard-1.0.13.zip`，运行 `python3 manage.py install` 或 `python3 manage.py upgrade`（详情见 [README.md](README.md)）。
+- **桌面端扩展包**：将 `antigrative-dashboard-1.0.13.zip` 解压到 `~/.gemini/config/plugins/` 之外的独立目录，运行 `python3 manage.py install`（Windows 用 `python manage.py install` 或 `./install.ps1`；已安装用户也可直接在面板点击「检查更新」，详情见 [README.md](README.md)）。
 - **IDE 扩展包**：下载 `antigrative-dashboard-ide-1.0.13.vsix`，在 IDE 扩展视图选择「从 VSIX 安装」。
 
 ---
@@ -25,5 +25,5 @@
 
 ## Install or update
 
-- **Desktop App bundle**: Download `antigrative-dashboard-1.0.13.zip` and run `python3 manage.py install` or `python3 manage.py upgrade` (see [README.en.md](README.en.md)).
+- **Desktop App bundle**: Extract `antigrative-dashboard-1.0.13.zip` to a standalone folder outside `~/.gemini/config/plugins/` and run `python3 manage.py install` (`python manage.py install` or `./install.ps1` on Windows, or use **Check for updates** in the panel; see [README.en.md](README.en.md)).
 - **IDE extension**: Download `antigrative-dashboard-ide-1.0.13.vsix` and choose **Install from VSIX…** in the IDE Extensions view.

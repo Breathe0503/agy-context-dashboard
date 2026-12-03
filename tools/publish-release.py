@@ -84,7 +84,7 @@ class GitHub:
     def __init__(self, repository, token):
         self.base = 'https://api.github.com/repos/' + repository + '/'
         self.headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
-                        'User-Agent': 'Antigrative-Dashboard-Release'}
+                        'User-Agent': 'Antigravity-Dashboard-Release'}
 
     def request(self, method, path, data=None, content_type='application/json'):
         url = path if path.startswith('https://') else self.base + path

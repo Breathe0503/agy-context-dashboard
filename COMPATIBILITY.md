@@ -48,7 +48,7 @@ Python 3.10+ 仅用于生命周期，无 pip 依赖；后台使用宿主 Node，
 
 ## Antigravity 自带 IDE
 
-专用包为 `antigrative-dashboard-ide-1.0.0.vsix`，安装入口与桌面 App 独立。
+专用包为发布页的 `antigrative-dashboard-ide-<version>.vsix`，安装入口与桌面 App 独立。
 Windows 11 / IDE 2.5.5（VS Code base 1.107.0）与 IDE 2.6.0（`agy --hub` 及嵌套 Agent Webview）已支持并具备完整自动化覆盖；Linux/macOS 登录后的 IDE GUI 仍待实机验收。
 Linux/macOS 的 IDE 进程筛选、端口归属、安装打包和 Trusted Types 浏览器 fixture 纳入 CI；登录后的 IDE GUI 仍待实机验收。
 当前仅支持默认用户 profile；私有 Preact/DOM 或 RPC 变化可能需要适配，不能保证未来 IDE 版本无需维护。
@@ -58,8 +58,8 @@ Linux/macOS 的 IDE 进程筛选、端口归属、安装打包和 Trusted Types 
 
 ## 安装与自定义位置
 
-Windows：`python manage.py install` / `./install.ps1`（加 `--with-launcher` 一并创建调试启动器）。
-Linux/macOS：`python3 manage.py install` / `sh install.sh`（加 `--with-launcher` 一并创建调试启动器）。
+Windows：`python manage.py install` / `./install.ps1`（加 `--with-launcher` 一并创建调试启动器；源码或解压目录须位于 `~/.gemini/config/plugins/` 之外的独立目录）。
+Linux/macOS：`python3 manage.py install` / `sh install.sh`（加 `--with-launcher` 一并创建调试启动器；源码或解压目录须位于 `~/.gemini/config/plugins/` 之外的独立目录）。
 启停、状态、卸载与调试启动器管理同样使用 `python3 manage.py <action>`（`install-launcher`、`uninstall-launcher`、`launch [--relaunch]`、`uninstall` 会同时清理本插件创建的调试启动器），或 `sh uninstall.sh`。不要使用 sudo，否则会安装到错误用户目录。
 
 默认查找 Windows 用户安装目录、macOS `/Applications/Antigravity.app` 与 `~/Applications/Antigravity.app`、Linux `/opt/Antigravity`、`/opt/antigravity`、`/usr/share/antigravity`，以及 PATH 中启动器所在目录。

@@ -2,12 +2,12 @@
 
 <img src="docs/assets/hero.png?v=1.0.1" width="100%" alt="Antigravity Dashboard: speed, cache, quota and context controls beside the input.">
 
-# Agy Context Dashboard (Antigravity Dashboard)
+# AGY Context Dashboard (Antigravity Dashboard)
 
 DSH-style Antigravity (`agy`) context composition, token throughput, cache hit rate, quota pace, and global insights dashboard beside the model selector and inside the Side Panel.<br>
 Keep the summary visible. Hover or switch tabs for full details.
 
-[![Version 1.0.2](https://img.shields.io/badge/version-1.0.2-91adff?style=flat-square&labelColor=252936)](CHANGELOG.md)
+[![Latest Release](https://img.shields.io/github/v/release/wycocoyu/agy-context-dashboard?style=flat-square&labelColor=252936&color=91adff)](https://github.com/wycocoyu/agy-context-dashboard/releases/latest)
 [![Platforms](https://img.shields.io/badge/host-Windows%20%7C%20Linux%20%7C%20macOS-83d8b9?style=flat-square&labelColor=252936)](COMPATIBILITY.md)
 [![Antigravity 2.21.1 / 2.33.0+ / 2.34.0+](https://img.shields.io/badge/Antigravity-2.21.1%20%2F%202.33.0%2B%20%2F%202.34.0%2B-c5a0ff?style=flat-square&labelColor=252936)](COMPATIBILITY.md)
 [![Languages](https://img.shields.io/badge/languages-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87%20%7C%20%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-f2b880?style=flat-square&labelColor=252936)](#architecture--metrics-docs)
@@ -24,7 +24,7 @@ Keep the summary visible. Hover or switch tabs for full details.
 > - **3-Language UI + 1-Click Host UI Chinese**: Supports `English / 简体中文 / 繁體中文`. Click `汉` in the Side Panel header to translate the Antigravity Desktop UI live without patching `app.asar` (turning it off restores exact English).
 > - **`2.33.0+` / `2.34.0+` Auto-Compatibility**: Automatically handles `2.34.0+` daemon credentials and Windows/Linux shortcut debug flags, with default-on `autoRelaunchDebug` (20s startup window recovery) while keeping `app.asar` untouched.
 
-**Recent highlights ([Full changelog →](CHANGELOG.md)):**
+**Milestone highlights ([Latest releases & full changelog →](CHANGELOG.md)):**
 - **v1.0.2**: Expand the full inline strip in empty conversations once quota loads; add release prep and contributor workflows.
 - **v1.0.1 / v1.0.0**: Per-item bar colors and light/dark Settings popover, model selector truncation guard with minimal collapse, Context rounds & 5-bucket step drawer, Orchestrator/Swarm split, square Insights heatmaps, and Remote SSH support.
 
@@ -108,7 +108,7 @@ Keep the summary visible. Hover or switch tabs for full details.
 ## Antigravity IDE
 
 **v0.7.0** adds a separate VSIX for Google's own standalone IDE. Download
-`antigrative-dashboard-ide-1.0.1.vsix` from the release and choose **Install from VSIX…**
+`antigrative-dashboard-ide-<version>.vsix` from the [latest stable release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and choose **Install from VSIX…**
 in the IDE's Extensions view. No desktop App installation is required.
 
 Fully quit the IDE, then start it with
@@ -136,7 +136,7 @@ Available in **v0.6.0**: an independent adapter for the official Antigravity CLI
 No manual commands needed. Paste this single line into Antigravity to auto-detect your host (Desktop App / CLI / Standalone IDE) and install:
 
 ```text
-Install and enable this Antigravity plugin for me: https://github.com/wycocoyu/agy-context-dashboard
+Install and enable this Antigravity plugin for me (keep the cloned/extracted folder outside ~/.gemini/config/plugins): https://github.com/wycocoyu/agy-context-dashboard
 ```
 
 For strict step-by-step verification and SHA256 checks, expand the full agent prompt below.
@@ -158,11 +158,11 @@ Starting in **Antigravity Desktop 2.33.0**, the host no longer enables the rende
   - **Linux**: `~/.local/share/applications/antigravity-pulse-debug.desktop`
 - You can also launch or relaunch from a terminal via `python3 manage.py launch` (add `--relaunch` to wait for any existing main process to exit before relaunching with debug flags).
 
-Download the ZIP from the [latest release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest), extract it to a permanent folder, or clone the repository:
+Download `antigrative-dashboard-<version>.zip` from the [latest release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and extract it to a **standalone folder outside `~/.gemini/config/plugins/`** (such as `~/src/` or `%USERPROFILE%\src\`), or clone the repository to a standalone folder:
 
 ```powershell
 git clone https://github.com/wycocoyu/agy-context-dashboard.git
-cd agy-context-dashboard
+cd agy-context-dashboard   # or cd antigrative-dashboard when extracted from the release ZIP
 python manage.py install --with-launcher
 ```
 
@@ -170,7 +170,7 @@ On Linux / macOS, use `python3 manage.py install --with-launcher` or `sh install
 
 On Antigravity 2.33.0+, fully quit and launch via the generated debug launcher (such as `~/Applications/Antigravity (Debug).app` on macOS) or `python3 manage.py launch --relaunch`; on 2.32 and earlier, a regular quit and reopen is enough. Open a conversation: the strip appears beside the model selector. PowerShell users can also run `./install.ps1` (or omit `--with-launcher` when running `python manage.py install`).
 
-The installer copies and enables the plugin and restores any exactly verified legacy patch during migration. The runtime discovers the current renderer port and reconnects automatically. **Keep the extracted source folder** for enable, disable, update, and uninstall commands.
+The installer deploys the runtime into `~/.gemini/config/plugins/antigravity-pulse` and restores any exactly verified legacy patch during migration (placing a checkout or extracted archive directly inside `~/.gemini/config/plugins/` creates a duplicate plugin ID conflict and blocks in-app updates). The runtime discovers the current renderer port and reconnects automatically. **Keep the extracted source folder outside `~/.gemini/config/plugins/`** for enable, disable, status, update, and uninstall commands.
 
 <details>
 <summary><strong>Ask an agent to install it</strong></summary>
@@ -190,8 +190,9 @@ Repository: https://github.com/wycocoyu/agy-context-dashboard
    host version/path and the selected adapter. The App and CLI share a ZIP, but
    their installation commands differ. The standalone IDE uses a separate VSIX.
    Download only assets for the confirmed target and verify SHA256. Keep the
-   extracted source in a permanent directory. Do not install the host itself or
-   upgrade, downgrade or replace it without separate confirmation.
+   extracted source in a permanent standalone directory outside ~/.gemini/config/plugins/
+   (never extract or clone inside plugins/, which causes duplicate plugin conflicts).
+   Do not install the host itself or upgrade, downgrade or replace it without separate confirmation.
 4. Use Python 3.10+ (python3 on Linux/macOS) and the selected instructions:
    - App: check python manage.py status, then python manage.py install (on
      Antigravity 2.33.0+, pass --with-launcher if a desktop debug launcher is
