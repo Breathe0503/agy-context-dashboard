@@ -317,6 +317,74 @@ try {
   assert.equal(zhCompaction.text, '压缩 1 次');
   assert.equal(zhCompaction.hasSvg, false);
 
+  // 8. Composition segment colors stay distinct per category in both themes (#196)
+  const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
+  const SEG_SETS = { host: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'plugins', 'mcp'], steps: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'mcp', 'thinking', 'reply', 'other'] };
+  const toRgb = color => {
+    const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+    if (hex) return [0, 2, 4].map(i => parseInt(hex[1].slice(i, i + 2), 16));
+    const nums = color.match(/[\d.]+/g);
+    assert.ok(nums && nums.length >= 3, `unparsed color: ${color}`);
+    return nums.slice(0, 3).map(Number);
+  };
+  const oklab = ([r, g, b]) => {
+    const lin = c => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const l = Math.cbrt(0.4122214708 * lin(r) + 0.5363325363 * lin(g) + 0.0514459929 * lin(b));
+    const m = Math.cbrt(0.2119034982 * lin(r) + 0.6806995451 * lin(g) + 0.1073969566 * lin(b));
+    const s = Math.cbrt(0.0883024619 * lin(r) + 0.2817188376 * lin(g) + 0.6299787005 * lin(b));
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  };
+  const minDistance = (colors, cats) => {
+    let min = Infinity;
+    for (let i = 0; i < cats.length; i++) for (let j = i + 1; j < cats.length; j++) {
+      const a = oklab(toRgb(colors[cats[i]])), b = oklab(toRgb(colors[cats[j]]));
+      min = Math.min(min, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    }
+    return min;
+  };
+  const cardColors = await page.evaluate(classes => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const out = {};
+    for (const list of Object.values(classes)) for (const cls of list) {
+      const probe = document.createElement('i');
+      probe.className = `composition-seg-${cls}`;
+      sr.append(probe);
+      out[cls] = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+    }
+    return out;
+  }, SEG_CLASSES);
+  for (const [key, list] of Object.entries(SEG_CLASSES)) for (const cls of list) {
+    assert.equal(cardColors[cls], cardColors[list[0]], `${cls} must reuse the ${key} color`);
+  }
+  const cardByCategory = Object.fromEntries(Object.entries(SEG_CLASSES).map(([key, list]) => [key, cardColors[list[0]]]));
+  const themeColors = await page.evaluate(keys => {
+    const theme = window.__agPulseThemeFactory();
+    const out = {};
+    for (const mode of ['dark', 'light']) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const ctrl = theme.attach(host, { embedded: false });
+      ctrl.setThemeMode(mode);
+      const style = getComputedStyle(host);
+      out[mode] = Object.fromEntries(keys.map(key => [key, style.getPropertyValue(`--pulse-seg-${key}`).trim()]));
+      ctrl.dispose();
+      host.remove();
+    }
+    return out;
+  }, Object.keys(SEG_CLASSES));
+  for (const [name, cats] of Object.entries(SEG_SETS)) {
+    const cardDistance = minDistance(cardByCategory, cats);
+    assert.ok(cardDistance >= 0.05, `card ${name} colors must stay distinct (min OKLab distance ${cardDistance.toFixed(3)})`);
+    for (const mode of ['dark', 'light']) {
+      const distance = minDistance(themeColors[mode], cats);
+      assert.ok(distance >= 0.05, `${mode} ${name} palette must stay distinct (min OKLab distance ${distance.toFixed(3)})`);
+    }
+  }
+  for (const [key, color] of Object.entries(cardByCategory)) {
+    assert.deepEqual(toRgb(color), toRgb(themeColors.dark[key]), `card ${key} color must come from the dark palette`);
+  }
+
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, idleMutations, zhLabels: zhCheck.labels, markerTitle: zhCheck.markerTitle, pageErrors: errors }));
 } finally {
