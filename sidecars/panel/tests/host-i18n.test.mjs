@@ -725,7 +725,9 @@ test('Antigravity 2.38.0 Context Window panel localizes scoped labels, split tex
   assert.equal(usedSpan.textContent, '20% 已用');
   assert.equal(usedSpan.childNodes.length, 2, 'percent span keeps both text nodes');
   assert.equal(usedSpan.childNodes[1].nodeValue, '% 已用');
+  // Static fragments translate in place so React value updates never lose "of"/"tokens".
   assert.equal(tokensSpan.textContent, '137.1K / 840K 个 Token');
+  assert.deepEqual(tokensSpan.childNodes.map(n => n.nodeValue), ['137.1K', ' /', ' ', '840K', ' 个 Token']);
   assert.equal(bar.getAttribute('aria-label'), '上下文窗口已用 20%');
   assert.equal(dtTools.textContent, '指令与工具');
   assert.equal(dtConversation.textContent, '会话');
@@ -736,11 +738,19 @@ test('Antigravity 2.38.0 Context Window panel localizes scoped labels, split tex
   assert.equal(billingFree.textContent, 'Free', 'Free outside the panel stays untouched');
   assert.equal(settingsContextWindow.textContent, '上下文窗口大小', 'global Context Window wording stays for settings');
 
+  // React rewrites only the numeric text nodes in place; static fragments must stay localized.
+  usedSpan.childNodes[0].nodeValue = '18';
+  tokensSpan.childNodes[0].nodeValue = '150K';
+  tokensSpan.childNodes[3].nodeValue = '1M';
+  dom.flushObservers();
+  assert.equal(usedSpan.textContent, '18% 已用');
+  assert.equal(tokensSpan.textContent, '150K / 1M 个 Token');
+
   ctrl.setEnabled(false);
   assert.equal(title.textContent, 'Context Window');
-  assert.equal(usedSpan.textContent, '20% used');
+  assert.equal(usedSpan.textContent, '18% used');
   assert.equal(usedSpan.childNodes[1].nodeValue, '% used');
-  assert.equal(tokensSpan.textContent, '137.1K of 840K tokens');
+  assert.equal(tokensSpan.textContent, '150K of 1M tokens');
   assert.equal(bar.getAttribute('aria-label'), '20% of the context window used');
   assert.equal(dtFree.textContent, 'Free');
   assert.equal(indicator.getAttribute('aria-label'), 'Context window 20% full');

@@ -5354,7 +5354,9 @@
     "contextUsagePanel": {
       "Context Window": "上下文窗口",
       "Free": "剩余",
-      "% used": "% 已用"
+      "% used": "% 已用",
+      "of": "/ ",
+      "tokens": "个 Token"
     }
   },
   "patterns": [
@@ -6981,10 +6983,6 @@
     {
       "source": "^(\\d+) MCP servers? failed to start$",
       "replacement": "$1 个 MCP 服务器启动失败"
-    },
-    {
-      "source": "^([\\d.]+[KM]?) of ([\\d.]+[KM]?) tokens$",
-      "replacement": "$1 / $2 个 Token"
     },
     {
       "source": "^Context window about (\\d+)% full, compacted since the last response$",
