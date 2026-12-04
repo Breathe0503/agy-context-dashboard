@@ -110,7 +110,7 @@
         </div>
       </article>
       <article class="detail-card" id="quota-card" role="tabpanel" tabindex="0" aria-labelledby="quota-tab" hidden>
-        <div class="quota-spotlight-head" id="panel-active-group"><i class="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="panel-group-name">—</strong><span class="pace-badge" id="panel-quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="panel-quota-pace-text"></span></span></div>
+        <div class="quota-spotlight-head" id="panel-active-group"><i class="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="panel-group-name">—</strong><span class="account-tier-badge" id="panel-account-badge" hidden></span><span class="pace-badge" id="panel-quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="panel-quota-pace-text"></span></span></div>
         <div class="quota-details">
       <section class="quota-section" id="five-details" role="region" data-i18n-aria="five" aria-label="Five-hour quota">
         <div class="quota-line"><span class="quota-name"><svg class="icon"><use href="#clock"/></svg><span data-i18n="five">Five-hour quota</span></span><span class="quota-meta"><span class="reset-countdown" id="five-countdown">—</span></span><strong class="quota-balance" id="five-balance">—</strong></div>
@@ -126,6 +126,7 @@
       </section>
         </div>
         <div class="quota-siblings" id="panel-quota-siblings" hidden></div>
+        <details class="breakdown-details account-quotas-details" id="panel-other-accounts" hidden><summary><span id="other-accounts-label"></span><strong class="breakdown-meta" id="other-accounts-meta"></strong></summary><div class="breakdown-body" id="other-accounts-body"></div></details>
       </article>
       <article class="detail-card" id="context-card" role="tabpanel" tabindex="0" aria-labelledby="context-tab" hidden>
         <div class="card-heading"><span><svg class="icon"><use href="#gauge"/></svg><span data-i18n="context">Context window</span></span><span class="context-heading-right"><button class="mini-pill-btn" id="context-audit-toggle" type="button" aria-expanded="false" data-i18n="auditButton" hidden>Audit</button><span class="card-tag" id="context-model">—</span></span></div>
