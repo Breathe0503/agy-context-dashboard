@@ -211,6 +211,51 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
 
+  // 4b. Value button cycles percent -> tokens -> both -> percent with persistence
+  const readValueMode = () => page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const btn = sr.getElementById('composition-value-btn');
+    return {
+      mode: btn.dataset.valueMode,
+      label: btn.textContent,
+      title: btn.getAttribute('title'),
+      aria: btn.getAttribute('aria-label'),
+      stored: localStorage.getItem('ag-pulse-composition-value-mode'),
+      values: [...sr.querySelectorAll('#composition-list .composition-row-pct')].map(n => n.textContent),
+    };
+  });
+  const pctState = await readValueMode();
+  assert.equal(pctState.mode, 'pct');
+  assert.equal(pctState.label, 'Percent');
+  assert.equal(pctState.stored, null, 'Value mode must default to percent without a stored preference');
+  assert.ok(pctState.title && pctState.aria, 'Value button must expose a tooltip and accessible label');
+  assert.ok(pctState.values.length >= 6 && pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const tokensState = await readValueMode();
+  assert.equal(tokensState.mode, 'tokens');
+  assert.equal(tokensState.label, 'Tokens');
+  assert.equal(tokensState.stored, 'tokens');
+  assert.ok(tokensState.values.every(v => /^[\d.]+[KMB]?$/.test(v)), `token values expected, got ${JSON.stringify(tokensState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const bothState = await readValueMode();
+  assert.equal(bothState.mode, 'both');
+  assert.equal(bothState.label, 'Both');
+  assert.equal(bothState.stored, 'both');
+  assert.ok(bothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected, got ${JSON.stringify(bothState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  await page.waitForTimeout(250);
+  const barChips = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return [...sr.querySelectorAll('#composition-legend .composition-legend-item')].map(n => n.textContent);
+  });
+  assert.ok(barChips.length >= 6 && barChips.every(c => /^.+ [\d.]+[KMB]? · (\d+|<1)%$/.test(c)), `bar legend must follow the value mode, got ${JSON.stringify(barChips)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const backState = await readValueMode();
+  assert.equal(backState.mode, 'pct');
+  assert.equal(backState.stored, 'pct');
+  assert.deepEqual(backState.values, pctState.values, 'cycling back must restore the percent column');
+
   // 5. Steady-state idle DOM stability across a full 2.6s poll window (must be 0 mutations)
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -249,6 +294,7 @@ try {
       labels,
       viewBtnList: sr.querySelector('[data-composition-view="list"]').textContent,
       viewBtnBar: sr.querySelector('[data-composition-view="bar"]').textContent,
+      valueBtn: sr.getElementById('composition-value-btn').textContent,
       cacheLabel: sr.querySelector('#context-cache-row span').textContent,
       markerTitle: sr.querySelector('#context-trend-svg .trend-marker-group title')?.textContent,
     };
@@ -257,6 +303,7 @@ try {
   assert.ok(zhCheck.labels.includes('规则') && zhCheck.labels.includes('技能') && zhCheck.labels.includes('MCP 工具'));
   assert.equal(zhCheck.viewBtnList, '清单');
   assert.equal(zhCheck.viewBtnBar, '条形');
+  assert.equal(zhCheck.valueBtn, '百分比');
   assert.equal(zhCheck.cacheLabel, '平均缓存命中率');
   assert.equal(zhCheck.markerTitle, '检查点: 80,000 → 60,000');
 
