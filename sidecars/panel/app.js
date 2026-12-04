@@ -1958,11 +1958,16 @@ function render() {
   $('cache-seg-miss').style.width=meterSum?`${(missVal/meterSum)*100}%`:'0%';
   $('cache-seg-out').style.width=meterSum?`${(outVal/meterSum)*100}%`:'0%';
   hidden('cache-write-row',!(tokens?.cacheWriteTokens>0));
-  const estCost=speed?.estimatedCost;
-  hidden('session-cost-row',!(estCost?.hasPriced&&estCost.totalUsd!==null));
-  if(estCost?.hasPriced&&estCost.totalUsd!==null){
+  const taskEstCost=taskUsage?.estimatedCost?.hasPriced&&taskUsage.estimatedCost.totalUsd!==null?taskUsage.estimatedCost:null;
+  const ownEstCost=speed?.estimatedCost?.hasPriced&&speed.estimatedCost.totalUsd!==null?speed.estimatedCost:null;
+  const estCost=taskEstCost||ownEstCost;
+  hidden('session-cost-row',!estCost);
+  if(estCost){
     text('session-cost-value',`${formatUsd(estCost.totalUsd)} (${t('estimatedBadge')})`);
-    setTip($('session-cost-row'),t('estimatedCostTitle'));
+    const costTip=taskEstCost&&ownEstCost&&taskUsage?.subagents>0
+      ?`${t('estimatedCostTitle')} · ${t('taskOwn')}: ${formatUsd(ownEstCost.totalUsd)} / ${formatUsd(taskEstCost.totalUsd)}`
+      :t('estimatedCostTitle');
+    setTip($('session-cost-row'),costTip);
   }
   hidden('task-own-row',!taskUsage);hidden('task-subagents-row',!taskUsage);
   text('task-subagents-label',taskUsage?(taskUsage.isSwarm?t('taskSwarm',{n:count(taskUsage.subagents)}):t('taskSubagents',{n:count(taskUsage.subagents)})):'');
@@ -2027,6 +2032,10 @@ function render() {
     }else if(taskUsage?.isSwarm){
       routeLabel=t('routeSwarm',{n:count(taskUsage.subagents)});
       routeTip=taskUsage.swarmTitle?`Swarm · ${taskUsage.swarmTitle}`:t('taskSwarm',{n:count(taskUsage.subagents)});
+    }else if(routeMeta?.isSwarmMember){
+      const roleKey=routeMeta.agentRole==='monitor'?'roleMonitor':routeMeta.agentRole==='coordinator'?'roleCoordinator':'roleWorker';
+      routeLabel=routeMeta.swarmMemberName?`Swarm · ${routeMeta.swarmMemberName}`:t(roleKey);
+      routeTip=[routeMeta.swarmTitle?`Swarm · ${routeMeta.swarmTitle}`:'Swarm',routeMeta.swarmMemberName||t(roleKey),routeMeta.swarmMemberPhase||''].filter(Boolean).join(' · ');
     }else if(routeMeta?.isSubagent||routeMeta?.isSidecar){
       const roleKey=routeMeta.isSidecar?'roleSidecar':routeMeta.agentRole==='monitor'?'roleMonitor':routeMeta.agentRole==='coordinator'?'roleCoordinator':'roleWorker';
       routeLabel=t(roleKey);
@@ -2043,7 +2052,7 @@ function render() {
     const models=taskUsage&&taskModels.length?taskModels:sessionModels;
     const surges=speed?.cacheMissSurges||0;
     const roleMeta=speed?.sessionMeta||null;
-    const showOrch=Boolean(taskUsage||sessionModels.length>1||surges>0||roleMeta?.isSubagent||roleMeta?.isSidecar);
+    const showOrch=Boolean(taskUsage||sessionModels.length>1||surges>0||roleMeta?.isSubagent||roleMeta?.isSidecar||roleMeta?.isSwarmMember);
     hidden('orchestration-breakdown',!showOrch);
     if(showOrch){
       const orchSig=JSON.stringify([language.language,models,taskUsage?.poolBreakdown||null,taskUsage?.roleBreakdown||null,taskUsage?.agents||null,taskUsage?.isSwarm||false,taskUsage?.swarmTitle||null,surges,speed?.cacheMissSurgeTokens||0,roleMeta,swarmRosterFilter]);
@@ -2085,9 +2094,10 @@ function render() {
             sec.append(mkRow(`${roleLabels[rk]} (${rv.agents})`,`${compact(rv.totalTokens)} ${tokUnit(rv.totalTokens)}`));
           }
           nodes.push(sec);
-        }else if(roleMeta?.isSubagent||roleMeta?.isSidecar){
+        }else if(roleMeta?.isSwarmMember||roleMeta?.isSubagent||roleMeta?.isSidecar){
           const roleKey=roleMeta.isSidecar?'roleSidecar':roleMeta.agentRole==='monitor'?'roleMonitor':roleMeta.agentRole==='coordinator'?'roleCoordinator':'roleWorker';
-          nodes.push(mkRow(t('sessionRoleLabel'),t(roleKey)));
+          const roleVal=roleMeta.isSwarmMember&&roleMeta.swarmMemberName?`${t(roleKey)} · ${roleMeta.swarmMemberName}`:t(roleKey);
+          nodes.push(mkRow(t('sessionRoleLabel'),roleVal));
         }
         if(models.length){
           const sec=mkEl('div','breakdown-section');
@@ -2133,15 +2143,20 @@ function render() {
           for(const a of visibleAgents){
             const item=mkEl('div',a.killed?'roster-item is-ended':'roster-item');
             const wsTag=a.workspaceMode&&a.workspaceMode!=='inherit'?` [${a.workspaceMode}]`:'';
-            const killedTag=a.killed?` · ${t('swarmStatusKilled')}`:'';
+            const phaseTag=a.killed?` · ${t('swarmStatusKilled')}`:(a.phase?` · ${a.phase}`:'');
+            const ctxPct=a.context&&a.context.maxTokens>0?`${Math.round(a.context.usedFraction*100)}%`:'';
+            const hitPct=typeof a.cacheHitRate==='number'?`${Math.round(a.cacheHitRate*100)}%`:'';
+            const mismatchTip=a.modelMismatch&&a.desiredModel?` (≠ ${a.desiredModel})`:'';
             const tokText=compact(a.tokens),reqText=t('reqCountShort',{n:smallCount(a.requests)});
-            setTip(item,`${a.label}${wsTag}${killedTag} · ${a.model} — ${tokText} · ${reqText}`);
+            const subMetrics=[reqText,ctxPct?`ctx ${ctxPct}`:'',hitPct?`hit ${hitPct}`:''].filter(Boolean).join(' · ');
+            setTip(item,`${a.label}${wsTag}${phaseTag} · ${a.model}${mismatchTip} — ${tokText} · ${subMetrics}`);
             const top=mkEl('div','roster-top'),left=mkEl('span','roster-left');
             left.append(mkEl('span','roster-dot'),mkEl('span','roster-name',shortName(a.label)));
             if(a.workspaceMode&&a.workspaceMode!=='inherit')left.append(mkEl('span','roster-ws',a.workspaceMode));
             top.append(left,mkEl('span','roster-tok',tokText));
             const sub=mkEl('div','roster-sub');
-            sub.append(mkEl('span','roster-model',a.model),mkEl('span','roster-req',reqText));
+            const modelText=a.modelMismatch&&a.desiredModel?`${a.model} ≠`:a.model;
+            sub.append(mkEl('span','roster-model',modelText),mkEl('span','roster-req',subMetrics));
             item.append(top,sub);
             if(!a.killed&&(a.tokens||0)>0){
               const bar=mkEl('div','roster-bar'),fill=mkEl('i');

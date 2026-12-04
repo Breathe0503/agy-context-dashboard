@@ -2453,7 +2453,7 @@ module.exports = function installAgPulseInlineWidget() {
       const models=taskUsage&&taskModels.length?taskModels:sessionModels;
       const surges=speed?.cacheMissSurges||0;
       const roleMeta=speed?.sessionMeta||null;
-      const showOrch=Boolean(taskUsage||sessionModels.length>1||surges>0||roleMeta?.isSubagent||roleMeta?.isSidecar);
+      const showOrch=Boolean(taskUsage||sessionModels.length>1||surges>0||roleMeta?.isSubagent||roleMeta?.isSidecar||roleMeta?.isSwarmMember);
       hidden(orchEl,!showOrch);
       if(showOrch){
         const orchSig=JSON.stringify([language.language,models,taskUsage?.poolBreakdown||null,taskUsage?.roleBreakdown||null,taskUsage?.agents||null,Boolean(taskUsage?.isSwarm),taskUsage?.swarmTitle||null,swarmRosterFilter,surges,speed?.cacheMissSurgeTokens||0,roleMeta]);
@@ -2493,9 +2493,10 @@ module.exports = function installAgPulseInlineWidget() {
               sec.append(mkRow(`${roleLabels[rk]} (${rv.agents})`,`${compact(rv.totalTokens)} ${tokUnit(rv.totalTokens)}`));
             }
             nodes.push(sec);
-          }else if(roleMeta?.isSubagent||roleMeta?.isSidecar){
+          }else if(roleMeta?.isSwarmMember||roleMeta?.isSubagent||roleMeta?.isSidecar){
             const roleKey=roleMeta.isSidecar?'roleSidecar':roleMeta.agentRole==='monitor'?'roleMonitor':roleMeta.agentRole==='coordinator'?'roleCoordinator':'roleWorker';
-            nodes.push(mkRow(t('sessionRoleLabel'),t(roleKey)));
+            const roleVal=roleMeta.isSwarmMember&&roleMeta.swarmMemberName?`${t(roleKey)} · ${roleMeta.swarmMemberName}`:t(roleKey);
+            nodes.push(mkRow(t('sessionRoleLabel'),roleVal));
           }
           if(models.length){
             const sec=mkEl('div','breakdown-section');
@@ -2546,15 +2547,20 @@ module.exports = function installAgPulseInlineWidget() {
             for(const a of visibleAgents){
               const item=mkEl('div',a.killed?'roster-item is-ended':'roster-item');
               const wsTag=a.workspaceMode&&a.workspaceMode!=='inherit'?` [${a.workspaceMode}]`:'';
-              const statusTag=a.killed?` · ${t('swarmStatusKilled')}`:'';
+              const statusTag=a.killed?` · ${t('swarmStatusKilled')}`:(a.phase?` · ${a.phase}`:'');
+              const ctxPct=a.context&&a.context.maxTokens>0?`${Math.round(a.context.usedFraction*100)}%`:'';
+              const hitPct=typeof a.cacheHitRate==='number'?`${Math.round(a.cacheHitRate*100)}%`:'';
+              const mismatchTip=a.modelMismatch&&a.desiredModel?` (≠ ${a.desiredModel})`:'';
               const tokText=compact(a.tokens),reqText=t('reqCountShort',{n:smallCount(a.requests)});
-              attribute(item,'title',`${a.label}${wsTag}${statusTag} · ${a.model} — ${tokText} · ${reqText}`);
+              const subMetrics=[reqText,ctxPct?`ctx ${ctxPct}`:'',hitPct?`hit ${hitPct}`:''].filter(Boolean).join(' · ');
+              attribute(item,'title',`${a.label}${wsTag}${statusTag} · ${a.model}${mismatchTip} — ${tokText} · ${subMetrics}`);
               const top=mkEl('div','roster-top'),left=mkEl('span','roster-left');
               left.append(mkEl('span','roster-dot'),mkEl('span','roster-name',shortName(a.label)));
               if(a.workspaceMode&&a.workspaceMode!=='inherit')left.append(mkEl('span','roster-ws',a.workspaceMode));
               top.append(left,mkEl('span','roster-tok',tokText));
               const sub=mkEl('div','roster-sub');
-              sub.append(mkEl('span','roster-model',a.model),mkEl('span','roster-req',reqText));
+              const modelText=a.modelMismatch&&a.desiredModel?`${a.model} ≠`:a.model;
+              sub.append(mkEl('span','roster-model',modelText),mkEl('span','roster-req',subMetrics));
               item.append(top,sub);
               if(!a.killed&&(a.tokens||0)>0){
                 const bar=mkEl('div','roster-bar'),fill=mkEl('i');
