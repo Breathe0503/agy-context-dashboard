@@ -237,6 +237,7 @@ try{
   await embedPage.setViewportSize({width:660,height:180});
   const table=embed.locator('.table-wrap');
   await embed.locator('#table-head th').first().waitFor();
+  await embed.locator('.table-wrap.has-x-overflow').waitFor({state:'detached'});
   const wideTable=await table.evaluate(wrap=>{
    const doc=document.scrollingElement,head=document.querySelector('#embed-sticky-head'),th=wrap.querySelector('th');
    const body=wrap.getRootNode().querySelector('.page-body'),tableTop=wrap.getBoundingClientRect().top+doc.scrollTop;
@@ -384,7 +385,7 @@ try{
  assert.ok(tipBox.scrollH>tipBox.clientH+1&&tipBox.pointerEvents==='auto',JSON.stringify(tipBox));
  await embedPage.mouse.move(tipBox.left+tipBox.width/2,tipBox.top+tipBox.height/2);
  await embedPage.mouse.wheel(0,120);
- await embedPage.waitForTimeout(80);
+ await embedPage.waitForFunction(()=>{const tip=document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('tip');return Boolean(tip&&!tip.hidden&&tip.scrollTop>0);},{timeout:3000});
  const tipScroll=await embed.locator('#tip').evaluate(tip=>({visible:!tip.hidden,scrollTop:tip.scrollTop}));
  assert.ok(tipScroll.visible&&tipScroll.scrollTop>0,JSON.stringify(tipScroll));
  await embedPage.mouse.move(4,4);

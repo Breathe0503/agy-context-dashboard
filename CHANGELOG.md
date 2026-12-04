@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.15 — 2026-12-03
+
+- **Release UI regression setup ([#188](https://github.com/wycocoyu/agy-context-dashboard/pull/188))**: Prepare pointer re-entry and range-menu scrolling explicitly, wait for responsive table overflow classification before checking sticky geometry, and allow candidate branches to run the full release verification matrix without publishing. All existing behavior assertions remain intact.
+- **Includes the unpublished 1.0.14 fixes**: Plugin conflict preflight, source-checkout protection, updater diagnostics, usage tooltip placement, and naming cleanup described below. The 1.0.14 tag did not produce a public release because macOS UI verification failed.
+
 ## 1.0.14 — 2026-12-03
 
 - **Shadow plugin conflict preflight, mixed-checkout protection & localized updater diagnostics (`manage.py`, `compat/{update-worker.py,update-ui.cjs}`, `sidecars/panel/updater.mjs`, [#184](https://github.com/wycocoyu/agy-context-dashboard/issues/184), [#176](https://github.com/wycocoyu/agy-context-dashboard/issues/176), [#185](https://github.com/wycocoyu/agy-context-dashboard/pull/185))**: Rejected `install` and `enable` before lock creation or `.pyc` writes whenever the source/extracted folder lives inside `~/.gemini/config/plugins/` (with distinct safe instructions for the shared `plugins` root), blocked sibling duplicate `"name": "antigravity-pulse"` folders, protected mixed/nested source checkouts during `install`/`enable`/`uninstall`, exposed conflict diagnostics in `manage.py status`, refined static updater location details (`plugin-conflict`, `non-native-location`, `linked-location`, and manifest-read `runtime-missing`) with trilingual UI repair guidance, and normalized case-insensitive APFS/NTFS target paths for interrupted recovery.
