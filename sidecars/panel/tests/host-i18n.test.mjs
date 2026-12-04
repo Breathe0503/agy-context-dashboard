@@ -658,6 +658,27 @@ test('Antigravity 2.34.0 Settings modal, Model selector & Thinking effort popove
   ctrl.dispose();
 });
 
+test('host i18n dictionary covers Antigravity 2.35–2.38 UI additions cleanly', () => {
+  const ctrl = createHostI18n({ dictionary: builtinDict });
+  for (const label of [
+    'Hide snow',
+    'Hide name and email',
+    'Same conversation each run',
+    'New conversation each run',
+    'Cookie name',
+    'Cookies by Site',
+    'Site Access',
+    'Gemini API Key',
+    'Orchestrator model selection',
+    'Show Plugins',
+    'Show Project',
+  ]) {
+    const translated = ctrl.translate(label);
+    assert.ok(translated && translated !== label, `Expected 2.38.0 label to translate: ${label}`);
+  }
+  ctrl.dispose();
+});
+
 test('hostUiLocalization trilingual copy, validation, persistence, and runtime bridge work end-to-end', async t => {
   // 1. Trilingual copy check across en / zh-CN / zh-TW
   for (const locale of ['en', 'zh-CN', 'zh-TW']) {
