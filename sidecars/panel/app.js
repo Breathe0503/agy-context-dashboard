@@ -22,6 +22,7 @@ const compact=n=>{if(typeof n!=='number'||!Number.isFinite(n))return '—';for(c
 const tokUnit=n=>n===1?'tok':'toks';
 const compactDetail=n=>{if(typeof n!=='number'||!Number.isFinite(n))return '—';for(const [base,suffix,nextBase,nextSuffix]of [[1e12,'T',0,''],[1e9,'B',1e12,'T'],[1e6,'M',1e9,'B'],[1e3,'K',1e6,'M']])if(n>=base){const scaled=n/base,rounded=Number(scaled.toFixed(scaled<10?2:1));return nextBase&&rounded*base>=nextBase?`1${nextSuffix}`:`${rounded}${suffix}`;}return String(n);};
 const formatUsd=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '—';if(n>0&&n<0.01)return '<$0.01';if(n>=100)return `$${n.toFixed(0)}`;return `$${n.toFixed(2)}`;};
+const formatReqUsd=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '—';if(n===0)return '$0.0000';if(n>=10)return `$${n.toFixed(2)}`;if(n>=1)return `$${n.toFixed(3)}`;return `$${n.toFixed(4)}`;};
 const chips = [...document.querySelectorAll('[data-card]')];
 const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
@@ -36,6 +37,7 @@ const expandedDrilldownGroups=new Set(['Rules']);
 const expandedDrilldownMore=new Set();
 const expandedMcpServers=new Set();
 let auditOpen=false,auditTab='files',auditStepFilter='all',auditData=null,auditConvId=null,auditLoading=false,auditError=null,highlightedStepIndex=null;
+let requestsEpoch=0,requestsData=null,requestsLoading=false,requestsError=null,requestsScope='session',requestsModel='',requestsRole='all',requestsPage=1,selectedRequestId=null;
 const INSIGHTS_SESSIONS_STEP=6;
 let insightsData=null,insightsLoading=false,insightsError=null,heatmapMetric='sessions',selectedHeatmapDate=null,insightsLoadedDate=null,insightsSearchTimer=null,insightsSessionsLimit=INSIGHTS_SESSIONS_STEP;
 let refreshRequest=null,manualRequest=null;
@@ -58,7 +60,7 @@ const preferenceRequest=async(input)=>{
   return saved;
 };
 const connectPreferences=()=>language.connectPreferences({read:()=>preferenceRequest(),write:preferenceRequest,
-  cache:value=>localSet('ag-pulse-language',value),changed:()=>{localize();render();renderInsightsView();renderAuditSection();updateCountdowns();usageDashboard?.renderIfVisible?.();}});
+  cache:value=>localSet('ag-pulse-language',value),changed:()=>{localize();render();renderRequestsView();renderInsightsView();renderAuditSection();updateCountdowns();usageDashboard?.renderIfVisible?.();}});
 let languagePicker=null;
 let preferences=connectPreferences();
 const speedStyle=language.connectSpeedStyle({initial:localGet('ag-pulse-speed-style'),cache:value=>localSet('ag-pulse-speed-style',value),write:preferenceRequest,
@@ -130,7 +132,7 @@ function setInspectedConversation(id){
 }
 
 function showPanelView(nextView,{fromUsageUi=false}={}){
-  if(!['session','activity','models','insights'].includes(nextView))return;
+  if(!['session','requests','activity','models','insights'].includes(nextView))return;
   const prevView=panelView;
   panelView=nextView;
   for(const tab of viewTabs){
@@ -139,6 +141,7 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
     tab.tabIndex=active?0:-1;
   }
   const isSession=nextView==='session';
+  const isRequests=nextView==='requests';
   const isUsage=nextView==='activity'||nextView==='models';
   const isInsights=nextView==='insights';
   if(!isInsights)hideHeatmapTip();
@@ -149,11 +152,13 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   }
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
+  hidden('requests-view',!isRequests);
   const wasUsage=prevView==='activity'||prevView==='models';
   const targetUsageTab=nextView==='models'?'details':'overview';
   if(isUsage&&!wasUsage&&!fromUsageUi)usageDashboard?.setTab(targetUsageTab);
   hidden('usage-panel-view',!isUsage);
   hidden('insights-view',!isInsights);
+  if(isRequests){void loadRequestLogs(false);return;}
   if(isInsights){if(!insightsData&&!insightsLoading)void loadInsights(false);else renderInsightsView();return;}
   if(isUsage){
     $('usage-panel-view')?.setAttribute('aria-labelledby',nextView==='models'?'view-models-tab':'view-activity-tab');
@@ -1018,6 +1023,281 @@ function renderContextComposition(composition) {
       }));
     }
   }
+}
+
+async function loadRequestLogs(force = false) {
+  const epoch = ++requestsEpoch;
+  requestsLoading = true;
+  requestsError = null;
+  renderRequestsView();
+  try {
+    const params = new URLSearchParams({
+      scope: requestsScope,
+      role: requestsRole,
+      page: String(requestsPage),
+      pageSize: '50',
+    });
+    const cid = activeConversationId() || snapshot?.speed?.conversationId || null;
+    if (requestsScope === 'session' && cid) params.set('conversationId', cid);
+    if (requestsModel) params.set('model', requestsModel);
+    if (force) params.set('force', '1');
+    const res = await transportFetch(`/api/request-logs?${params}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(t('requestsUnavailable'));
+    const data = await res.json();
+    if (epoch !== requestsEpoch) return;
+    requestsData = data;
+    requestsPage = data?.page || 1;
+  } catch (err) {
+    if (epoch !== requestsEpoch) return;
+    requestsError = err?.message || t('requestsUnavailable');
+  } finally {
+    if (epoch === requestsEpoch) {
+      requestsLoading = false;
+      renderRequestsView();
+    }
+  }
+}
+
+function formatReqTime(ms) {
+  if (!Number.isSafeInteger(ms)) return '—';
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay
+    ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+    : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatReqFullTime(ms) {
+  if (!Number.isSafeInteger(ms)) return '—';
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function reqRoleLabel(role) {
+  if (role === 'main' || role === 'coordinator') return t('reqRoleBadgeMain');
+  if (role === 'worker') return t('reqRoleBadgeWorker');
+  if (role === 'monitor') return t('reqRoleBadgeMonitor');
+  if (role === 'sidecar') return t('reqRoleBadgeSidecar');
+  return '';
+}
+
+function reqRateBasisText(item) {
+  if (item.rateStatus === 'ok') return t('reqRateOk');
+  if (item.rateStatus === 'short') return t('reqRateShort');
+  if (item.rateStatus === 'buffered') return t('reqRateBuffered');
+  return t('reqRateUnavailable');
+}
+
+function reqTimeBasisText(basis) {
+  if (basis === 'request-start') return t('reqTimeRequestStart');
+  if (basis === 'planner-created') return t('reqTimePlannerCreated');
+  return t('reqTimeUnknown');
+}
+
+function renderRequestDetailDrawer() {
+  const drawer = $('requests-detail-drawer'), body = $('requests-detail-body'), inspectBtn = $('requests-inspect-session');
+  if (!drawer || !body) return;
+  const items = Array.isArray(requestsData?.items) ? requestsData.items : [];
+  const item = selectedRequestId ? items.find(r => r.id === selectedRequestId) || null : null;
+  hidden('requests-detail-drawer', !item);
+  if (!item) { body.replaceChildren(); return; }
+
+  hidden('requests-inspect-session', !item.conversationId);
+  if (inspectBtn) inspectBtn.dataset.conversationId = item.conversationId || '';
+
+  const mkRow = (k, v) => {
+    const row = document.createElement('div');
+    row.className = 'req-detail-row';
+    row.append(
+      Object.assign(document.createElement('span'), { className: 'req-detail-k', textContent: k }),
+      Object.assign(document.createElement('span'), { className: 'req-detail-v', textContent: v, title: v }),
+    );
+    return row;
+  };
+  const mkCard = (title, rows, note = '') => {
+    const card = document.createElement('div');
+    card.className = 'req-detail-card';
+    card.append(Object.assign(document.createElement('div'), { className: 'req-detail-sec', textContent: title }), ...rows);
+    if (note) card.append(Object.assign(document.createElement('div'), { className: 'req-detail-note', textContent: note }));
+    return card;
+  };
+
+  const tokRows = [
+    mkRow(t('reqColInput'), item.uncached !== null ? count(item.uncached) : '—'),
+    mkRow(t('cacheRead'), item.cacheRead !== null ? count(item.cacheRead) : '—'),
+    mkRow(t('cacheWrite'), item.cacheWrite !== null ? count(item.cacheWrite) : '—'),
+    mkRow(t('reqColOutput'), item.output !== null ? count(item.output) : '—'),
+    mkRow(t('reqDetailVisibleThinking'), (item.responseOutput !== null || item.thinkingOutput !== null)
+      ? `${item.responseOutput !== null ? count(item.responseOutput) : '—'} / ${item.thinkingOutput !== null ? count(item.thinkingOutput) : '—'}`
+      : '—'),
+    mkRow(t('reqColCache'), item.cacheHitRate !== null ? percent(item.cacheHitRate) : '—'),
+  ];
+
+  const speedVal = item.tps !== null
+    ? `${rate(item.tps)} tok/s`
+    : (item.rawDecodeTps !== null ? `— (${rate(item.rawDecodeTps)} raw)` : '—');
+  const timingRows = [
+    mkRow(t('reqColSpeed'), speedVal),
+    mkRow(t('e2eSpeed'), item.e2eTps !== null ? `${rate(item.e2eTps)} tok/s` : '—'),
+    mkRow(t('reqColTtft'), item.ttft !== null ? `${item.ttft.toFixed(2)}s` : '—'),
+    mkRow(t('reqDetailDuration'), item.duration !== null ? `${item.duration.toFixed(2)}s` : '—'),
+    mkRow(t('reqDetailRateBasis'), reqRateBasisText(item)),
+  ];
+
+  const costRows = item.priced && item.costBreakdown ? [
+    mkRow(t('reqColCost'), formatReqUsd(item.estimatedCostUsd)),
+    mkRow(t('reqColInput'), formatReqUsd(item.costBreakdown.inputUsd)),
+    mkRow(t('cacheRead'), formatReqUsd(item.costBreakdown.cacheReadUsd)),
+    ...(item.costBreakdown.cacheWriteUsd > 0 ? [mkRow(t('cacheWrite'), formatReqUsd(item.costBreakdown.cacheWriteUsd))] : []),
+    mkRow(t('reqColOutput'), formatReqUsd(item.costBreakdown.outputUsd)),
+  ] : [mkRow(t('reqColCost'), t('reqDetailUnpriced'))];
+
+  const metaRows = [
+    mkRow(t('reqColModel'), item.model || '—'),
+    mkRow(t('reqColTime'), formatReqFullTime(item.at)),
+    mkRow(t('reqDetailTimeBasis'), reqTimeBasisText(item.timeBasis)),
+    mkRow(t('sessionRoleLabel'), reqRoleLabel(item.role) || '—'),
+    mkRow(t('reqDetailSession'), item.sessionTitle || (item.conversationId ? item.conversationId.slice(0, 8) : '—')),
+    ...(item.stepIndex !== null ? [mkRow(t('auditTabSteps'), t('auditStepRef', { n: item.stepIndex }))] : []),
+  ];
+
+  body.replaceChildren(
+    mkCard(t('reqDetailTokens'), tokRows, t('reqDetailCacheFormula')),
+    mkCard(t('reqDetailTiming'), timingRows),
+    mkCard(t('reqDetailCost'), costRows, t('reqDetailCostNote')),
+    mkCard(t('reqDetailSession'), metaRows),
+  );
+}
+
+function renderRequestsView() {
+  if (panelView !== 'requests') return;
+  const statusEl = $('requests-status'), tbody = $('requests-tbody'), modelSel = $('requests-model');
+  const scopeSel = $('requests-scope'), roleSel = $('requests-role');
+  if (scopeSel && scopeSel.value !== requestsScope) scopeSel.value = requestsScope;
+  if (roleSel && roleSel.value !== requestsRole) roleSel.value = requestsRole;
+
+  if (requestsLoading && !requestsData) {
+    text('requests-status', t('requestsLoading'));
+    hidden('requests-status', false);
+    hidden('requests-table-wrap', true);
+    hidden('requests-pagination', true);
+    hidden('requests-detail-drawer', true);
+    return;
+  }
+  if (requestsError) {
+    text('requests-status', requestsError);
+    hidden('requests-status', false);
+    hidden('requests-table-wrap', true);
+    hidden('requests-pagination', true);
+    hidden('requests-detail-drawer', true);
+    return;
+  }
+  const data = requestsData;
+  if (!data) return;
+
+  if (modelSel) {
+    const models = Array.isArray(data.models) ? data.models : [];
+    const sig = JSON.stringify([models, language.language]);
+    if (modelSel.dataset.signature !== sig) {
+      modelSel.dataset.signature = sig;
+      const curVal = requestsModel;
+      const opts = [Object.assign(document.createElement('option'), { value: '', textContent: t('requestsAllModels') })];
+      for (const m of models) opts.push(Object.assign(document.createElement('option'), { value: m, textContent: m }));
+      modelSel.replaceChildren(...opts);
+      modelSel.value = models.includes(curVal) ? curVal : '';
+      if (!models.includes(curVal) && curVal) requestsModel = '';
+    }
+  }
+
+  const total = data.total || 0;
+  text('requests-total-badge', t('requestsCount', { n: count(total) }));
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (requestsScope === 'account' && data.accountAvailable === false) {
+    text('requests-status', t('requestsAccountUnavailable'));
+    hidden('requests-status', false);
+    hidden('requests-table-wrap', true);
+    hidden('requests-pagination', true);
+    hidden('requests-detail-drawer', true);
+    return;
+  }
+  if (!items.length) {
+    text('requests-status', t('requestsEmpty'));
+    hidden('requests-status', false);
+    hidden('requests-table-wrap', true);
+    hidden('requests-pagination', true);
+    hidden('requests-detail-drawer', true);
+    return;
+  }
+
+  hidden('requests-status', true);
+  hidden('requests-table-wrap', false);
+  if (tbody) {
+    const rows = items.map(item => {
+      const tr = document.createElement('tr');
+      tr.tabIndex = 0;
+      tr.dataset.requestId = item.id;
+      tr.setAttribute('aria-selected', String(selectedRequestId === item.id));
+      const selectRow = () => {
+        selectedRequestId = selectedRequestId === item.id ? null : item.id;
+        for (const rowEl of tbody.querySelectorAll('tr')) {
+          rowEl.setAttribute('aria-selected', String(rowEl.dataset.requestId === selectedRequestId));
+        }
+        renderRequestDetailDrawer();
+      };
+      tr.addEventListener('click', selectRow);
+      tr.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectRow(); } });
+
+      const td = (cls, val, tip = '') => {
+        const cell = Object.assign(document.createElement('td'), { className: cls, textContent: val });
+        if (tip) setAttr(cell, 'title', tip);
+        return cell;
+      };
+      const modelTd = document.createElement('td');
+      modelTd.className = 'col-model';
+      const wrap = document.createElement('span');
+      wrap.className = 'req-model-cell';
+      const roleTag = reqRoleLabel(item.role);
+      if (roleTag) {
+        const badge = Object.assign(document.createElement('span'), { className: 'req-role-pill', textContent: roleTag });
+        badge.dataset.role = item.role;
+        wrap.append(badge);
+      }
+      wrap.append(Object.assign(document.createElement('span'), { className: 'req-model-name', textContent: item.model || '—', title: item.model || '' }));
+      modelTd.append(wrap);
+
+      const speedText = item.tps !== null ? `${Math.round(item.tps)} tok/s` : '—';
+      const speedTip = item.tps !== null ? `${rate(item.tps)} tok/s (${t('reqRateOk')})` : reqRateBasisText(item);
+      const ttftText = item.ttft !== null ? `${item.ttft.toFixed(1)}s` : '—';
+      const costText = item.priced ? formatReqUsd(item.estimatedCostUsd) : '—';
+      const cacheText = item.cacheRead !== null ? compact(item.cacheRead) : '—';
+      const cacheTip = item.cacheHitRate !== null ? `${count(item.cacheRead)} (${percent(item.cacheHitRate)})` : '';
+
+      tr.append(
+        td('col-time', formatReqTime(item.at), formatReqFullTime(item.at)),
+        modelTd,
+        td(`col-num col-cost${item.priced ? '' : ' req-dim'}`, costText, item.priced ? t('reqDetailCostNote') : t('reqDetailUnpriced')),
+        td('col-num col-input', item.uncached !== null ? count(item.uncached) : '—'),
+        td('col-num col-output', item.output !== null ? count(item.output) : '—'),
+        td('col-num col-cache', cacheText, cacheTip),
+        td(`col-num col-speed${item.tps === null ? ' req-dim' : ''}`, speedText, speedTip),
+        td(`col-num col-ttft${item.ttft === null ? ' req-dim' : ''}`, ttftText),
+      );
+      return tr;
+    });
+    tbody.replaceChildren(...rows);
+  }
+
+  const page = data.page || 1, totalPages = data.totalPages || 1, pageSize = data.pageSize || 50;
+  const from = (page - 1) * pageSize + 1, to = Math.min(total, from + items.length - 1);
+  hidden('requests-pagination', false);
+  text('requests-page-info', t('reqPageInfo', { page: smallCount(page), totalPages: smallCount(totalPages), from: count(from), to: count(to), total: count(total) }));
+  const prevBtn = $('requests-prev-btn'), nextBtn = $('requests-next-btn');
+  if (prevBtn) prevBtn.disabled = page <= 1 || requestsLoading;
+  if (nextBtn) nextBtn.disabled = page >= totalPages || requestsLoading;
+  renderRequestDetailDrawer();
 }
 
 async function loadAudit(force = false) {
@@ -2614,6 +2894,20 @@ $('strip-session-reset')?.addEventListener('click',()=>{
   setInspectedConversation(null);
   void refresh(false);
   if(auditOpen)void loadAudit(false);
+});
+$('requests-scope')?.addEventListener('change', event => { requestsScope = event.target.value || 'session'; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
+$('requests-model')?.addEventListener('change', event => { requestsModel = event.target.value || ''; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
+$('requests-role')?.addEventListener('change', event => { requestsRole = event.target.value || 'all'; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
+$('requests-refresh-btn')?.addEventListener('click', () => { void loadRequestLogs(true); });
+$('requests-prev-btn')?.addEventListener('click', () => { if (requestsPage > 1) { requestsPage--; selectedRequestId = null; void loadRequestLogs(false); } });
+$('requests-next-btn')?.addEventListener('click', () => { if (requestsPage < (requestsData?.totalPages || 1)) { requestsPage++; selectedRequestId = null; void loadRequestLogs(false); } });
+$('requests-detail-close')?.addEventListener('click', () => { selectedRequestId = null; renderRequestsView(); });
+$('requests-inspect-session')?.addEventListener('click', event => {
+  const cid = event.currentTarget?.dataset?.conversationId || '';
+  if (!cid) return;
+  setInspectedConversation(cid);
+  showPanelView('session');
+  void refresh(false);
 });
 $('insights-refresh-btn')?.addEventListener('click',()=>{void loadInsights(true);});
 $('insights-status-filter')?.addEventListener('change',()=>{void loadInsights(false);});
