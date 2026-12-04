@@ -1180,6 +1180,27 @@ const REQ_DD_CONFIG = {
 };
 let openReqDropdown = null;
 
+function reqModelBrand(model) {
+  const s = String(model || '').toLowerCase();
+  if (!s) return 'generic';
+  if (/gemini|hydrogen|carbon|neon|argon|google|gemma|palm|imagen/.test(s)) return 'gemini';
+  if (/claude|anthropic|opus|sonnet|haiku/.test(s)) return 'claude';
+  if (/gpt|openai|codex|\bo1\b|\bo3\b|\bo4\b/.test(s)) return 'openai';
+  return 'generic';
+}
+
+function createReqBrandIcon(model, sm = false) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const brand = reqModelBrand(model);
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', `req-brand-icon is-${brand}${sm ? ' is-sm' : ''}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `#brand-${brand}`);
+  svg.append(use);
+  return svg;
+}
+
 function createReqCheckSvg() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -1301,10 +1322,11 @@ function openReqDropdownMenu(kind) {
     btn.setAttribute('role', 'option');
     btn.setAttribute('aria-selected', String(opt.value === curVal));
     btn.tabIndex = -1;
-    btn.append(
-      Object.assign(document.createElement('span'), { className: 'req-dd-opt-text', textContent: opt.label, title: opt.label }),
-      createReqCheckSvg(),
-    );
+    const lead = document.createElement('span');
+    lead.className = 'req-dd-opt-lead';
+    if (kind === 'model' && opt.value) lead.append(createReqBrandIcon(opt.value, true));
+    lead.append(Object.assign(document.createElement('span'), { className: 'req-dd-opt-text', textContent: opt.label, title: opt.label }));
+    btn.append(lead, createReqCheckSvg());
     btn.addEventListener('click', () => selectReqDropdownValue(kind, opt.value));
     return btn;
   }));
@@ -1392,13 +1414,16 @@ function renderRequestsView() {
       modelTd.className = 'col-model';
       const wrap = document.createElement('span');
       wrap.className = 'req-model-cell';
+      wrap.append(
+        createReqBrandIcon(item.model),
+        Object.assign(document.createElement('span'), { className: 'req-model-name', textContent: item.model || '—', title: item.model || '' }),
+      );
       const roleTag = reqRoleLabel(item.role);
       if (roleTag) {
         const badge = Object.assign(document.createElement('span'), { className: 'req-role-pill', textContent: roleTag });
         badge.dataset.role = item.role;
         wrap.append(badge);
       }
-      wrap.append(Object.assign(document.createElement('span'), { className: 'req-model-name', textContent: item.model || '—', title: item.model || '' }));
       modelTd.append(wrap);
 
       const speedTip = item.tps !== null ? `${rate(item.tps)} tok/s (${t('reqRateOk')})` : reqRateBasisText(item);
