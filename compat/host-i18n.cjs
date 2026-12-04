@@ -115,6 +115,12 @@ module.exports = function createHostI18n(options = {}) {
     '[data-base-ui-portal]',
   ].join(',');
 
+  // Antigravity 2.38.0 native Context Window popover and its status-bar ring button.
+  const CONTEXT_USAGE_SELECTOR = [
+    '[data-testid="context-usage-panel"]',
+    '[data-testid="context-usage-indicator"]',
+  ].join(',');
+
   const IMMUTABLE_TAGS = new Set([
     'CODE', 'PRE', 'KBD', 'SAMP', 'STYLE', 'SCRIPT', 'NOSCRIPT', 'TEMPLATE',
     'SVG', 'MATH', 'CANVAS', 'IFRAME', 'FRAME', 'WEBVIEW', 'OBJECT', 'EMBED',
@@ -345,6 +351,7 @@ module.exports = function createHostI18n(options = {}) {
     }
     const modelMenuMap = loadScopedMap(baseDict?.scoped?.modelMenu);
     const badgeMap = loadScopedMap(baseDict?.scoped?.badge);
+    const contextUsagePanelMap = loadScopedMap(baseDict?.scoped?.contextUsagePanel);
     const overrideMap = normalizeOverrides(overrideInput);
     for (const [key, value] of overrideMap) {
       exactMap.set(key, value);
@@ -352,7 +359,7 @@ module.exports = function createHostI18n(options = {}) {
         lowerMap.set(normalizeKey(key).toLowerCase(), value);
       }
     }
-    return { exactMap, lowerMap, modelMenuMap, badgeMap, overrideMap, patternIndex: buildPatternIndex(compiledPatterns) };
+    return { exactMap, lowerMap, modelMenuMap, badgeMap, contextUsagePanelMap, overrideMap, patternIndex: buildPatternIndex(compiledPatterns) };
   }
 
   const baseDictionary = options.dictionary ?? win?.__agPulseHostI18nDict ?? {};
@@ -516,8 +523,21 @@ module.exports = function createHostI18n(options = {}) {
     }
   }
 
+  function inContextUsagePanel(el) {
+    if (!el || typeof el.closest !== 'function') return false;
+    try {
+      return Boolean(el.closest(CONTEXT_USAGE_SELECTOR));
+    } catch {
+      return false;
+    }
+  }
+
   function lookupExact(candidate, element, dict, scopedRef) {
     if (dict.overrideMap.has(candidate)) return dict.overrideMap.get(candidate);
+    if (dict.contextUsagePanelMap.has(candidate)) {
+      if (scopedRef) scopedRef.value = true;
+      if (element && inContextUsagePanel(element)) return dict.contextUsagePanelMap.get(candidate);
+    }
     if (dict.modelMenuMap.has(candidate)) {
       if (scopedRef) scopedRef.value = true;
       if (element && inModelMenuContext(element)) return dict.modelMenuMap.get(candidate);

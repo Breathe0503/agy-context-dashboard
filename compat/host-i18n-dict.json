@@ -5350,6 +5350,13 @@
       "New": "最新",
       "Notice": "提示",
       "Unavailable": "不可用"
+    },
+    "contextUsagePanel": {
+      "Context Window": "上下文窗口",
+      "Free": "剩余",
+      "% used": "% 已用",
+      "of": "/ ",
+      "tokens": "个 Token"
     }
   },
   "patterns": [
@@ -6976,6 +6983,26 @@
     {
       "source": "^(\\d+) MCP servers? failed to start$",
       "replacement": "$1 个 MCP 服务器启动失败"
+    },
+    {
+      "source": "^Context window about (\\d+)% full, compacted since the last response$",
+      "replacement": "上下文窗口已用约 $1%，上次回复后已压缩"
+    },
+    {
+      "source": "^Context window about (\\d+)% full$",
+      "replacement": "上下文窗口已用约 $1%"
+    },
+    {
+      "source": "^Context window (\\d+)% full, compacted since the last response$",
+      "replacement": "上下文窗口已用 $1%，上次回复后已压缩"
+    },
+    {
+      "source": "^Context window (\\d+)% full$",
+      "replacement": "上下文窗口已用 $1%"
+    },
+    {
+      "source": "^(\\d+)% of the context window used$",
+      "replacement": "上下文窗口已用 $1%"
     }
   ]
 }
