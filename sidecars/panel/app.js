@@ -1213,7 +1213,9 @@ function renderRequestsView() {
   }
 
   const total = data.total || 0;
-  text('requests-total-badge', t('requestsCount', { n: count(total) }));
+  text('requests-total-badge', count(total));
+  setAttr($('requests-total-badge'), 'title', t('requestsCount', { n: count(total) }));
+  text('requests-models-badge', count((Array.isArray(data.models) ? data.models : []).length));
   const items = Array.isArray(data.items) ? data.items : [];
   if (requestsScope === 'account' && data.accountAvailable === false) {
     text('requests-status', t('requestsAccountUnavailable'));
@@ -1268,8 +1270,18 @@ function renderRequestsView() {
       wrap.append(Object.assign(document.createElement('span'), { className: 'req-model-name', textContent: item.model || '—', title: item.model || '' }));
       modelTd.append(wrap);
 
-      const speedText = item.tps !== null ? `${Math.round(item.tps)} tok/s` : '—';
       const speedTip = item.tps !== null ? `${rate(item.tps)} tok/s (${t('reqRateOk')})` : reqRateBasisText(item);
+      const speedTd = document.createElement('td');
+      speedTd.className = `col-num col-speed${item.tps === null ? ' req-dim' : ''}`;
+      setAttr(speedTd, 'title', speedTip);
+      if (item.tps !== null) {
+        speedTd.append(
+          document.createTextNode(String(Math.round(item.tps))),
+          Object.assign(document.createElement('span'), { className: 'req-unit', textContent: ' tok/s' }),
+        );
+      } else {
+        speedTd.textContent = '—';
+      }
       const ttftText = item.ttft !== null ? `${item.ttft.toFixed(1)}s` : '—';
       const costText = item.priced ? formatReqUsd(item.estimatedCostUsd) : '—';
       const cacheText = item.cacheRead !== null ? compact(item.cacheRead) : '—';
@@ -1282,7 +1294,7 @@ function renderRequestsView() {
         td('col-num col-input', item.uncached !== null ? count(item.uncached) : '—'),
         td('col-num col-output', item.output !== null ? count(item.output) : '—'),
         td('col-num col-cache', cacheText, cacheTip),
-        td(`col-num col-speed${item.tps === null ? ' req-dim' : ''}`, speedText, speedTip),
+        speedTd,
         td(`col-num col-ttft${item.ttft === null ? ' req-dim' : ''}`, ttftText),
       );
       return tr;

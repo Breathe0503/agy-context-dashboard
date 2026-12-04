@@ -206,55 +206,68 @@
       </article>
     </section>
     <section class="requests-view" id="requests-view" role="tabpanel" aria-labelledby="view-requests-tab" hidden>
-      <div class="requests-toolbar">
-        <select class="insights-select requests-select" id="requests-scope">
-          <option value="session" data-i18n="requestsScopeSession">Current session</option>
-          <option value="local" data-i18n="requestsScopeLocal">All local</option>
-          <option value="account" data-i18n="requestsScopeAccount">Current account</option>
-        </select>
-        <select class="insights-select requests-select" id="requests-model">
-          <option value="" data-i18n="requestsAllModels">All models</option>
-        </select>
-        <select class="insights-select requests-select" id="requests-role">
-          <option value="all" data-i18n="requestsAllRoles">All roles</option>
-          <option value="main" data-i18n="requestsRoleMain">Main agent</option>
-          <option value="worker" data-i18n="requestsRoleWorker">Subagent / Worker</option>
-        </select>
-        <span class="requests-count-tag" id="requests-total-badge"></span>
-        <button class="mini-pill-btn" id="requests-refresh-btn" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics">↻</button>
-      </div>
-      <div class="requests-status" id="requests-status" hidden></div>
-      <div class="requests-table-wrap" id="requests-table-wrap" hidden>
-        <table class="requests-table">
-          <thead>
-            <tr>
-              <th class="col-time" data-i18n="reqColTime">Time</th>
-              <th class="col-model" data-i18n="reqColModel">Model</th>
-              <th class="col-num col-cost" data-i18n="reqColCost">Est. cost</th>
-              <th class="col-num col-input" data-i18n="reqColInput">New input</th>
-              <th class="col-num col-output" data-i18n="reqColOutput">Output</th>
-              <th class="col-num col-cache" data-i18n="reqColCache">Cache hit</th>
-              <th class="col-num col-speed" data-i18n="reqColSpeed">Speed</th>
-              <th class="col-num col-ttft" data-i18n="reqColTtft">TTFT</th>
-            </tr>
-          </thead>
-          <tbody id="requests-tbody"></tbody>
-        </table>
-      </div>
-      <aside class="requests-detail-drawer" id="requests-detail-drawer" hidden>
-        <div class="requests-detail-head">
-          <strong id="requests-detail-title" data-i18n="reqDetailTitle">Request details</strong>
-          <div class="requests-detail-head-actions">
-            <button class="mini-pill-btn" id="requests-inspect-session" type="button" data-i18n="reqInspectSession" hidden>Inspect session</button>
-            <button class="mini-pill-btn" id="requests-detail-close" type="button" data-i18n="reqDetailClose">Close</button>
+      <div class="requests-card">
+        <div class="requests-toolbar">
+          <div class="requests-stats">
+            <span class="requests-stat-tab is-active">
+              <span data-i18n="panelViewRequests">Requests</span>
+              <span class="requests-stat-pill" id="requests-total-badge">0</span>
+            </span>
+            <span class="requests-stat-tab">
+              <span data-i18n="reqColModel">Model</span>
+              <span class="requests-stat-pill" id="requests-models-badge">0</span>
+            </span>
+          </div>
+          <div class="requests-filters">
+            <select class="insights-select requests-select" id="requests-scope">
+              <option value="session" data-i18n="requestsScopeSession">Current session</option>
+              <option value="local" data-i18n="requestsScopeLocal">All local</option>
+              <option value="account" data-i18n="requestsScopeAccount">Current account</option>
+            </select>
+            <select class="insights-select requests-select" id="requests-model">
+              <option value="" data-i18n="requestsAllModels">All models</option>
+            </select>
+            <select class="insights-select requests-select" id="requests-role">
+              <option value="all" data-i18n="requestsAllRoles">All roles</option>
+              <option value="main" data-i18n="requestsRoleMain">Main agent</option>
+              <option value="worker" data-i18n="requestsRoleWorker">Subagent / Worker</option>
+            </select>
+            <button class="requests-icon-btn" id="requests-refresh-btn" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics">↻</button>
           </div>
         </div>
-        <div class="requests-detail-body" id="requests-detail-body"></div>
-      </aside>
-      <div class="requests-pagination" id="requests-pagination" hidden>
-        <button class="mini-pill-btn" id="requests-prev-btn" type="button" data-i18n="reqPrevPage">Prev</button>
-        <span class="requests-page-info" id="requests-page-info"></span>
-        <button class="mini-pill-btn" id="requests-next-btn" type="button" data-i18n="reqNextPage">Next</button>
+        <div class="requests-status" id="requests-status" hidden></div>
+        <div class="requests-table-wrap" id="requests-table-wrap" hidden>
+          <table class="requests-table">
+            <thead>
+              <tr>
+                <th class="col-time" data-i18n="reqColTime">Time</th>
+                <th class="col-model" data-i18n="reqColModel">Model</th>
+                <th class="col-num col-cost" data-i18n="reqColCost">Est. cost</th>
+                <th class="col-num col-input" data-i18n="reqColInput">New input</th>
+                <th class="col-num col-output" data-i18n="reqColOutput">Output</th>
+                <th class="col-num col-cache" data-i18n="reqColCache">Cache hit</th>
+                <th class="col-num col-speed" data-i18n="reqColSpeed">Speed</th>
+                <th class="col-num col-ttft" data-i18n="reqColTtft">TTFT</th>
+              </tr>
+            </thead>
+            <tbody id="requests-tbody"></tbody>
+          </table>
+        </div>
+        <aside class="requests-detail-drawer" id="requests-detail-drawer" hidden>
+          <div class="requests-detail-head">
+            <strong id="requests-detail-title" data-i18n="reqDetailTitle">Request details</strong>
+            <div class="requests-detail-head-actions">
+              <button class="mini-pill-btn" id="requests-inspect-session" type="button" data-i18n="reqInspectSession" hidden>Inspect session</button>
+              <button class="mini-pill-btn" id="requests-detail-close" type="button" data-i18n="reqDetailClose">Close</button>
+            </div>
+          </div>
+          <div class="requests-detail-body" id="requests-detail-body"></div>
+        </aside>
+        <div class="requests-pagination" id="requests-pagination" hidden>
+          <button class="mini-pill-btn" id="requests-prev-btn" type="button" data-i18n="reqPrevPage">Prev</button>
+          <span class="requests-page-info" id="requests-page-info"></span>
+          <button class="mini-pill-btn" id="requests-next-btn" type="button" data-i18n="reqNextPage">Next</button>
+        </div>
       </div>
     </section>
     <section class="usage-panel-view" id="usage-panel-view" role="tabpanel" aria-labelledby="view-activity-tab" hidden></section>
