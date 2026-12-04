@@ -142,11 +142,18 @@
               <span class="mini-seg" role="group" data-i18n-aria="compositionViewToggle">
                 <button class="mini-seg-btn" id="comp-view-bar" type="button" aria-pressed="true" data-i18n="compositionViewBar">Bar</button>
                 <button class="mini-seg-btn" id="comp-view-list" type="button" aria-pressed="false" data-i18n="compositionViewList">List</button>
+                <button class="mini-seg-btn" id="comp-view-map" type="button" aria-pressed="false" data-i18n="compositionViewMap">Map</button>
               </span>
+              <button class="mini-pill-btn" id="comp-copy-report" type="button" data-i18n="compositionCopyReport">Copy /context</button>
             </span>
           </div>
           <div class="composition-meter" id="panel-composition-meter" aria-hidden="true"></div>
+          <div class="composition-matrix" id="panel-composition-matrix" hidden></div>
           <div class="composition-legend" id="panel-composition-legend"></div>
+          <details class="composition-top-items" id="panel-composition-top" hidden>
+            <summary><span data-i18n="compositionTopItems">Top items</span><strong class="breakdown-meta" id="panel-composition-top-meta"></strong></summary>
+            <div class="composition-top-list" id="panel-composition-top-list"></div>
+          </details>
           <div class="token-base-drilldown" id="panel-token-base-drilldown" hidden>
             <button class="drilldown-toggle" id="token-base-toggle" type="button" aria-expanded="false">
               <span class="drilldown-toggle-left"><svg class="drilldown-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6l-3 3"/></svg><span id="token-base-toggle-label">Rules &amp; skills config</span></span>
@@ -159,6 +166,7 @@
           <div class="composition-head">
             <span data-i18n="trendTitle">Context trend</span>
             <span class="composition-head-right">
+              <span class="trend-ref-tag" id="panel-trend-ref-200k" hidden>200K ref</span>
               <span class="tag" id="panel-trend-sample"></span>
               <span class="mini-seg" role="group" data-i18n-aria="trendModeToggle">
                 <button class="mini-seg-btn" id="trend-mode-total" type="button" aria-pressed="true" data-i18n="trendModeTotal">Total</button>

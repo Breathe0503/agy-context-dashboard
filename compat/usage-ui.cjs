@@ -584,7 +584,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const max=Math.max(1,...buckets.map(b=>b.total));
     for(const bucket of buckets){
       const button=node('button','');button.type='button';const future=bucket.from>todayStr||bucket.to<yearStart||bucket.from>end;
-      button.dataset.level=bucket.total===0?'0':String(Math.min(4,Math.ceil(bucket.total/max*4)));if(future){button.className='future';button.disabled=true;}
+      button.dataset.level=bucket.total<=0?'0':String(Math.min(4,Math.max(1,Math.ceil(Math.sqrt(Math.min(1,bucket.total/max))*4))));if(future){button.className='future';button.disabled=true;}
       if(!future)bindBucket(button,bucket);button.tabIndex=-1;$('heat').append(button);
     }
     const usable=[...$('heat').children].filter(b=>!b.disabled),lastActive=[...$('heat').children].reverse().find(b=>!b.disabled&&b.dataset.level!=='0');
