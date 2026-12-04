@@ -289,13 +289,14 @@ export class MetricsStore {
       const isSettled=Boolean(entry.data?.status&&settledStatus(entry.data.status)&&(!entry.data.taskUsage||entry.data.taskUsage.state==='ready'));
       const raw = await this.client.trajectory(id,{force,isCurrent:current,summaryTtlMs:isSettled?12000:1800});
       if (!current()) throw new Error('后台已重新连接，请等待刷新');
-      if(this.onTrajectory){try{const result=await this.onTrajectory(scope,id,raw,{isCurrent:current,guardKey:entry});if(current()&&result?.deferred!==true)this.setUsagePersistenceError('foreground:'+id,false);}catch{if(current())this.setUsagePersistenceError('foreground:'+id,true);}}
-      if (!current()) throw new Error('后台已重新连接，请等待刷新');
-      entry.collection=null;entry.lastSuccessAt=new Date().toISOString();
       const summaryMeta = this.client.reader?.summaries?.[id]?.trajectoryMetadata
         || Object.entries(this.client.reader?.summaries || {}).find(([k]) => k.toLowerCase() === id)?.[1]?.trajectoryMetadata || null;
       const isSubagent = Boolean(summaryMeta?.parentConversationId || summaryMeta?.subagentSpec || (Number(summaryMeta?.nestingDepth) > 0));
       const isSidecar = Boolean(summaryMeta?.sourceMetadata?.sidecar);
+      const inferredRole = isSidecar ? 'sidecar' : isSubagent ? (classifyAgentRole({ isRoot: false, subagentSpec: summaryMeta?.subagentSpec, agentScript: summaryMeta?.agentScript, sourceMetadata: summaryMeta?.sourceMetadata }) || 'worker') : 'main';
+      if(this.onTrajectory){try{const result=await this.onTrajectory(scope,id,raw,{isCurrent:current,guardKey:entry,role:inferredRole});if(current()&&result?.deferred!==true)this.setUsagePersistenceError('foreground:'+id,false);}catch{if(current())this.setUsagePersistenceError('foreground:'+id,true);}}
+      if (!current()) throw new Error('后台已重新连接，请等待刷新');
+      entry.collection=null;entry.lastSuccessAt=new Date().toISOString();
       const swarmInfo = await this.delegated.lookupSwarmMember(id, summaryMeta);
       if (!current()) throw new Error('后台已重新连接，请等待刷新');
       const isSwarmMember = Boolean(swarmInfo);
