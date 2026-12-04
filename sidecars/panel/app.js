@@ -1,4 +1,4 @@
-import { percent, rate, count, smallCount, elapsed, countdown, resetDate } from './format.mjs';
+import { percent, rate, count, smallCount, elapsed, countdown, resetDate, heatmapLevel, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport } from './format.mjs';
 import { createI18n } from './i18n.js';
 import { createTheme } from './theme.js';
 function initPanel(){
@@ -175,14 +175,14 @@ for(const tab of viewTabs){
   });
 }
 
-function showCard(name,animate=false) {
+function showCard(name,animate=false,{preserveScroll=false}={}) {
   const cards=['speed','cache','quota','context'];
   if(!cards.includes(name))return;
   const changed=selectedCard!==name;selectedCard=name;
   cardMotion?.cancel();cardMotion=null;
   for (const chip of chips){const selected=chip.dataset.card===name;chip.setAttribute('aria-selected',String(selected));chip.tabIndex=selected?0:-1;}
   for (const nameKey of cards) $(`${nameKey}-card`).hidden = name !== nameKey;
-  if(changed){
+  if(changed&&!preserveScroll){
     if(document.scrollingElement)document.scrollingElement.scrollTop=0;
     else window.scrollTo?.(0,0);
   }
@@ -191,6 +191,11 @@ function showCard(name,animate=false) {
     lastContextDetailAt=0;
     void refresh(false);
   }
+}
+for (const cardName of ['speed','cache','quota','context']) {
+  $(`${cardName}-card`)?.addEventListener('pointerdown', () => {
+    if (selectedCard !== cardName) showCard(cardName, false, { preserveScroll: true });
+  });
 }
 for (const chip of chips) {
   chip.addEventListener('click', event => showCard(chip.dataset.card,event.detail>0));
@@ -756,6 +761,17 @@ function renderTokenBaseDrilldown(customization) {
   }
 }
 
+let compCopyTimer = null;
+function setCompositionHover(segId) {
+  const section = $('panel-context-composition');
+  if (!section) return;
+  const active = typeof segId === 'string' && segId.length > 0;
+  section.classList.toggle('has-hover', active);
+  for (const el of section.querySelectorAll('[data-seg-id]')) {
+    el.classList.toggle('is-seg-active', active && el.dataset.segId === segId);
+  }
+}
+
 function renderContextComposition(composition) {
   const section = $('panel-context-composition'), trendSection = $('panel-context-trend');
   const usable = Boolean(composition && Number.isSafeInteger(composition.usedTokens) && Number.isSafeInteger(composition.maxTokens) && composition.maxTokens > 0 && Array.isArray(composition.segments) && composition.segments.some(s => s.id !== 'remaining'));
@@ -770,25 +786,55 @@ function renderContextComposition(composition) {
 
     setAttr($('comp-view-bar'), 'aria-pressed', String(compositionView === 'bar'));
     setAttr($('comp-view-list'), 'aria-pressed', String(compositionView === 'list'));
+    setAttr($('comp-view-map'), 'aria-pressed', String(compositionView === 'map'));
 
-    const meter = $('panel-composition-meter'), legend = $('panel-composition-legend');
+    const meter = $('panel-composition-meter'), matrix = $('panel-composition-matrix'), legend = $('panel-composition-legend');
+    hidden('panel-composition-meter', compositionView === 'map');
+    hidden('panel-composition-matrix', compositionView !== 'map');
     const sig = JSON.stringify([composition.segments, composition.source, composition.chatBreakdown || null, composition.customization?.budget ?? null, compositionView, language.language]);
     if (meter && meter.dataset.signature !== sig) {
       meter.dataset.signature = sig;
+      setCompositionHover(null);
       const visible = composition.segments.filter(s => s.fraction > 0 && s.tokens > 0);
+      const widths = adjustCompositionWidths(visible, 1.6);
       const exactSet = new Set(['customization', 'systemPrompt', 'mcpTools', 'subagents', 'skills', 'plugins', 'rules', 'tools', 'chatMessages']);
       const tipFor = seg => {
         const tag = exactSet.has(seg.id) ? t('compositionExactTag') : t('compositionEstimateTag');
         const pctVal = Math.round(seg.fraction * 100);
         return `${t(COMP_LABELS[seg.id] || 'compositionTitle')}: ${count(seg.tokens)} ${tokUnit(seg.tokens)} (${pctVal === 0 ? '<1' : pctVal}% · ${tag})`;
       };
-      meter.replaceChildren(...visible.map(seg => {
+      const bindHover = (el, id) => {
+        el.dataset.segId = id;
+        el.addEventListener('pointerenter', () => setCompositionHover(id));
+        el.addEventListener('pointerleave', () => setCompositionHover(null));
+      };
+      meter.replaceChildren(...visible.map((seg, i) => {
         const bar = document.createElement('i');
         bar.className = `composition-seg-${seg.id}`;
-        bar.style.width = `${Math.min(100, seg.fraction * 100)}%`;
+        bar.style.width = `${widths[i].toFixed(3)}%`;
         setAttr(bar, 'title', tipFor(seg));
+        bindHover(bar, seg.id);
         return bar;
       }));
+      if (matrix) {
+        if (compositionView === 'map') {
+          const cells = apportionContextCells(visible, 100);
+          const dots = [];
+          for (const entry of cells) {
+            const tip = tipFor(entry);
+            for (let k = 0; k < entry.cells; k++) {
+              const dot = document.createElement('span');
+              dot.className = `composition-matrix-cell composition-seg-${entry.id}`;
+              setAttr(dot, 'title', tip);
+              bindHover(dot, entry.id);
+              dots.push(dot);
+            }
+          }
+          matrix.replaceChildren(...dots);
+        } else {
+          matrix.replaceChildren();
+        }
+      }
       if (legend) {
         legend.classList.toggle('is-list', compositionView === 'list');
         legend.replaceChildren(...visible.filter(s => s.id !== 'remaining').map(seg => {
@@ -814,12 +860,42 @@ function renderContextComposition(composition) {
             item.append(left);
           }
           setAttr(item, 'title', tipFor(seg));
+          bindHover(item, seg.id);
           return item;
+        }));
+      }
+    }
+    const topItems = extractTopContextItems(composition, 5);
+    const topWrap = $('panel-composition-top'), topList = $('panel-composition-top-list');
+    hidden('panel-composition-top', !topItems.length);
+    if (topWrap && topList && topItems.length) {
+      text('panel-composition-top-meta', `${compact(topItems.reduce((s, it) => s + it.tokens, 0))} ${tokUnit(2)}`);
+      const topSig = JSON.stringify([topItems.map(it => [it.name, it.tokens, it.groupId]), language.language]);
+      if (topList.dataset.signature !== topSig) {
+        topList.dataset.signature = topSig;
+        topList.replaceChildren(...topItems.map(item => {
+          const row = document.createElement('div');
+          row.className = 'composition-top-row';
+          setAttr(row, 'title', `${item.path}: ${count(item.tokens)} ${tokUnit(item.tokens)}`);
+          const left = document.createElement('span');
+          left.className = 'composition-top-left';
+          const dot = document.createElement('i');
+          dot.className = `composition-legend-dot composition-seg-${item.groupId}`;
+          dot.setAttribute('aria-hidden', 'true');
+          left.append(dot, Object.assign(document.createElement('span'), { className: 'composition-top-name', textContent: item.name }));
+          const pctVal = Math.round(item.share * 100);
+          const val = Object.assign(document.createElement('span'), {
+            className: 'composition-top-val',
+            textContent: `${compact(item.tokens)} (${pctVal === 0 ? '<1' : pctVal}%)`,
+          });
+          row.append(left, val);
+          return row;
         }));
       }
     }
     renderTokenBaseDrilldown(composition.customization);
   } else {
+    hidden('panel-composition-top', true);
     hidden('panel-token-base-drilldown', true);
   }
 
@@ -859,6 +935,7 @@ function renderContextComposition(composition) {
     });
 
     if (trendMode === 'delta') {
+      hidden('panel-trend-ref-200k', true);
       const deltas = points.map((p, i) => i === 0 ? p.inputTokens : p.inputTokens - points[i - 1].inputTokens);
       const absMax = Math.max(1, ...deltas.map(d => Math.abs(d)));
       const midY = H / 2;
@@ -882,6 +959,17 @@ function renderContextComposition(composition) {
     } else {
       const max = Math.max(1, ...points.map(p => p.inputTokens || 0));
       const y = val => H - P - (H - 2 * P) * ((val || 0) / max);
+      const showRef200k = max > 200_000;
+      hidden('panel-trend-ref-200k', !showRef200k);
+      if (showRef200k) {
+        text('panel-trend-ref-200k', t('trendRef200k'));
+        setAttr($('panel-trend-ref-200k'), 'title', t('trendRef200kTitle'));
+      }
+      const refEls = showRef200k ? [
+        svgEl('line', { class: 'trend-ref-200k', x1: P, x2: W - P, y1: y(200_000).toFixed(1), y2: y(200_000).toFixed(1) }, [
+          svgEl('title', {}, [document.createTextNode(t('trendRef200kTitle'))]),
+        ]),
+      ] : [];
       const path = svgEl('path', {
         class: 'trend-line',
         d: `M${x(0)} ${y(points[0].inputTokens)}` + points.slice(1).map((p, i) => `L${x(i + 1)} ${y(p.inputTokens)}`).join(''),
@@ -899,7 +987,7 @@ function renderContextComposition(composition) {
         circle.addEventListener('click', () => { void jumpToAuditStep(anchor); });
         return circle;
       }).filter(Boolean);
-      svg.replaceChildren(...markerEls, path, ...pointHits);
+      svg.replaceChildren(...refEls, ...markerEls, path, ...pointHits);
     }
   }
 
@@ -1382,7 +1470,7 @@ function renderInsightsHeatmap(heat) {
         continue;
       }
       const val = (heatmapMetric === 'tokens' ? d.tokens : d.sessions) || 0;
-      const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxVal) * 4));
+      const lvl = heatmapLevel(val, maxVal);
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.className = 'heatmap-cell';
@@ -2482,6 +2570,27 @@ function refresh(force = false, {usageSync=false}={}) {
 
 $('comp-view-bar')?.addEventListener('click',()=>{compositionView='bar';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('comp-view-list')?.addEventListener('click',()=>{compositionView='list';renderContextComposition(snapshot?.speed?.contextComposition||null);});
+$('comp-view-map')?.addEventListener('click',()=>{compositionView='map';renderContextComposition(snapshot?.speed?.contextComposition||null);});
+$('comp-copy-report')?.addEventListener('click',async()=>{
+  const comp=snapshot?.speed?.contextComposition||null;
+  const labels=Object.fromEntries(Object.entries(COMP_LABELS).map(([k,v])=>[k,t(v)]));
+  const report=buildContextReport({composition:comp,model:snapshot?.speed?.context?.model||snapshot?.speed?.model||'',labels});
+  const btn=$('comp-copy-report');
+  if(!report||!btn)return;
+  let copied=false;
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(report);copied=true;}
+  }catch{}
+  if(!copied){
+    try{
+      const ta=document.createElement('textarea');ta.value=report;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';
+      document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();
+    }catch{}
+  }
+  btn.textContent=t(copied?'compositionCopied':'compositionCopyFailed');
+  clearTimeout(compCopyTimer);
+  compCopyTimer=setTimeout(()=>{if($('comp-copy-report'))$('comp-copy-report').textContent=t('compositionCopyReport');},1600);
+});
 $('trend-mode-total')?.addEventListener('click',()=>{trendMode='total';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('trend-mode-delta')?.addEventListener('click',()=>{trendMode='delta';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('token-base-toggle')?.addEventListener('click',()=>{tokenBaseExpanded=!tokenBaseExpanded;renderTokenBaseDrilldown(snapshot?.speed?.contextComposition?.customization);});

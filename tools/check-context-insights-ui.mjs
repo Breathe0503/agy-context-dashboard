@@ -1081,6 +1081,52 @@ try {
   tokenBaseOverride = null;
   await truncPage.close();
 
+  // 10. Issue #183: Wide 2-column Bento cockpit, 100-cell DotMatrix Map, hover dimming, Top-5, Copy /context, and 200K trend guide
+  const origSessionA = sessions[cidA];
+  sessions[cidA] = makeSession(cidA, 'Gemini 4 Neon (High)', [80000, 240000, 120000, 260000]);
+  prefs = { language: 'en', revision: prefs.revision + 1 };
+  const widePage = await browser.newPage({ viewport: { width: 1000, height: 860 } });
+  widePage.on('pageerror', err => errors.push(err.message));
+  await widePage.addInitScript(() => {
+    window.__copiedReport = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { window.__copiedReport = text; } },
+    });
+  });
+  await widePage.goto(base + '/');
+  await widePage.locator('#strip-tps').waitFor();
+  const bentoBoxes = await widePage.evaluate(() => ['speed', 'cache', 'quota', 'context'].map(name => {
+    const el = document.getElementById(`${name}-card`);
+    const r = el.getBoundingClientRect();
+    return { name, visible: r.width > 0 && r.height > 0, left: Math.round(r.left), top: Math.round(r.top) };
+  }));
+  assert.equal(bentoBoxes.every(b => b.visible), true, 'Wide >=720px Bento mode shows all 4 cards simultaneously');
+  assert.ok(bentoBoxes[1].left > bentoBoxes[0].left + 100, 'Speed and Cache sit side-by-side in 2-column Bento grid');
+  await widePage.locator('#context-tab').click();
+  await widePage.locator('#panel-composition-source').filter({ hasText: 'host 8-category' }).waitFor();
+  assert.equal(await widePage.locator('#panel-trend-svg').evaluate(el => Math.round(el.getBoundingClientRect().height)), 88, 'Wide Bento mode expands trend chart to 88px');
+  assert.equal(await widePage.locator('#panel-trend-svg .trend-ref-200k').count(), 1, 'Trend chart shows 200K reference guide when max > 200K');
+  assert.equal(await widePage.locator('#panel-trend-ref-200k').isVisible(), true);
+
+  await widePage.locator('#comp-view-map').click();
+  await widePage.locator('#panel-composition-matrix').waitFor({ state: 'visible' });
+  assert.equal(await widePage.locator('#panel-composition-matrix .composition-matrix-cell').count(), 100, 'DotMatrix map renders exactly 100 cells');
+  await widePage.locator('#panel-composition-matrix .composition-matrix-cell').first().hover();
+  assert.equal(await widePage.locator('#panel-context-composition').evaluate(el => el.classList.contains('has-hover')), true);
+  assert.ok(await widePage.locator('#panel-composition-legend .composition-legend-item.is-seg-active').count() >= 1);
+
+  await widePage.locator('#panel-composition-top > summary').click();
+  assert.equal(await widePage.locator('#panel-composition-top-list .composition-top-row').count(), 5, 'Top items section lists top 5 config entries');
+  await widePage.locator('#comp-copy-report').click();
+  await widePage.waitForFunction(() => window.__copiedReport.includes('Context Report'));
+  const copied = await widePage.evaluate(() => window.__copiedReport);
+  assert.match(copied, /Context Report · Gemini 4 Neon/);
+  assert.match(copied, /Breakdown:/);
+  assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
+  sessions[cidA] = origSessionA;
+  await widePage.close();
+
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, pageErrors: errors }));
 } finally {
