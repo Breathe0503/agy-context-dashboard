@@ -219,19 +219,27 @@
             </span>
           </div>
           <div class="requests-filters">
-            <select class="insights-select requests-select" id="requests-scope">
-              <option value="session" data-i18n="requestsScopeSession">Current session</option>
-              <option value="local" data-i18n="requestsScopeLocal">All local</option>
-              <option value="account" data-i18n="requestsScopeAccount">Current account</option>
-            </select>
-            <select class="insights-select requests-select" id="requests-model">
-              <option value="" data-i18n="requestsAllModels">All models</option>
-            </select>
-            <select class="insights-select requests-select" id="requests-role">
-              <option value="all" data-i18n="requestsAllRoles">All roles</option>
-              <option value="main" data-i18n="requestsRoleMain">Main agent</option>
-              <option value="worker" data-i18n="requestsRoleWorker">Subagent / Worker</option>
-            </select>
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-scope" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-scope-menu">
+                <span class="req-dd-label" id="requests-scope-label" data-i18n="requestsScopeSession">Current session</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu" id="requests-scope-menu" role="listbox" hidden></div>
+            </div>
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-model-menu">
+                <span class="req-dd-label" id="requests-model-label" data-i18n="requestsAllModels">All models</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu is-wide" id="requests-model-menu" role="listbox" hidden></div>
+            </div>
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-role" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-role-menu">
+                <span class="req-dd-label" id="requests-role-label" data-i18n="requestsAllRoles">All roles</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu" id="requests-role-menu" role="listbox" hidden></div>
+            </div>
             <button class="requests-icon-btn" id="requests-refresh-btn" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics">↻</button>
           </div>
         </div>

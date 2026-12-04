@@ -1312,8 +1312,10 @@ try {
   assert.match(detailText3, /Model pricing unknown/);
   assert.match(detailText3, /Timing not recorded/);
 
-  // Switch scope to All local -> 55 rows across 2 pages; verify Next / Prev pagination
-  await reqPage.locator('#requests-scope').selectOption('local');
+  // Switch scope to All local via custom themed dropdown -> 55 rows across 2 pages; verify Next / Prev pagination
+  await reqPage.locator('#requests-scope').click();
+  await reqPage.locator('#requests-scope-menu').waitFor({ state: 'visible' });
+  await reqPage.locator('#requests-scope-menu [data-value="local"]').click();
   await reqPage.locator('#requests-page-info').filter({ hasText: '1 / 2' }).waitFor();
   assert.equal(await reqPage.locator('#requests-tbody tr').count(), 50);
   await reqPage.locator('#requests-next-btn').click();
@@ -1322,13 +1324,19 @@ try {
   await reqPage.locator('#requests-prev-btn').click();
   await reqPage.locator('#requests-page-info').filter({ hasText: '1 / 2' }).waitFor();
 
-  // Filter by role=worker and model
-  await reqPage.locator('#requests-role').selectOption('worker');
-  await reqPage.locator('#requests-tbody tr').first().waitFor({ state: 'visible' });
+  // Filter by role=worker and model via custom themed dropdowns
+  await reqPage.locator('#requests-role').click();
+  await reqPage.locator('#requests-role-menu [data-value="worker"]').click();
+  await reqPage.waitForFunction(() => document.querySelectorAll('#requests-tbody tr').length > 0 && document.querySelectorAll('#requests-tbody .req-role-pill[data-role="main"]').length === 0);
   assert.equal(await reqPage.locator('#requests-tbody .req-role-pill[data-role="main"]').count(), 0);
-  await reqPage.locator('#requests-role').selectOption('all');
-  await reqPage.locator('#requests-model').selectOption('Gemini 4 Carbon (High)');
-  await reqPage.locator('#requests-tbody tr').first().waitFor({ state: 'visible' });
+  await reqPage.locator('#requests-role').click();
+  await reqPage.locator('#requests-role-menu [data-value="all"]').click();
+  await reqPage.locator('#requests-model').click();
+  await reqPage.locator('#requests-model-menu [data-value="Gemini 4 Carbon (High)"]').click();
+  await reqPage.waitForFunction(() => {
+    const rows = [...document.querySelectorAll('#requests-tbody tr')];
+    return rows.length > 0 && rows.every(r => r.textContent.includes('Gemini 4 Carbon (High)'));
+  });
   assert.equal(await reqPage.locator('#requests-tbody tr').first().textContent().then(s => s.includes('Gemini 4 Carbon (High)')), true);
 
   // Click row & Inspect session -> returns to Session view targeting cidB

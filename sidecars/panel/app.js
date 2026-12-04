@@ -145,6 +145,7 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   const isUsage=nextView==='activity'||nextView==='models';
   const isInsights=nextView==='insights';
   if(!isInsights)hideHeatmapTip();
+  if(!isRequests)closeReqDropdowns(false);
   if(!isUsage)usageDashboard?.closeMenus?.();
   if(prevView!==nextView){
     if(document.scrollingElement)document.scrollingElement.scrollTop=0;
@@ -1172,12 +1173,152 @@ function renderRequestDetailDrawer() {
   );
 }
 
+const REQ_DD_CONFIG = {
+  scope: { triggerId: 'requests-scope', labelId: 'requests-scope-label', menuId: 'requests-scope-menu' },
+  model: { triggerId: 'requests-model', labelId: 'requests-model-label', menuId: 'requests-model-menu' },
+  role: { triggerId: 'requests-role', labelId: 'requests-role-label', menuId: 'requests-role-menu' },
+};
+let openReqDropdown = null;
+
+function createReqCheckSvg() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'req-dd-check');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', 'm3.5 8.5 3 3 6-6.5');
+  svg.append(p);
+  return svg;
+}
+
+function getReqDropdownOptions(kind) {
+  if (kind === 'scope') {
+    return [
+      { value: 'session', label: t('requestsScopeSession') },
+      { value: 'local', label: t('requestsScopeLocal') },
+      { value: 'account', label: t('requestsScopeAccount') },
+    ];
+  }
+  if (kind === 'role') {
+    return [
+      { value: 'all', label: t('requestsAllRoles') },
+      { value: 'main', label: t('requestsRoleMain') },
+      { value: 'worker', label: t('requestsRoleWorker') },
+    ];
+  }
+  const models = Array.isArray(requestsData?.models) ? requestsData.models : [];
+  return [
+    { value: '', label: t('requestsAllModels') },
+    ...models.map(m => ({ value: m, label: m })),
+  ];
+}
+
+function getReqDropdownValue(kind) {
+  if (kind === 'scope') return requestsScope;
+  if (kind === 'role') return requestsRole;
+  return requestsModel;
+}
+
+function selectReqDropdownValue(kind, val) {
+  closeReqDropdowns(true);
+  if (kind === 'scope') {
+    if (requestsScope === val) return;
+    requestsScope = val || 'session';
+  } else if (kind === 'role') {
+    if (requestsRole === val) return;
+    requestsRole = val || 'all';
+  } else {
+    if (requestsModel === val) return;
+    requestsModel = val || '';
+  }
+  requestsPage = 1;
+  selectedRequestId = null;
+  syncReqDropdownTriggers();
+  void loadRequestLogs(false);
+}
+
+function syncReqDropdownTriggers() {
+  for (const kind of ['scope', 'model', 'role']) {
+    const cfg = REQ_DD_CONFIG[kind];
+    const trigger = $(cfg.triggerId);
+    const val = getReqDropdownValue(kind);
+    const opts = getReqDropdownOptions(kind);
+    const match = opts.find(o => o.value === val) || opts[0];
+    text(cfg.labelId, match ? match.label : '');
+    if (trigger) {
+      setAttr(trigger, 'title', match ? match.label : '');
+      const isFiltered = (kind === 'scope' && val !== 'session') || (kind === 'model' && Boolean(val)) || (kind === 'role' && val !== 'all');
+      if (isFiltered) trigger.dataset.active = 'true';
+      else delete trigger.dataset.active;
+    }
+  }
+}
+
+function positionReqDropdown(kind) {
+  const cfg = REQ_DD_CONFIG[kind];
+  const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
+  if (!trigger || !menu || menu.hidden) return;
+  const r = trigger.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  const mw = menu.offsetWidth || 150, mh = menu.offsetHeight || 120;
+  const left = Math.max(8, Math.min(vw - mw - 8, r.right - mw));
+  const below = r.bottom + 5;
+  const above = r.top - mh - 5;
+  const top = (below + mh <= vh - 8 || above < 8) ? Math.min(vh - mh - 8, below) : above;
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(Math.max(8, top))}px`;
+}
+
+function closeReqDropdowns(restoreFocus = false) {
+  if (!openReqDropdown) return;
+  const kind = openReqDropdown;
+  openReqDropdown = null;
+  const cfg = REQ_DD_CONFIG[kind];
+  const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
+  if (menu) menu.hidden = true;
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger.focus({ preventScroll: true });
+  }
+}
+
+function openReqDropdownMenu(kind) {
+  if (openReqDropdown === kind) { closeReqDropdowns(true); return; }
+  closeReqDropdowns(false);
+  const cfg = REQ_DD_CONFIG[kind];
+  const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
+  if (!trigger || !menu) return;
+  const curVal = getReqDropdownValue(kind);
+  const opts = getReqDropdownOptions(kind);
+  menu.replaceChildren(...opts.map(opt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'req-dd-opt';
+    btn.dataset.value = opt.value;
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(opt.value === curVal));
+    btn.tabIndex = -1;
+    btn.append(
+      Object.assign(document.createElement('span'), { className: 'req-dd-opt-text', textContent: opt.label, title: opt.label }),
+      createReqCheckSvg(),
+    );
+    btn.addEventListener('click', () => selectReqDropdownValue(kind, opt.value));
+    return btn;
+  }));
+  menu.hidden = false;
+  trigger.setAttribute('aria-expanded', 'true');
+  openReqDropdown = kind;
+  positionReqDropdown(kind);
+  (menu.querySelector('[aria-selected=true]') || menu.firstElementChild)?.focus({ preventScroll: true });
+}
+
 function renderRequestsView() {
   if (panelView !== 'requests') return;
-  const statusEl = $('requests-status'), tbody = $('requests-tbody'), modelSel = $('requests-model');
-  const scopeSel = $('requests-scope'), roleSel = $('requests-role');
-  if (scopeSel && scopeSel.value !== requestsScope) scopeSel.value = requestsScope;
-  if (roleSel && roleSel.value !== requestsRole) roleSel.value = requestsRole;
+  const tbody = $('requests-tbody');
+  syncReqDropdownTriggers();
 
   if (requestsLoading && !requestsData) {
     text('requests-status', t('requestsLoading'));
@@ -1198,19 +1339,9 @@ function renderRequestsView() {
   const data = requestsData;
   if (!data) return;
 
-  if (modelSel) {
-    const models = Array.isArray(data.models) ? data.models : [];
-    const sig = JSON.stringify([models, language.language]);
-    if (modelSel.dataset.signature !== sig) {
-      modelSel.dataset.signature = sig;
-      const curVal = requestsModel;
-      const opts = [Object.assign(document.createElement('option'), { value: '', textContent: t('requestsAllModels') })];
-      for (const m of models) opts.push(Object.assign(document.createElement('option'), { value: m, textContent: m }));
-      modelSel.replaceChildren(...opts);
-      modelSel.value = models.includes(curVal) ? curVal : '';
-      if (!models.includes(curVal) && curVal) requestsModel = '';
-    }
-  }
+  const models = Array.isArray(data.models) ? data.models : [];
+  if (requestsModel && !models.includes(requestsModel)) requestsModel = '';
+  syncReqDropdownTriggers();
 
   const total = data.total || 0;
   text('requests-total-badge', count(total));
@@ -2907,10 +3038,36 @@ $('strip-session-reset')?.addEventListener('click',()=>{
   void refresh(false);
   if(auditOpen)void loadAudit(false);
 });
-$('requests-scope')?.addEventListener('change', event => { requestsScope = event.target.value || 'session'; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
-$('requests-model')?.addEventListener('change', event => { requestsModel = event.target.value || ''; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
-$('requests-role')?.addEventListener('change', event => { requestsRole = event.target.value || 'all'; requestsPage = 1; selectedRequestId = null; void loadRequestLogs(false); });
-$('requests-refresh-btn')?.addEventListener('click', () => { void loadRequestLogs(true); });
+for (const kind of ['scope', 'model', 'role']) {
+  const cfg = REQ_DD_CONFIG[kind];
+  const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
+  trigger?.addEventListener('click', () => openReqDropdownMenu(kind));
+  trigger?.addEventListener('keydown', event => {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      openReqDropdownMenu(kind);
+    }
+  });
+  menu?.addEventListener('keydown', event => {
+    const opts = [...menu.querySelectorAll('.req-dd-opt')];
+    const cur = opts.indexOf(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); closeReqDropdowns(true); return; }
+    if (event.key === 'ArrowDown') { event.preventDefault(); opts[(cur + 1 + opts.length) % opts.length]?.focus(); return; }
+    if (event.key === 'ArrowUp') { event.preventDefault(); opts[(cur - 1 + opts.length) % opts.length]?.focus(); return; }
+    if (event.key === 'Home') { event.preventDefault(); opts[0]?.focus(); return; }
+    if (event.key === 'End') { event.preventDefault(); opts.at(-1)?.focus(); return; }
+    if (event.key === 'Tab') { closeReqDropdowns(false); }
+  });
+}
+document.addEventListener('pointerdown', event => {
+  if (!openReqDropdown) return;
+  const cfg = REQ_DD_CONFIG[openReqDropdown];
+  const tEl = $(cfg.triggerId), mEl = $(cfg.menuId);
+  if (!tEl?.contains(event.target) && !mEl?.contains(event.target)) closeReqDropdowns(false);
+});
+window.addEventListener('resize', () => { if (openReqDropdown) positionReqDropdown(openReqDropdown); });
+window.addEventListener('scroll', () => { if (openReqDropdown) positionReqDropdown(openReqDropdown); }, true);
+$('requests-refresh-btn')?.addEventListener('click', () => { closeReqDropdowns(false); void loadRequestLogs(true); });
 $('requests-prev-btn')?.addEventListener('click', () => { if (requestsPage > 1) { requestsPage--; selectedRequestId = null; void loadRequestLogs(false); } });
 $('requests-next-btn')?.addEventListener('click', () => { if (requestsPage < (requestsData?.totalPages || 1)) { requestsPage++; selectedRequestId = null; void loadRequestLogs(false); } });
 $('requests-detail-close')?.addEventListener('click', () => { selectedRequestId = null; renderRequestsView(); });
