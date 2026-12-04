@@ -63,7 +63,7 @@ module.exports = function createHostSettings({
   let lastSig = '';
   let draggingChipId = null;
 
-  const navLabelText = () => (language?.language === 'zh-CN' ? 'AGY 仪表盘' : language?.language === 'zh-TW' ? 'AGY 儀表板' : 'AGY Dashboard');
+  const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
 
   function ensureGlobalStyle() {
     if (!doc?.head || doc.getElementById?.(STYLE_ID)) return;
