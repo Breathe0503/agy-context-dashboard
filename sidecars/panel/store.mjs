@@ -14,14 +14,18 @@ import {safeTaskUsage} from './task-usage.mjs';
 import {delegatedIds} from './delegation.mjs';
 import {classifyAgentRole} from './swarm.mjs';
 import {contextMetrics} from './context.mjs';
+import {QuotaSnapshotStore, maskAccountEmail, extractAccountPlanTag} from './quota-snapshots.mjs';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated').digest('hex');
 const BACKGROUND_RECHECK_MS=5*60*1000, BACKGROUND_MANUAL_COOLDOWN_MS=10*1000;
 const settledStatus=s=>/IDLE|DONE|COMPLETED|CANCELLED|CANCELED|STOPPED|FAILED|ERROR/.test(String(s||''));
 export class MetricsStore {
-  constructor(client = new AntigravityClient(), { history = new SessionHistory(), onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null, maxSessions = 32 } = {}) {
+  constructor(client = new AntigravityClient(), { history = new SessionHistory(), quotaSnapshots = undefined, onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null, maxSessions = 32 } = {}) {
     this.client = client; this.history = history; this.onTrajectory=onTrajectory; this.onBackgroundResult=onBackgroundResult; this.transcripts=transcripts; this.owns=owns; this.orchestratorSettings=orchestratorSettings;
+    this.quotaSnapshots = quotaSnapshots === undefined
+      ? new QuotaSnapshotStore({ directory: history?.directory ? dirname(history.directory) : null, owns: () => this.owned() })
+      : quotaSnapshots;
     this.maxSessions = Number.isInteger(maxSessions) && maxSessions > 0 ? maxSessions : 32;
     this.background=background===undefined?(typeof client.streamTrajectoryPage==='function'&&history.directory?new BackgroundStatistics({directory:join(dirname(history.directory),'collection-jobs'),owns:()=>this.owned(),onComplete:(...args)=>this.acceptBackground(...args)}):null):background;
     if(this.background&&client.reader)client.reader.isBackgroundManaged=id=>this.sessions.get(id)?.backgroundOnly===true;
@@ -53,6 +57,7 @@ export class MetricsStore {
   archivedCache = makeFoldCache({ maxEntries: 4, idleMs: 20_000 });
   archivedPending = new Map();
   identity = null;
+  accountLabel = null;
   serverPid = null;
   summaries = [];
   summariesAt = 0;
@@ -111,8 +116,10 @@ export class MetricsStore {
       if (!this.owned() || epoch !== this.epoch) throw new Error('后台已重新连接，请等待刷新');
       const email = user.userStatus?.email;
       const identity = email ? createHash('sha256').update(email).digest('hex') : null;
-      if (identity !== this.identity) { this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.client.resetTrajectories?.(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.summaries = []; this.summariesAt = 0;this.clearUsagePersistenceErrors(); }
+      const accountLabel = maskAccountEmail(email);
+      if (identity !== this.identity) { this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.client.resetTrajectories?.(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.accountLabel = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.summaries = []; this.summariesAt = 0;this.clearUsagePersistenceErrors(); }
       this.identity = identity;
+      this.accountLabel = accountLabel;
       this.accountCredits = extractAccountCredits(user?.userStatus);
       const modelConfigs = user?.userStatus?.cascadeModelConfigData?.clientModelConfigs;
       if (Array.isArray(modelConfigs) && this.client) {
@@ -127,6 +134,14 @@ export class MetricsStore {
       if (!this.owned() || epoch !== this.epoch || identity !== this.identity) throw new Error('后台已重新连接，请等待刷新');
       this.quota = quotaMetrics(response);
       this.quotaAt = Date.now();
+      if (identity && this.quotaSnapshots && this.quota?.length) {
+        void this.quotaSnapshots.save(identity, {
+          label: this.accountLabel,
+          groups: this.quota,
+          accountCredits: this.accountCredits,
+          quotaUpdatedAt: new Date(this.quotaAt).toISOString(),
+        }, { isCurrent: () => this.owned() && epoch === this.epoch && identity === this.identity }).catch(() => {});
+      }
     })().finally(() => { this.quotaPending = null; });
     return this.quotaPending;
   }
@@ -415,7 +430,7 @@ export class MetricsStore {
       const server = await this.client.discover();
       if (!this.owned()) throw new Error('后台已重新连接，请等待刷新');
       if (server.pid !== this.serverPid) {
-        this.epoch++; this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.identity = null; this.summaries = []; this.summariesAt = 0; this.serverPid = server.pid;this.clearUsagePersistenceErrors();
+        this.epoch++; this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.accountLabel = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.identity = null; this.summaries = []; this.summariesAt = 0; this.serverPid = server.pid;this.clearUsagePersistenceErrors();
       }
       if (quotaFetch !== false) {
         try { await this.refreshQuota(force || quotaRefresh); }
@@ -528,9 +543,33 @@ export class MetricsStore {
     if (ephemeralSwarmTitle && speed?.sessionMeta?.isSwarmMember && !speed.sessionMeta.swarmTitle) {
       speed = { ...speed, sessionMeta: { ...speed.sessionMeta, swarmTitle: ephemeralSwarmTitle } };
     }
+    const account = this.identity ? {
+      id: this.identity.slice(0, 12),
+      label: this.accountLabel,
+      planName: this.accountCredits?.planName || null,
+      tierName: this.accountCredits?.tierName || null,
+      planTag: extractAccountPlanTag(this.accountCredits),
+    } : null;
+    const accountQuotas = quotaFetch !== false && this.quotaSnapshots
+      ? await this.quotaSnapshots.list(
+          this.identity,
+          this.identity && this.quota?.length && this.quotaAt
+            ? {
+                label: this.accountLabel,
+                planName: this.accountCredits?.planName || null,
+                tierName: this.accountCredits?.tierName || null,
+                planTag: extractAccountPlanTag(this.accountCredits),
+                quotaUpdatedAt: new Date(this.quotaAt).toISOString(),
+                groups: this.quota,
+                accountCredits: this.accountCredits,
+              }
+            : null,
+        ).catch(() => [])
+      : [];
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
+      account, accountQuotas,
       groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: selectLatest === false ? [] : this.summaries,
       persistenceError: this.persistenceError,
       source: 'Antigravity local API',

@@ -374,6 +374,118 @@ const DRILLDOWN_GROUP_KEYS = {
 };
 const sanitizeDisplayPath = raw => String(raw || '').replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, '~');
 
+function formatRelativeAge(iso, now = Date.now()) {
+  const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return '—';
+  const diffMin = Math.max(0, Math.floor((now - ms) / 60000));
+  if (diffMin < 1) return '<1m';
+  if (diffMin < 60) return `${diffMin}m`;
+  const hrs = Math.floor(diffMin / 60);
+  if (hrs < 48) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+
+function renderAccountQuotas(account, accountQuotas, now) {
+  const badge = $('panel-account-badge');
+  if (badge) {
+    const parts = [account?.label, account?.planTag].filter(Boolean);
+    const labelText = parts.join(' · ');
+    hidden('panel-account-badge', !labelText);
+    if (labelText) {
+      if (badge.textContent !== labelText) badge.textContent = labelText;
+      const tip = [account?.label, account?.tierName || account?.planName].filter(Boolean).join(' · ');
+      setTip(badge, tip || labelText);
+    }
+  }
+  const wrap = $('panel-other-accounts');
+  if (!wrap) return;
+  const others = (Array.isArray(accountQuotas) ? accountQuotas : []).filter(a => a && !a.active && Array.isArray(a.groups) && a.groups.length > 0);
+  hidden('panel-other-accounts', !others.length);
+  if (!others.length) {
+    if (wrap.dataset.signature) { delete wrap.dataset.signature; $('other-accounts-body')?.replaceChildren(); }
+    return;
+  }
+  const minuteBucket = Math.floor(now / 60000);
+  const sig = JSON.stringify([language.language, minuteBucket, others]);
+  if (wrap.dataset.signature === sig) return;
+  wrap.dataset.signature = sig;
+  text('other-accounts-label', t('otherAccountsTitle'));
+  text('other-accounts-meta', t('otherAccountsCount', { n: smallCount(others.length) }));
+  const nodes = [];
+  const hint = document.createElement('div');
+  hint.className = 'breakdown-head';
+  hint.textContent = t('accountCachedHint');
+  nodes.push(hint);
+  for (const acct of others) {
+    const card = document.createElement('div');
+    card.className = 'other-acct-card';
+    const head = document.createElement('div');
+    head.className = 'other-acct-head';
+    const idWrap = document.createElement('span');
+    idWrap.className = 'other-acct-id';
+    const lbl = document.createElement('span');
+    lbl.className = 'other-acct-label';
+    lbl.textContent = acct.label || acct.id || '—';
+    idWrap.append(lbl);
+    if (acct.planTag) {
+      const tier = document.createElement('span');
+      tier.className = 'other-acct-tier';
+      tier.textContent = acct.planTag;
+      idWrap.append(tier);
+    }
+    const age = document.createElement('span');
+    age.className = 'other-acct-age';
+    age.textContent = t('accountUpdatedAgo', { age: formatRelativeAge(acct.quotaUpdatedAt, now) });
+    head.append(idWrap, age);
+    card.append(head);
+    for (const g of acct.groups) {
+      const row = document.createElement('div');
+      row.className = 'other-acct-row';
+      const gName = document.createElement('span');
+      gName.className = 'other-acct-gname';
+      gName.textContent = groupLabel(g);
+      const vals = document.createElement('span');
+      vals.className = 'other-acct-vals';
+      const wins = language.quotaWindows(g);
+      let anyExpired = false;
+      for (const w of wins) {
+        const b = g.windows?.[w];
+        const rem = language.quotaRemaining(b);
+        const resetMs = typeof b?.resetAt === 'string' ? Date.parse(b.resetAt) : NaN;
+        const expired = Number.isFinite(resetMs) && resetMs <= now;
+        if (expired) anyExpired = true;
+        const tag = w === '5h' ? '5h' : (language.quotaGroupKind(g) === 'gemini-argon' ? 'Argon' : t('weekShort'));
+        const span = document.createElement('span');
+        span.textContent = `${tag} ${b?.disabled ? t('unavailableQuota') : percent(rem)}`;
+        vals.append(span);
+      }
+      if (anyExpired) {
+        const exp = document.createElement('span');
+        exp.className = 'other-acct-expired';
+        exp.textContent = t('accountResetPassed');
+        vals.append(exp);
+      }
+      row.append(gName, vals);
+      card.append(row);
+    }
+    if (acct.accountCredits?.hasCredits) {
+      const pVal = acct.accountCredits.availablePromptCredits;
+      const fVal = acct.accountCredits.availableFlowCredits;
+      if (pVal !== null || fVal !== null) {
+        const cr = document.createElement('div');
+        cr.className = 'other-acct-row';
+        const k = document.createElement('span'); k.className = 'other-acct-gname'; k.textContent = t('creditsLabel');
+        const v = document.createElement('span'); v.className = 'other-acct-vals';
+        v.textContent = t('creditsBadge', { prompt: pVal !== null ? compact(pVal) : '—', flow: fVal !== null ? compact(fVal) : '—' });
+        cr.append(k, v);
+        card.append(cr);
+      }
+    }
+    nodes.push(card);
+  }
+  $('other-accounts-body')?.replaceChildren(...nodes);
+}
+
 function renderAccountCredits(credits) {
   const badge = $('account-credits-badge');
   if (!badge) return;
@@ -1653,6 +1765,7 @@ function render() {
   $('week-details').setAttribute('aria-label',t(isArgon?'argonWeek':'week'));
   renderQuota('5h','five',now); renderQuota('weekly','week',now);
   renderQuotaStrip(now);
+  renderAccountQuotas(snapshot.account || null, snapshot.accountQuotas || [], now);
   const sibWrap = $('panel-quota-siblings');
   if (sibWrap) {
     const siblings = group ? groups.filter(g => g.id !== group.id) : groups;
