@@ -277,18 +277,30 @@ export class MetricsStore {
       if(this.onTrajectory){try{const result=await this.onTrajectory(scope,id,raw,{isCurrent:current,guardKey:entry});if(current()&&result?.deferred!==true)this.setUsagePersistenceError('foreground:'+id,false);}catch{if(current())this.setUsagePersistenceError('foreground:'+id,true);}}
       if (!current()) throw new Error('后台已重新连接，请等待刷新');
       entry.collection=null;entry.lastSuccessAt=new Date().toISOString();
-      const fresh = trajectoryMetrics(raw, null, { orchestratorSettings });
       const summaryMeta = this.client.reader?.summaries?.[id]?.trajectoryMetadata
         || Object.entries(this.client.reader?.summaries || {}).find(([k]) => k.toLowerCase() === id)?.[1]?.trajectoryMetadata || null;
       const isSubagent = Boolean(summaryMeta?.parentConversationId || summaryMeta?.subagentSpec || (Number(summaryMeta?.nestingDepth) > 0));
       const isSidecar = Boolean(summaryMeta?.sourceMetadata?.sidecar);
+      const swarmInfo = await this.delegated.lookupSwarmMember(id, summaryMeta);
+      if (!current()) throw new Error('后台已重新连接，请等待刷新');
+      const isSwarmMember = Boolean(swarmInfo);
+      const swarmMember = swarmInfo?.member || null;
+      const ownerSwarm = swarmInfo?.isOwner && !isSubagent ? swarmInfo.swarm : null;
+      const fresh = trajectoryMetrics(raw, null, { orchestratorSettings, isSubagent, isSwarmMember });
       fresh.sessionMeta = {
-        agentRole: classifyAgentRole({ isRoot: !isSubagent, subagentSpec: summaryMeta?.subagentSpec, agentScript: summaryMeta?.agentScript, sourceMetadata: summaryMeta?.sourceMetadata }),
+        agentRole: swarmMember?.role || classifyAgentRole({ isRoot: !isSubagent, subagentSpec: summaryMeta?.subagentSpec, agentScript: summaryMeta?.agentScript, sourceMetadata: summaryMeta?.sourceMetadata }),
         isSubagent, isSidecar,
+        ...(isSwarmMember ? {
+          isSwarmMember: true,
+          ...(swarmMember?.name ? { swarmMemberName: swarmMember.name } : {}),
+          ...(swarmMember?.phase ? { swarmMemberPhase: swarmMember.phase } : {}),
+          ...(swarmMember?.workspaceMode ? { swarmWorkspaceMode: swarmMember.workspaceMode } : {}),
+        } : {}),
       };
       const task=this.delegated.tasks.get(id);
-      fresh.delegatedConversations=[...new Set([...delegatedIds(id,raw,this.client.reader?.summaries||{},task?.swarmMembers||null),...(entry.data?.delegatedConversations||[])])].slice(0,128);
-      fresh.taskUsage=this.delegated.request(scope,id,raw,{saved:entry.data?.taskUsage,knownIds:fresh.delegatedConversations,force,isCurrent:current});
+      const activeSwarm=ownerSwarm||task?.swarmMembers||null;
+      fresh.delegatedConversations=[...new Set([...delegatedIds(id,raw,this.client.reader?.summaries||{},activeSwarm),...(entry.data?.delegatedConversations||[])])].slice(0,128);
+      fresh.taskUsage=this.delegated.request(scope,id,raw,{saved:entry.data?.taskUsage,knownIds:fresh.delegatedConversations,force,isCurrent:current,swarmMembers:ownerSwarm});
       // Optional background I/O cannot delay or fail the core metrics request.
       try { if(this.transcripts)fresh.transcriptStats=this.transcripts.request(scope,id,raw); } catch {}
       // Composition is pure arithmetic over already-collected statistics; the
@@ -475,24 +487,46 @@ export class MetricsStore {
         speed = { ...speed, context: nextContext, contextComposition: nextComposition };
       }
     }
-    if (speed?.model && speed?.tokens && !speed.estimatedCost) {
-      const est = estimateModelsCost({
-        [speed.model]: {
-          uncached: speed.tokens.uncachedTokens ?? speed.counts?.input ?? 0,
-          cacheRead: speed.tokens.cachedTokens ?? speed.counts?.cacheRead ?? 0,
-          cacheWrite: speed.tokens.cacheWriteTokens ?? speed.counts?.cacheWrite ?? 0,
-          output: speed.tokens.outputTokens ?? speed.counts?.output ?? 0,
-          requests: speed.tokens.measuredRequests ?? speed.requests ?? 0,
-        },
-      }, { date: speed.lastActiveAt || undefined });
-      if (est.hasPriced) speed = { ...speed, estimatedCost: est };
+    const toCostBuckets = list => list.map(m => ({
+      model: m.model,
+      uncached: m.uncachedTokens ?? 0,
+      cacheRead: m.cachedTokens ?? 0,
+      cacheWrite: m.cacheWriteTokens ?? 0,
+      output: m.outputTokens ?? 0,
+      requests: m.requests ?? 0,
+    }));
+    if (speed && !speed.estimatedCost) {
+      const hasBreakdown = Array.isArray(speed.modelBreakdown) && speed.modelBreakdown.length > 0;
+      const est = hasBreakdown
+        ? estimateModelsCost(toCostBuckets(speed.modelBreakdown), { date: speed.lastActiveAt || undefined })
+        : (speed.model && speed.tokens ? estimateModelsCost({
+            [speed.model]: {
+              uncached: speed.tokens.uncachedTokens ?? speed.counts?.input ?? 0,
+              cacheRead: speed.tokens.cachedTokens ?? speed.counts?.cacheRead ?? 0,
+              cacheWrite: speed.tokens.cacheWriteTokens ?? speed.counts?.cacheWrite ?? 0,
+              output: speed.tokens.outputTokens ?? speed.counts?.output ?? 0,
+              requests: speed.tokens.measuredRequests ?? speed.requests ?? 0,
+            },
+          }, { date: speed.lastActiveAt || undefined }) : null);
+      if (est?.hasPriced) speed = { ...speed, estimatedCost: est };
     }
+    const targetId = (speed?.conversationId || conversationId || '').toLowerCase();
+    const ephemeralSwarmTitle = targetId ? this.delegated.swarmTitleFor(targetId) : null;
     if (speed?.taskUsage) {
-      const targetId = (speed.conversationId || conversationId || '').toLowerCase();
-      const swarmTitle = targetId ? this.delegated.tasks.get(targetId)?.swarmMembers?.title || null : null;
-      if (swarmTitle && !speed.taskUsage.swarmTitle) {
-        speed = { ...speed, taskUsage: { ...speed.taskUsage, swarmTitle } };
+      let nextTaskUsage = speed.taskUsage;
+      if (ephemeralSwarmTitle && !nextTaskUsage.swarmTitle) {
+        nextTaskUsage = { ...nextTaskUsage, swarmTitle: ephemeralSwarmTitle };
       }
+      if (!nextTaskUsage.estimatedCost && Array.isArray(nextTaskUsage.modelBreakdown) && nextTaskUsage.modelBreakdown.length > 0) {
+        const taskEst = estimateModelsCost(toCostBuckets(nextTaskUsage.modelBreakdown), { date: speed.lastActiveAt || undefined });
+        if (taskEst.hasPriced) nextTaskUsage = { ...nextTaskUsage, estimatedCost: taskEst };
+      }
+      if (nextTaskUsage !== speed.taskUsage) {
+        speed = { ...speed, taskUsage: nextTaskUsage };
+      }
+    }
+    if (ephemeralSwarmTitle && speed?.sessionMeta?.isSwarmMember && !speed.sessionMeta.swarmTitle) {
+      speed = { ...speed, sessionMeta: { ...speed.sessionMeta, swarmTitle: ephemeralSwarmTitle } };
     }
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),

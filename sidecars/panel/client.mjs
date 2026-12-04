@@ -6,8 +6,19 @@ import { platformPaths } from '../../compat/platform.mjs';
 import { discoverProcesses,httpLogPorts,readLogTail,probeLoopbackPort,isProcessAlive,resolveDaemonCredential,isRemoteHubCommand } from './discovery.mjs';
 import { TrajectoryJson } from './trajectory-json.mjs';
 import { TrajectoryReader } from './trajectory-reader.mjs';
+import { normalizeConversationId } from './delegation.mjs';
 
 const SERVICE = '/exa.language_server_pb.LanguageServerService/';
+const CONVERSATION_SERVICE = '/jetski.product.v1.ConversationService/';
+const LIST_CONVERSATIONS_PROJECTION = {
+  conversations: {
+    '*': {
+      id: 'conversationId',
+      conversationId: 'conversationId',
+      metadata: { parentConversationId: 'conversationId', rootConversationId: 'conversationId' },
+    },
+  },
+};
 const STREAM_STATE_PROJECTION = {
   update: {
     conversationId: 'scalar',
@@ -377,6 +388,63 @@ export class AntigravityClient {
       }
       throw error;
     }
+  }
+
+  /**
+   * Bounded fallback for Remote SSH or unindexed child discovery via
+   * /jetski.product.v1.ConversationService/ListConversations({ parentConversationId }).
+   */
+  async listChildConversations(parentConversationId, { timeoutMs = 4000, pageSize = 128 } = {}) {
+    const parent = normalizeConversationId(parentConversationId);
+    if (!parent) return [];
+    let server;
+    try { server = await this.discover(); } catch { return []; }
+    const data = JSON.stringify({ parentConversationId: parent, pageSize: Math.max(1, Math.min(128, pageSize)) });
+    return await new Promise(resolve => {
+      let settled = false;
+      const done = ids => { if (!settled) { settled = true; clearTimeout(deadline); resolve(ids); } };
+      const req = request({
+        hostname: '127.0.0.1',
+        port: server.port,
+        method: 'POST',
+        path: CONVERSATION_SERVICE + 'ListConversations',
+        agent: false,
+        headers: {
+          'Content-Type': 'application/json',
+          'Connect-Protocol-Version': '1',
+          'x-codeium-csrf-token': server.csrf,
+          'Content-Length': Buffer.byteLength(data),
+        },
+      }, res => {
+        if (res.statusCode !== 200) { res.resume(); done([]); return; }
+        const parser = new TrajectoryJson({ projection: LIST_CONVERSATIONS_PROJECTION, maxRetainedBytes: 256 * 1024 });
+        res.setEncoding('utf8');
+        res.on('error', () => done([]));
+        res.on('data', chunk => {
+          if (settled) return;
+          try { parser.write(chunk); } catch { try { req.destroy(); } catch {} done([]); }
+        });
+        res.on('end', () => {
+          if (settled) return;
+          try {
+            const parsed = parser.end();
+            const list = Array.isArray(parsed?.conversations) ? parsed.conversations : [];
+            const ids = [];
+            for (const item of list) {
+              const cid = normalizeConversationId(item?.id || item?.conversationId);
+              if (cid && cid !== parent && !ids.includes(cid)) ids.push(cid);
+              if (ids.length >= 128) break;
+            }
+            done(ids);
+          } catch { done([]); }
+        });
+      });
+      const deadline = setTimeout(() => { try { req.destroy(); } catch {} done([]); }, timeoutMs);
+      deadline.unref();
+      req.on('error', () => done([]));
+      req.setTimeout(timeoutMs, () => { try { req.destroy(); } catch {} done([]); });
+      req.end(data);
+    });
   }
 
   resetTrajectories(){this.reader.reset();}
