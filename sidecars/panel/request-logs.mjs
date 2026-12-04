@@ -8,6 +8,7 @@ import { classifyAgentRole } from './swarm.mjs';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha256 = value => createHash('sha256').update(String(value)).digest('hex');
+export const convHashFor = id => sha256(String(id || '').toLowerCase());
 
 const nonNegInt = value => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 const nonNegNum = value => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { MetricsStore } from './store.mjs';
 import { DesktopUsage, usageRecords, createUsageModelNormalizer } from './usage.mjs';
-import { buildConvLookup, enrichRequestRow, queryRowsInMemory, mergeSparseRequestRow } from './request-logs.mjs';
+import { buildConvLookup, convHashFor, enrichRequestRow, queryRowsInMemory, mergeSparseRequestRow } from './request-logs.mjs';
 import { SessionAuditService } from './audit.mjs';
 import { InsightsScanner } from './insights.mjs';
 import { trajectoryMetrics } from './metrics.mjs';
@@ -199,7 +198,7 @@ const requestLogs = async input => {
   if (targetCid) {
     try {
       const raw = await store.client.trajectory(targetCid, { force: input?.force === true, summaryTtlMs: 3000 });
-      const convHash = createHash('sha256').update(targetCid).digest('hex');
+      const convHash = convHashFor(targetCid);
       const convRole = convMap.get(convHash)?.role || null;
       liveRows = usageRecords(raw, targetCid, { role: convRole }).map(r => ({ ...r, convHash }));
     } catch {}
