@@ -42,6 +42,13 @@ module.exports = function installAgPulseInlineWidget() {
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onQuotaDisplayChanged();hostSettings?.sync();},
   });
   let compositionView=localGet('ag-pulse-composition-view')==='bar'?'bar':'list';
+  let quotaBarMode=localGet('ag-pulse-quota-bar-mode')==='used'?'used':'remaining';
+  const setQuotaBarMode=next=>{
+    const normalized=next==='used'?'used':'remaining';
+    if(quotaBarMode===normalized)return;
+    quotaBarMode=normalized;localSet('ag-pulse-quota-bar-mode',normalized);
+    for(const inst of instances)inst.onQuotaBarModeChanged?.();
+  };
   let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   const setCompositionView=next=>{
     const normalized=next==='bar'?'bar':'list';
@@ -148,6 +155,12 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-live-sessions',value?'true':'false'),
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onLiveSessionsChanged?.();hostSettings?.sync();},
   });
+  const storedQuotaForecast=localGet('ag-pulse-quota-forecast');
+  const quotaForecast=language.connectQuotaForecast({
+    initial:storedQuotaForecast==='true'?true:storedQuotaForecast==='false'?false:null,
+    cache:value=>localSet('ag-pulse-quota-forecast',value?'true':'false'),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onQuotaForecastChanged?.();hostSettings?.sync();},
+  });
   async function syncHostUiLocalizationState(){
     if(disposed||!hostI18n)return;
     const epoch=++hostI18nEpoch;
@@ -163,7 +176,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(!disposed&&epoch===hostI18nEpoch&&hostUiLocalization.enabled)hostI18n.setEnabled(true);
   }
   if(hostUiLocalization.enabled)void syncHostUiLocalizationState();
-  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
+  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);quotaForecast.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
   window.__agPulseOnPreferences=value=>{if(!disposed&&value&&!value.error){syncGuide(value);preferences.sync(value);hostSettings?.sync();}};
   const preferences=language.connectPreferences({
     read:async()=>{const value=await window.agPulseHost.getPreferences();syncGuide(value);return value;},
@@ -171,7 +184,7 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-language',value),changed:()=>{for(const inst of instances)inst.onLocaleChanged();hostSettings?.sync();},
   });
   hostSettings=typeof window.__agPulseHostSettingsFactory==='function'?window.__agPulseHostSettingsFactory({
-    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,
+    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,
     panelUrl:typeof window.__agPulsePanelUrl==='string'?window.__agPulsePanelUrl:'',
     version:typeof window.__agPulseVersion==='string'?window.__agPulseVersion:'',
     allowNested:window.__agPulseAllowNested===true,
@@ -186,184 +199,6 @@ module.exports = function installAgPulseInlineWidget() {
     for(const child of children)if(child)el.append(child);
     return el;
   };
-  const CAT_SCALE=30/34,CAT_GROUND=18;
-  const CAT_EYE=['hk','kk','kk'],CAT_BLINK=['kk'],CAT_SLEEP_EYE=['kkk'],CAT_NOSE=['ii'],CAT_BLUSH=['ii'];
-  const CAT_STAMP_INK={k:'eye',h:'hl',i:'pink'};
-  const CAT_IDLE_POSES=['upright','blink','tilting','tilted','tiltedBlink'];
-  const CAT_SPARKLE=[[0,-1],[-1,0],[1,0],[0,1]];
-  const CAT_BADGE=['.o........o.','o#o......o#o','oi#oooooo#io','o##########o','o##########o','o#####ii###o','o###wwww###o','.o########o.','..oooooooo..'];
-  const CAT_BADGE_INK={o:'outline','#':'body',i:'pink',w:'light'};
-  let cachedCatFrames=null;
-  function getCatFrames(){
-    if(cachedCatFrames)return cachedCatFrames;
-    const E=(cx,cy,rx,ry,c,opts={})=>({t:'e',cx,cy,rx,ry,c,rot:0,...opts});
-    const P=(pts,c)=>({t:'p',pts,c});
-    const L=(a,b,w,c,opts={})=>({t:'l',a,b,w,c,...opts});
-    const B=(a,b,over=false)=>({t:'b',a,b,c:'whisker',over});
-    const S=(x,y,rows)=>({t:'s',x,y,rows});
-    const bezier=(p0,p1,p2,p3,u1)=>{const u=1-u1,at=k=>u*u*u*p0[k]+3*u*u*u1*p1[k]+3*u*u1*u1*p2[k]+u1*u1*u1*p3[k];return [at(0),at(1)];};
-    const tail=(p0,p1,p2,p3,w,c,n=18)=>Array.from({length:n},(_,i)=>L(bezier(p0,p1,p2,p3,i/n),bezier(p0,p1,p2,p3,(i+1)/n),w*(1-(0.3*i)/n),i/n>0.74?'tip':c));
-    const shrink=(pts,f,dy)=>{const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length,cy=pts.reduce((s,p)=>s+p[1],0)/pts.length;return pts.map(([x,y])=>[cx+(x-cx)*f,cy+(y-cy)*f+dy]);};
-    const xform=(items,move,angle=0)=>items.map(it=>{
-      if(it.t==='e'){const [cx,cy]=move([it.cx,it.cy]);return {...it,cx,cy,rot:it.rot+angle};}
-      if(it.t==='p')return {...it,pts:it.pts.map(move)};
-      if(it.t==='s'){const [x,y]=move([it.x,it.y]);return {...it,x,y};}
-      return {...it,a:move(it.a),b:move(it.b)};
-    });
-    const translate=(items,dx)=>xform(items,([x,y])=>[x+dx,y]);
-    const rotate=(items,angle,[px,py])=>{if(!angle)return items;const c=Math.cos(angle),s=Math.sin(angle);return xform(items,([x,y])=>[px+(x-px)*c-(y-py)*s,py+(x-px)*s+(y-py)*c],angle);};
-    const face=(hy,eyes)=>{
-      const earL=[[-8.8,hy-1.3],[-3.2,hy-5.4],[-8.4,hy-10.8]],earR=earL.map(([x,y])=>[-x,y]);
-      const eye=eyes==='open'?CAT_EYE:eyes==='sleep'?CAT_SLEEP_EYE:CAT_BLINK;
-      return {
-        shapes:[P(earL,'body'),P(earR,'body'),P(shrink(earL,0.5,0.5),'pink'),P(shrink(earR,0.5,0.5),'pink'),E(0,hy,9.2,7.2,'body'),E(0,hy+3.8,4.3,2.8,'light',{over:true})],
-        overlays:[S(-3.7,hy+0.6,eye),S(3.7,hy+0.6,eye),S(0,hy+2.9,CAT_NOSE),S(-6.2,hy+3.3,CAT_BLUSH),S(6.2,hy+3.3,CAT_BLUSH),B([-9.4,hy+3.2],[-13.4,hy+2.2]),B([-9.4,hy+4.4],[-13.4,hy+5.2]),B([9.4,hy+3.2],[13.4,hy+2.2]),B([9.4,hy+4.4],[13.4,hy+5.2])],
-      };
-    };
-    const sitting=(tilt,eyes)=>{
-      const head=face(-3.4,eyes);
-      return {box:[-15,-16,16,18],shapes:[...tail([5,16.4],[12.5,17],[13.8,8],[10.6,3.4],2.7,'body'),E(-5.9,14.6,4.4,3.5,'body'),E(5.9,14.6,4.4,3.5,'body'),E(0,10.4,7.3,7.6,'body'),E(5.6,12.4,1.7,4.4,'shade',{over:true}),E(0,9.6,4,5.6,'light',{over:true}),E(-2.6,16.8,2.1,1.3,'light'),E(2.6,16.8,2.1,1.3,'light'),...rotate(head.shapes,tilt,[0,4])],overlays:rotate(head.overlays,tilt,[0,4])};
-    };
-    const sleeping=(breath,k)=>{
-      const head=face(5.8-breath/k,'sleep');
-      return {box:[-18,-16,17,18],shapes:[E(9.6,13.4,4.8,4.6+breath*0.3,'body'),E(2.5,13.2,10.5,5+breath*0.4,'body'),E(11.4,14,2,3.2,'shade',{over:true}),...tail([13,16.4],[14,18.6],[3,18.8],[-7,17.4],2.4,'shade'),...translate(head.shapes,-3.5)],overlays:translate(head.overlays,-3.5)};
-    };
-    const footPos=(phase,beta,stride,lift)=>{const p=((phase%1)+1)%1;if(p<beta)return [stride/2-(p/beta)*stride,0];const u=(p-beta)/(1-beta);return [-stride/2+u*stride,-lift*Math.sin(Math.PI*u)];};
-    const side=(phase,run,k)=>{
-      const tau=Math.PI*2,q=v=>Math.round(v*k)/k,flex=run?Math.cos(tau*phase):0;
-      const hipX=q(-6-0.6*flex),shX=q(5+0.6*flex),air=run?Math.max(0,Math.sin(tau*(phase-0.05))):0;
-      const bob=run?0:Math.cos(2*tau*phase)<-0.3?1/k:0,by=q((run?8.4:7)-air)+bob;
-      const pitch=run?Math.sin(tau*phase):0,arch=run?Math.max(0,-flex):0,hipY=q(by+1.3*pitch),shY=q(by-1.3*pitch);
-      const legs=run?[[false,false,0],[true,false,0.5],[false,true,0.1],[true,true,0.6]]:[[false,false,0],[true,false,0.25],[false,true,0.5],[true,true,0.75]];
-      const beta=run?0.38:0.62,stride=run?10:6;
-      const legShapes=([front,near,off])=>{
-        const [fx,fy]=footPos(phase+off,beta,stride,run?3.4:front?3.6:1.8),x=front?shX:hipX;
-        const joint=[x,(front?shY:hipY)+2],foot=[x+fx,17.3+fy];
-        const bend=Math.max(0,17.3-joint[1]-Math.hypot(foot[0]-joint[0],foot[1]-joint[1]))*0.9+0.3;
-        const knee=[(joint[0]+foot[0])/2+(front?bend:-bend),(joint[1]+foot[1])/2],c=near?'body':'shade';
-        return [L(joint,knee,2.7,c),L(knee,foot,2.3,c,{edge:near}),E(foot[0]+0.4,foot[1],1.5,0.9,near?'light':'shade',{edge:near})];
-      };
-      const mid=(hipX+shX)/2,half=(shX-hipX)/2,backY=q((hipY+shY)/2-1.6*arch),sw=Math.sin(tau*phase),base=[hipX-3.2,hipY-1.2];
-      const tailShapes=run?tail(base,[hipX-8,hipY-1.5],[hipX-12,hipY-3+sw],[hipX-15.5,hipY-5.5+sw],2.5,'body'):tail(base,[hipX-7.5,by-3],[hipX-8.5+sw*1.2,by-12],[hipX-4.8+sw*1.2,by-14],2.5,'body');
-      const hx=q(shX+4.8+(run?1:0)),hy=q(shY-6.6+(run?1.8:0)),back=run?[-1.6,1.4]:[0,0];
-      const earB=[[hx-5.6,hy-1.8],[hx-1.6,hy-4.6],[hx-4.8+back[0],hy-9.8+back[1]]],earF=[[hx+0.6,hy-4.8],[hx+5.2,hy-2.2],[hx+3.4+back[0],hy-9.6+back[1]]];
-      return {
-        box:[-26,-12,22,18],
-        shapes:[...legs.filter(l=>!l[1]).flatMap(legShapes),...tailShapes,E(hipX-0.5,hipY+0.4,4,4,'body'),E(mid,backY,half+3.4-arch,3.9+0.6*arch,'body'),E(shX+0.8,shY+0.2,4,4.3,'body'),E(mid+1,backY+3+0.6*arch,half,1.3,'light',{over:true}),E(shX+2.6,shY+1.4,2.2,3,'light',{over:true}),...legs.filter(l=>l[1]).flatMap(legShapes),P(earB,'body'),P(earF,'body'),P(shrink(earB,0.5,0.5),'pink'),P(shrink(earF,0.5,0.5),'pink'),E(hx,hy,6.2,5.3,'body'),E(hx+1.7,hy+2.2,3.1,2,'light',{over:true})],
-        overlays:[S(hx-1.2,hy-0.4,CAT_EYE),S(hx+3.3,hy-0.4,CAT_EYE),S(hx+2,hy+1.8,CAT_NOSE),S(hx-3.7,hy+1.8,CAT_BLUSH),B([hx+5.8,hy+1.6],[hx+10,hy+0.8]),B([hx+5.8,hy+2.6],[hx+10,hy+3.4]),...(run?[B([hx-6.8,hy-0.4],[hx-9.8,hy-1.8],true),B([hx-6.8,hy+0.6],[hx-10,hy-0.2],true)]:[B([hx-5.8,hy+1.6],[hx-9.6,hy+0.8]),B([hx-5.8,hy+2.6],[hx-9.6,hy+3.4])])],
-      };
-    };
-    const hit=(s,x,y)=>{
-      if(s.t==='e'){let dx=x-s.cx,dy=y-s.cy;if(s.rot){const c=Math.cos(-s.rot),n=Math.sin(-s.rot);[dx,dy]=[dx*c-dy*n,dx*n+dy*c];}return (dx/s.rx)**2+(dy/s.ry)**2<=1;}
-      if(s.t==='p'){let inside=false;for(let i=0,j=s.pts.length-1;i<s.pts.length;j=i++){const [xi,yi]=s.pts[i],[xj,yj]=s.pts[j];if((yi>y)!==(yj>y)&&x<((xj-xi)*(y-yi))/(yj-yi)+xi)inside=!inside;}return inside;}
-      const [ax,ay]=s.a,[bx,by]=s.b,vx=bx-ax,vy=by-ay,u=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1)));
-      return Math.hypot(x-ax-u*vx,y-ay-u*vy)<=s.w/2;
-    };
-    const raster=(scene,k)=>{
-      const [x0,y0,x1,y1]=scene.box,i0=Math.floor(x0*k),j0=Math.floor(y0*k),w=Math.ceil(x1*k)-i0,h=Math.ceil(y1*k)-j0;
-      const cells=new Array(w*h).fill(null),edges=new Array(w*h).fill(false);
-      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-        const x=(i0+i+0.5)/k,y=(j0+j+0.5)/k;let c=null,edge=false;
-        for(const s of scene.shapes)if((!s.over||c)&&hit(s,x,y)){c=s.c;edge=!!s.edge;}
-        cells[j*w+i]=c;edges[j*w+i]=edge;
-      }
-      const out=cells.slice();
-      for(let j=0;j<h;j++)for(let i=0;i<w;i++){if(!edges[j*w+i])continue;for(const n of [i-1,i+1])if(n>=0&&n<w&&cells[j*w+n]&&!edges[j*w+n])out[j*w+n]='outline';}
-      for(let j=0;j<h;j++)for(let i=0;i<w;i++){if(cells[j*w+i])continue;if([[1,0],[-1,0],[0,1],[0,-1]].some(([di,dj])=>{const ni=i+di,nj=j+dj;return ni>=0&&nj>=0&&ni<w&&nj<h&&cells[nj*w+ni];}))out[j*w+i]='outline';}
-      const put=(ci,cj,c,onlyEmpty)=>{const i=ci-i0,j=cj-j0;if(i<0||j<0||i>=w||j>=h||(onlyEmpty&&cells[j*w+i]))return;out[j*w+i]=c;};
-      for(const o of scene.overlays){
-        if(o.t==='s'){const left=Math.round(o.x*k-o.rows[0].length/2),top=Math.round(o.y*k-o.rows.length/2);o.rows.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch!=='.')put(left+c,top+r,CAT_STAMP_INK[ch],false);}));continue;}
-        let ax=Math.floor(o.a[0]*k),ay=Math.floor(o.a[1]*k);const bx=Math.floor(o.b[0]*k),by=Math.floor(o.b[1]*k);
-        const dx=Math.abs(bx-ax),dy=-Math.abs(by-ay),sx=ax<bx?1:-1,sy=ay<by?1:-1;let err=dx+dy;
-        for(;;){put(ax,ay,o.c,!o.over);if(ax===bx&&ay===by)break;const e2=2*err;if(e2>=dy){err+=dy;ax+=sx;}if(e2<=dx){err+=dx;ay+=sy;}}
-      }
-      return {i0,j0,w,h,cells:out};
-    };
-    const k=CAT_SCALE;
-    cachedCatFrames={
-      walk:Array.from({length:8},(_,i)=>raster(side(i/8,false,k),k)),
-      gallop:Array.from({length:6},(_,i)=>raster(side(i/6,true,k),k)),
-      idle:{upright:raster(sitting(0,'open'),k),blink:raster(sitting(0,'blink'),k),tilting:raster(sitting(-0.16,'open'),k),tilted:raster(sitting(-0.3,'open'),k),tiltedBlink:raster(sitting(-0.3,'blink'),k)},
-      sleep:[raster(sleeping(0,k),k),raster(sleeping(1,k),k)],
-    };
-    return cachedCatFrames;
-  }
-  function catPathNodes(frame,x,y){
-    const ground=Math.round(CAT_GROUND*CAT_SCALE),paths=new Map();
-    for(let j=0;j<frame.h;j++)for(let i=0;i<frame.w;){
-      const ink=frame.cells[j*frame.w+i];if(!ink){i++;continue;}
-      let n=1;while(i+n<frame.w&&frame.cells[j*frame.w+i+n]===ink)n++;
-      paths.set(ink,`${paths.get(ink)||''}M${x+frame.i0+i} ${y+frame.j0+j-ground}h${n}v1h${-n}z`);i+=n;
-    }
-    return [...paths].map(([ink,d])=>svgEl('path',{class:`dashboard-cat-${ink}`,d}));
-  }
-  function updateCatBadge(svgNode,mood){
-    if(!svgNode||svgNode._renderKey===mood)return;
-    svgNode._renderKey=mood;
-    if(!svgNode._catRoot){
-      const cells=CAT_BADGE.flatMap((row,y)=>[...row].flatMap((ink,x)=>ink==='.'?[]:[{x:x+2,y:y+1,ink}]));
-      const groups=Object.entries(CAT_BADGE_INK).map(([ink,name])=>svgEl('g',{class:`dashboard-cat-${name}`},cells.filter(c=>c.ink===ink).map(c=>svgEl('rect',{x:c.x,y:c.y,width:1,height:1}))));
-      const eyes=svgEl('g',{class:'dashboard-cat-eye dashboard-cat-badge-eyes'},[svgEl('rect',{x:5,y:5,width:1,height:2}),svgEl('rect',{x:10,y:5,width:1,height:2})]);
-      const g=svgEl('g',{class:`dashboard-cat cat-mood-${mood}`},[...groups,eyes]);
-      svgNode._catRoot=g;svgNode.replaceChildren(g);return;
-    }
-    svgNode._catRoot.setAttribute('class',`dashboard-cat cat-mood-${mood}`);
-  }
-  function updateSpeedTrail(svgNode,samples,mood,stride){
-    if(!svgNode)return;
-    const strideCss=`${stride.toFixed(2)}s`,key=`${mood}|${strideCss}|${samples.join(',')}`;
-    if(svgNode._renderKey===key)return;
-    svgNode._renderKey=key;
-    svgNode.style.setProperty('--clawd-stride',strideCss);
-    const W=140,H=54,TOP=22,END=W-18,snap=v=>Math.round(v/2)*2;
-    let line='',start=0,peakY=null,endX=END-4,endY=H-2;
-    if(samples.length){
-      const max=Math.max(...samples)*1.04,min=Math.min(...samples)*0.82,slots=Math.max(samples.length,12),last=samples.length-1;
-      const x=idx=>snap(END-((last-idx)*END)/(slots-1)),y=val=>snap(TOP+(H-TOP-3)*(1-(val-min)/(max-min||1)));
-      start=Math.max(0,snap(x(0)-END/(slots-1)));
-      line=`M${start} ${y(samples[0])}`;
-      samples.forEach((v,idx)=>{if(idx)line+=`H${x(idx)}V${y(v)}`;});
-      endY=y(samples[last]);line+=`H${W-4}`;
-      if(samples.length>1)peakY=y(Math.max(...samples));
-    }
-    const defs=svgEl('defs',{},[svgEl('linearGradient',{id:'ag-pulse-prism',x1:0,x2:1,y1:0,y2:0},[
-      svgEl('stop',{offset:'0',class:'speed-stop-start'}),svgEl('stop',{offset:'0.55',class:'speed-stop-mid'}),
-      svgEl('stop',{offset:'1',class:'speed-stop-end'}),
-    ])]);
-    const catY=endY-1,frames=getCatFrames(),catChildren=[];
-    if(mood==='dash'){
-      catChildren.push(svgEl('g',{class:'dashboard-clawd-streaks'},[catY-15,catY-11,catY-7].map((sy,idx)=>{
-        const ln=svgEl('line',{x1:endX-22,x2:endX-(22+[10,14,8][idx]),y1:sy,y2:sy});
-        ln.style.animationDelay=`${-idx*0.15}s`;return ln;
-      })));
-    }
-    if(mood==='sleep'){
-      for(const idx of [0,1]){
-        const sp=svgEl('g',{class:`dashboard-cat-sparkle cat-tone-${idx?'pink':'cyan'}`},[
-          ...CAT_SPARKLE.map(([dx,dy])=>svgEl('rect',{x:endX+7+dx,y:catY-20+dy,width:1,height:1})),
-          svgEl('rect',{class:'dashboard-cat-sparkle-core',x:endX+7,y:catY-20,width:1,height:1}),
-        ]);
-        sp.style.animationDelay=`${-idx*1.3}s`;catChildren.push(sp);
-      }
-    }
-    if(mood==='idle'){
-      for(const pose of CAT_IDLE_POSES)catChildren.push(svgEl('g',{class:`dashboard-cat-frame cat-pose-${pose}`},catPathNodes(frames.idle[pose],endX,catY)));
-    }else{
-      const gait=mood==='sleep'?frames.sleep:mood==='dash'?frames.gallop:frames.walk;
-      gait.forEach((f,idx)=>{
-        const g=svgEl('g',{class:`dashboard-cat-frame${idx===0?' cat-first':''}`},catPathNodes(f,endX,catY));
-        g.style.animationDelay=`calc(var(--cat-cycle) * ${(idx/gait.length-1).toFixed(4)})`;catChildren.push(g);
-      });
-    }
-    svgNode.replaceChildren(
-      defs,
-      svgEl('line',{class:'dashboard-speed-base',x1:0,x2:W,y1:H-0.5,y2:H-0.5}),
-      peakY!==null?svgEl('line',{class:'dashboard-speed-peak',x1:0,x2:W,y1:peakY,y2:peakY}):null,
-      line?svgEl('path',{class:'dashboard-speed-area',d:`${line}V${H}H${start}Z`}):null,
-      line?svgEl('path',{class:'dashboard-speed-line',d:line}):null,
-      svgEl('g',{class:`dashboard-cat cat-mood-${mood}`},catChildren),
-    );
-  }
   // Minimal style: a neutral pulse glyph and a single-accent sparkline. Clearing
   // _catRoot makes the cat badge rebuild itself if the user switches back.
   function updateMinimalBadge(svgNode){
@@ -713,8 +548,7 @@ module.exports = function installAgPulseInlineWidget() {
     queueMicrotask(()=>{if(!disposed&&!instDisposed)refresh();});return true;
   }
   function paintSpeed(samples,mood,stride,live){
-    if(speedStyle.style==='cat'){updateCatBadge($('strip-cat-badge'),mood);updateCatBadge($('card-cat-badge'),'idle');updateSpeedTrail($('speed-trail'),samples,mood,stride);}
-    else if(speedStyle.style==='bolt'){updateBoltBadge($('strip-cat-badge'),live);updateBoltBadge($('card-cat-badge'),live);updateBoltTrail($('speed-trail'),samples,live);}
+    if(speedStyle.style==='bolt'){updateBoltBadge($('strip-cat-badge'),live);updateBoltBadge($('card-cat-badge'),live);updateBoltTrail($('speed-trail'),samples,live);}
     else{updateMinimalBadge($('strip-cat-badge'));updateMinimalBadge($('card-cat-badge'));updateMinimalTrail($('speed-trail'),samples,live);}
   }
   function localize(){
@@ -723,8 +557,8 @@ module.exports = function installAgPulseInlineWidget() {
     for(const e of root.querySelectorAll('[data-i18n-aria]:not([data-card=cache]):not([data-card=quota])'))attribute(e,'aria-label',t(e.dataset.i18nAria));
     for(const e of root.querySelectorAll('[data-i18n-aria][title]:not([data-card])'))attribute(e,'title',t(e.dataset.i18nAria));
     for(const button of root.querySelectorAll('[data-language-choice]')){attribute(button,'aria-pressed',button.dataset.languageChoice===language.language);attribute(button,'data-save-failed',preferences.error);attribute(button,'title',preferences.error?t('languageSaveFailed'):(button.getAttribute('aria-label')||button.textContent));}
-    text('language-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):'');
-    text('settings-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):'');
+    text('language-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):'');
+    text('settings-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):'');
     const toggleBtn=$('strip-toggle');
     if(toggleBtn){
       const minimal=stripMode.mode==='minimal',labelText=t(minimal?'stripExpand':'stripCollapse'),failed=stripMode.error;
@@ -750,10 +584,11 @@ module.exports = function installAgPulseInlineWidget() {
     }
     attribute(node,'data-visual-style',barVisualStyle.style);
     attribute(node,'data-strip-mode',stripMode.mode);
-    for(const button of root.querySelectorAll('[data-speed-style-choice]')){const value=button.dataset.speedStyleChoice,name=t(value==='cat'?'styleCat':value==='bolt'?'styleBolt':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;attribute(button,'aria-label',name);attribute(button,'title',failed?`${name} · ${t('styleSaveFailed')}`:name);attribute(button,'aria-pressed',speedStyle.style===value);attribute(button,'data-save-failed',failed);}
+    for(const button of root.querySelectorAll('[data-speed-style-choice]')){const value=button.dataset.speedStyleChoice,name=t(value==='bolt'?'styleBolt':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;attribute(button,'aria-label',name);attribute(button,'title',failed?`${name} · ${t('styleSaveFailed')}`:name);attribute(button,'aria-pressed',speedStyle.style===value);attribute(button,'data-save-failed',failed);}
     for(const button of root.querySelectorAll('[data-quota-display-choice]')){const value=button.dataset.quotaDisplayChoice,name=t(value==='both'?'quotaDisplayBoth':value==='auto'?'quotaDisplayAuto':value==='weekly'?'quotaDisplayWeekly':'quotaDisplayCompact'),failed=quotaDisplay.error&&quotaDisplay.value===value;attribute(button,'aria-label',name);attribute(button,'title',failed?`${name} · ${t('quotaDisplaySaveFailed')}`:name);attribute(button,'aria-pressed',quotaDisplay.value===value);attribute(button,'data-save-failed',failed);}
     for(const button of root.querySelectorAll('[data-composition-view]')){attribute(button,'aria-pressed',button.dataset.compositionView===compositionView);}
     for(const button of root.querySelectorAll('[data-composition-value-mode]')){attribute(button,'aria-pressed',button.dataset.compositionValueMode===compositionValueMode);}
+    for(const button of root.querySelectorAll('[data-quota-bar-mode]')){attribute(button,'aria-pressed',button.dataset.quotaBarMode===quotaBarMode);}
     const hostI18nHint=t('hostUiLocalizationHint');
     const hostLabelEl=$('host-i18n-label');
     if(hostLabelEl)attribute(hostLabelEl,'title',hostI18nHint);
@@ -1746,7 +1581,7 @@ module.exports = function installAgPulseInlineWidget() {
       <button class="chip" data-card="quota" data-i18n-aria="quotaRingTitle" aria-controls="quota-card" aria-expanded="false"><svg class="quota-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-track" cx="10" cy="10" r="8"/><circle class="ring-arc" id="quota-ring-arc" cx="10" cy="10" r="8" transform="rotate(-90 10 10)"/></svg><span class="quota-text" id="quota-text">—</span></button>
       <button class="chip" data-card="context" data-i18n-aria="context" aria-controls="context-card" aria-expanded="false"><span class="context-ring" id="context-ring" aria-hidden="true"></span><span class="context-label" data-i18n="contextShort">Ctx</span><strong id="context-percent">—</strong><span class="context-rounds dim" id="context-rounds" hidden></span></button>
     </div><section class="card" id="speed-card" role="region" data-i18n-aria="session" aria-label="Session statistics" hidden>
-      <div class="heading speed-hero" id="speed-hero"><div class="speed-hero-main"><div class="speed-hero-label"><svg class="cat-badge" id="card-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span data-i18n="latestSpeed">${t('latestSpeed')}</span></div><div class="speed-hero-rate-wrap"><div class="speed-hero-rate"><strong id="latest-rate">—</strong><span class="speed-unit" id="latest-unit">tok/s</span></div><div class="speed-hero-sub" id="latest-sub" hidden></div></div></div><svg class="dashboard-speed-trail" id="speed-trail" viewBox="0 0 140 54" aria-hidden="true"></svg><div class="style-toggle" role="group" data-i18n-aria="speedStyle"><button type="button" class="style-toggle-button" id="speed-style-minimal" data-speed-style-choice="minimal"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-pulse-icon" d="M1 5h3l2-4 3 8 2-4h4"/></svg></button><button type="button" class="style-toggle-button" id="speed-style-bolt" data-speed-style-choice="bolt"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-bolt-icon" d="M9.5 0.3 4.2 5.4h3.5L6.5 9.7 11.8 4.6H8.3Z"/></svg></button><button type="button" class="style-toggle-button" id="speed-style-cat" data-speed-style-choice="cat"><svg class="cat-badge" id="style-cat-icon" viewBox="0 0 16 10" aria-hidden="true"></svg></button></div></div>
+      <div class="heading speed-hero" id="speed-hero"><div class="speed-hero-main"><div class="speed-hero-label"><svg class="cat-badge" id="card-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span data-i18n="latestSpeed">${t('latestSpeed')}</span></div><div class="speed-hero-rate-wrap"><div class="speed-hero-rate"><strong id="latest-rate">—</strong><span class="speed-unit" id="latest-unit">tok/s</span></div><div class="speed-hero-sub" id="latest-sub" hidden></div></div></div><svg class="dashboard-speed-trail" id="speed-trail" viewBox="0 0 140 54" aria-hidden="true"></svg><div class="style-toggle" role="group" data-i18n-aria="speedStyle"><button type="button" class="style-toggle-button" id="speed-style-minimal" data-speed-style-choice="minimal"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-pulse-icon" d="M1 5h3l2-4 3 8 2-4h4"/></svg></button><button type="button" class="style-toggle-button" id="speed-style-bolt" data-speed-style-choice="bolt"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-bolt-icon" d="M9.5 0.3 4.2 5.4h3.5L6.5 9.7 11.8 4.6H8.3Z"/></svg></button></div></div>
       <dl class="stats-grid speed-stats"><div id="session-speed-cell"><dt data-i18n="sessionAvg">${t('sessionAvg')}</dt><dd><strong id="session-rate">—</strong><span class="speed-unit" id="session-unit"> tok/s</span></dd></div><div id="e2e-speed-cell"><dt data-i18n="e2eSpeed">${t('e2eSpeed')}</dt><dd><strong id="e2e-rate">—</strong><span class="speed-unit" id="e2e-unit"> tok/s</span></dd></div><div id="ttft-cell"><dt data-i18n="ttftShort">${t('ttftShort')}</dt><dd><strong id="ttft">—</strong><span class="speed-unit" id="ttft-unit"></span><span class="ttft-latest" id="ttft-latest"></span></dd></div><div id="peak-speed-cell"><dt data-i18n="peakSpeed">${t('peakSpeed')}</dt><dd><strong id="peak-rate">—</strong><span class="speed-unit" id="peak-unit"> tok/s</span></dd></div></dl>
       <div class="speed-meta" id="speed-meta"><span id="speed-times">—</span><span id="tokens">—</span></div>
       <div class="speed-foot" id="speed-foot"><span id="speed-basis-tag"></span><span id="samples">—</span></div>
@@ -1756,7 +1591,7 @@ module.exports = function installAgPulseInlineWidget() {
       <details class="breakdown-details" id="orchestrator-breakdown" hidden><summary><span id="orch-phase-label"></span><strong class="breakdown-meta" id="orch-phase-meta"></strong></summary><div class="breakdown-body" id="orch-phase-body"></div></details>
       <details class="breakdown-details" id="orchestration-breakdown" hidden><summary><span id="orch-summary-label"></span><strong class="breakdown-meta" id="orch-summary-meta"></strong></summary><div class="breakdown-body" id="orch-body"></div></details>
     </section><section class="card quota-card" id="quota-card" role="region" data-i18n-aria="quotaRingTitle" hidden>
-      <div class="heading quota-hero"><div class="quota-spotlight-head" id="active-quota-group"><i class="spot-dot" id="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="active-group-name">—</strong></div><div class="quota-actions"><span class="refresh quota-spinner" id="quota-spinner" role="status" data-i18n-aria="refreshing" aria-label="Refreshing…" aria-busy="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 6a5.1 5.1 0 1 0 .1 4M12.8 2.5V6H9.2"/></svg></span><span class="pace-badge" id="quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="quota-pace-text"></span></span></div></div>
+      <div class="heading quota-hero"><div class="quota-spotlight-head" id="active-quota-group"><i class="spot-dot" id="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="active-group-name">—</strong></div><div class="quota-actions"><span class="refresh quota-spinner" id="quota-spinner" role="status" data-i18n-aria="refreshing" aria-label="Refreshing…" aria-busy="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 6a5.1 5.1 0 1 0 .1 4M12.8 2.5V6H9.2"/></svg></span><div class="composition-toggle" id="quota-bar-mode-toggle" role="group" data-i18n-aria="quotaBarMode"><button type="button" class="composition-toggle-btn" data-quota-bar-mode="remaining" data-i18n="quotaBarRemaining">${t('quotaBarRemaining')}</button><button type="button" class="composition-toggle-btn" data-quota-bar-mode="used" data-i18n="quotaBarUsed">${t('quotaBarUsed')}</button></div><span class="pace-badge" id="quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="quota-pace-text"></span></span></div></div>
       <div class="quota-details">${['five','week'].map(name=>`<section class="quota-section" id="${name}-quota-section" data-i18n-aria="${name}" aria-label="${t(name)}"><div class="quota-row-top"><span class="quota-name">${svg(name)}<span id="${name}-quota-title" data-i18n="${name}">${t(name)}</span></span><span class="quota-meta"><span class="reset" id="${name}-countdown">—</span></span><strong id="${name}-balance">—</strong></div><div class="track quota-track" role="progressbar" data-i18n-aria="${name}" id="${name}-track"><i class="track-actual" id="${name}-fill"></i></div><div class="quota-forecast" id="${name}-forecast" hidden><span class="forecast-main" id="${name}-forecast-text"></span><span class="usage-hint" id="${name}-usage" hidden></span></div><p class="footnote" id="${name}-note" hidden></p></section>`).join('')}</div>
       <p class="footnote quota-error" id="quota-error" hidden></p>
       <div class="quota-siblings" id="quota-siblings" hidden></div>
@@ -1776,7 +1611,7 @@ module.exports = function installAgPulseInlineWidget() {
     </section>`);
     if(targetPlacement==='topbar')targetParent.append(node);
     else targetParent.insertBefore(node,targetAnchor.nextSibling);
-    attribute(node,'data-speed-style',speedStyle.style);paintSpeed([],'idle',0.36,false);updateCatBadge($('style-cat-icon'),'idle');
+    attribute(node,'data-speed-style',speedStyle.style);paintSpeed([],'idle',0.36,false);
     for(const cardId of ['speed-card','cache-card','context-card']){const card=$(cardId);if(!card)continue;const note=document.createElement('div');note.className='scope-note';note.dataset.i18n='subagentStats';card.querySelector('.heading').after(note);}
     for(const cardId of ['speed-card','cache-card','context-card']){
       const card=$(cardId);if(!card)continue;
@@ -1868,6 +1703,7 @@ module.exports = function installAgPulseInlineWidget() {
     for(const button of root.querySelectorAll('[data-speed-style-choice]'))button.addEventListener('click',()=>void speedStyle.choose(button.dataset.speedStyleChoice));
     for(const button of root.querySelectorAll('[data-composition-view]'))button.addEventListener('click',()=>setCompositionView(button.dataset.compositionView));
     for(const button of root.querySelectorAll('[data-composition-value-mode]'))button.addEventListener('click',()=>setCompositionValueMode(button.dataset.compositionValueMode));
+    for(const button of root.querySelectorAll('[data-quota-bar-mode]'))button.addEventListener('click',()=>setQuotaBarMode(button.dataset.quotaBarMode));
     $('context-rounds-pill')?.addEventListener('click',()=>{if(data?.speed?.stepBreakdown){stepsDrawerOpen=!stepsDrawerOpen;render();position();}});
     $('context-compact-btn')?.addEventListener('click',()=>triggerCompact());
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
@@ -2001,7 +1837,7 @@ module.exports = function installAgPulseInlineWidget() {
     const order=barPrefs.order,hiddenSet=new Set(barPrefs.hidden),ctxMode=barPrefs.contextChipMode;
     const activeScheme=node?.dataset.pulseTheme==='light'?'light':'dark';
     const colors=barColorsPref.colors;
-    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
+    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
     if(lastSettingsSig===sig)return;
     lastSettingsSig=sig;
     const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
@@ -2157,10 +1993,13 @@ module.exports = function installAgPulseInlineWidget() {
       {label:t('liveSessionsOff'),attrs:{'data-live-sessions-choice':'false'},active:!liveSessions.enabled,onClick:()=>void liveSessions.choose(false)},
       {label:t('liveSessionsOn'),attrs:{'data-live-sessions-choice':'true'},active:liveSessions.enabled,onClick:()=>void liveSessions.choose(true)},
     ]),null,'liveSessions');
+    addKv(t('quotaForecastToggle'),segGroup('quotaForecastToggle',[
+      {label:t('quotaForecastOff'),attrs:{'data-quota-forecast-choice':'false'},active:!quotaForecast.enabled,onClick:()=>void quotaForecast.choose(false)},
+      {label:t('quotaForecastOn'),attrs:{'data-quota-forecast-choice':'true'},active:quotaForecast.enabled,onClick:()=>void quotaForecast.choose(true)},
+    ]),null,'quotaForecast');
     addKv(t('speedStyle'),segGroup('speedStyle',[
       {label:t('styleMinimal'),attrs:{'data-speed-style-choice':'minimal'},active:speedStyle.style==='minimal',onClick:()=>void speedStyle.choose('minimal')},
       {label:t('styleBolt'),attrs:{'data-speed-style-choice':'bolt'},active:speedStyle.style==='bolt',onClick:()=>void speedStyle.choose('bolt')},
-      {label:t('styleCat'),attrs:{'data-speed-style-choice':'cat'},active:speedStyle.style==='cat',onClick:()=>void speedStyle.choose('cat')},
     ]));
     addKv(t('hostUiLocalization'),segGroup('hostUiLocalization',[
       {label:t('hostUiLocalizationOff'),attrs:{'data-host-i18n-choice':'false'},active:!hostUiLocalization.enabled,onClick:()=>void hostUiLocalization.choose(false)},
@@ -2842,7 +2681,8 @@ module.exports = function installAgPulseInlineWidget() {
     if(nextQuotaSig!==quotaSigCache){quotaSigCache=nextQuotaSig;quotaObservedAt=Date.now();}
     const paceNow=quotaObservedAt||Date.now();
     const forecastOpts={dailyWorkHours:data.usage?.dailyWorkHours};
-    const pace=group?language.groupQuotaPace(group,paceNow,forecastOpts):null;
+    const forecastEnabled=quotaForecast.enabled;
+    const pace=forecastEnabled&&group?language.groupQuotaPace(group,paceNow,forecastOpts):null;
     const paceBadge=$('quota-pace');
     if(paceBadge){
       hidden(paceBadge,!pace);
@@ -2858,19 +2698,26 @@ module.exports = function installAgPulseInlineWidget() {
       hidden($(`${name}-quota-section`),!visibleQuotaWindows.includes(window));
       const heading=t(window==='weekly'&&isArgon?'argonWeek':name);
       text(`${name}-quota-title`,heading);attribute($(`${name}-quota-section`),'aria-label',heading);attribute($(`${name}-track`),'aria-label',heading);
-      const b=group?.windows?.[window],remaining=language.quotaRemaining(b),balance=b?.disabled?t('unavailableQuota'):pct(remaining);
-      const forecast=language.quotaForecast(b,window,paceNow,forecastOpts);
+      const b=group?.windows?.[window],remaining=language.quotaRemaining(b);
+      const ratio=remaining!==null?(quotaBarMode==='used'?Math.max(0,Math.min(1,1-remaining)):remaining):null;
+      const balance=b?.disabled?t('unavailableQuota'):pct(ratio);
+      const forecast=forecastEnabled?language.quotaForecast(b,window,paceNow,forecastOpts):null;
       const barBg=remaining!==null&&remaining<.05?'var(--pulse-danger)':'';
       text(name,balance);text(`${name}-balance`,balance);
-      style($(`${name}-fill`),'width',remaining!==null?`${remaining*100}%`:'0%');style($(`${name}-fill`),'background',barBg);
+      style($(`${name}-fill`),'width',ratio!==null?`${ratio*100}%`:'0%');style($(`${name}-fill`),'background',barBg);
       const forecastEl=$(`${name}-forecast`),fTextEl=$(`${name}-forecast-text`),usageEl=$(`${name}-usage`);
-      const showF=Boolean(forecast&&typeof forecast.timeRemaining==='number');
+      const showF=Boolean(forecastEnabled&&forecast&&typeof forecast.timeRemaining==='number');
+      const resetTs=b?.available&&!b?.disabled?(b?.resetAt||b?.resetTime||null):null;
+      const resetAt=resetTs?date(resetTs):'';
+      const resetIn=resetTs?timer(resetTs):'';
+      const resetLine=!forecastEnabled&&resetIn&&resetIn!=='—'?(resetIn===t('waiting')?resetIn:(resetAt&&resetAt!=='—'?t('quotaResetSummary',{in:resetIn,at:resetAt}):resetIn)):'';
+      const showLine=showF||Boolean(resetLine);
       const winUsage=group?.id&&!b?.disabled&&b?.available?data.usage?.quotaWindows?.[`${group.id}:${window}`]:null;
       const showUsage=Boolean(winUsage&&typeof winUsage.observedTokens==='number'&&winUsage.observedTokens>0);
       if(forecastEl){
-        hidden(forecastEl,!showF&&!showUsage);
+        hidden(forecastEl,!showLine&&!showUsage);
         if(fTextEl){
-          hidden(fTextEl,!showF);
+          hidden(fTextEl,!showLine);
           if(showF){
             if(forecast.willExhaust){
               text(`${name}-forecast-text`,t('forecastDepletes',{eta:language.shortEta(forecast.exhaustInMs),early:language.shortEta(forecast.earlyByMs)}));
@@ -2879,12 +2726,15 @@ module.exports = function installAgPulseInlineWidget() {
               attribute(fTextEl,'data-alert',null);
               text(`${name}-forecast-text`,forecast.warmingUp?t('forecastWarming',{pct:pct(forecast.used)}):t('forecastLeft',{pct:pct(forecast.projectedRemaining)}));
             }
+          }else if(resetLine){
+            attribute(fTextEl,'data-alert',null);
+            text(`${name}-forecast-text`,resetLine);
           }else{
             attribute(fTextEl,'data-alert',null);
             text(`${name}-forecast-text`,'');
           }
         }
-        attribute(forecastEl,'title',showF?(forecast.dailyWorkHours<24?t('forecastBasisWork',{remaining:pct(forecast.remaining),time:pct(forecast.timeRemaining),hours:forecast.dailyWorkHours}):t('forecastBasis',{remaining:pct(forecast.remaining),time:pct(forecast.timeRemaining)})):null);
+        attribute(forecastEl,'title',showF?(forecast.dailyWorkHours<24?t('forecastBasisWork',{remaining:pct(forecast.remaining),time:pct(forecast.timeRemaining),hours:forecast.dailyWorkHours}):t('forecastBasis',{remaining:pct(forecast.remaining),time:pct(forecast.timeRemaining)})):(resetAt&&resetAt!=='—'?`${t('resetTime')}: ${resetAt}`:null));
       }
       attribute($(`${name}-track`),'aria-valuenow',remaining!==null?remaining*100:null);attribute($(`${name}-track`),'aria-valuemin','0');attribute($(`${name}-track`),'aria-valuemax','100');
       const isFirstWindow=window===visibleQuotaWindows[0];
@@ -2945,11 +2795,11 @@ module.exports = function installAgPulseInlineWidget() {
         const tipParts=[label(g)];
         for(const w of wins){
           const winEl=btn.querySelector(`.sibling-win[data-window="${w}"]`);if(!winEl)continue;
-          const b=g?.windows?.[w],rem=language.quotaRemaining(b),val=b?.disabled?t('unavailableQuota'):pct(rem);
+          const b=g?.windows?.[w],rem=language.quotaRemaining(b),ratio=rem!==null?(quotaBarMode==='used'?Math.max(0,Math.min(1,1-rem)):rem):null,val=b?.disabled?t('unavailableQuota'):pct(ratio);
           const valEl=winEl.querySelector('.sibling-val'),fillEl=winEl.querySelector('.sibling-bar i');
           if(valEl&&valEl.textContent!==val)valEl.textContent=val;
           if(fillEl){
-            style(fillEl,'width',rem!==null?`${rem*100}%`:'0%');
+            style(fillEl,'width',ratio!==null?`${ratio*100}%`:'0%');
             style(fillEl,'background',rem!==null&&rem<.05?'var(--pulse-danger)':'');
           }
           const tag=w==='5h'?'5h':t(sibArgon?'argonWeek':'weekShort');
@@ -2967,12 +2817,14 @@ module.exports = function installAgPulseInlineWidget() {
       hidden(quotaChip,isRemoteFallback()?false:((!group&&!quotaError)||hiddenSet.has('quota')));
       if(group){
         const view=language.quotaRingView(group,quotaDisplay.value),RING=2*Math.PI*8;
+        const asMode=v=>v===null?null:(quotaBarMode==='used'?Math.max(0,Math.min(1,1-v)):v);
         const ringPct=v=>`${Math.round(v*100)}%`;
-        attribute(quotaArcEl,'stroke-dasharray',view.arcValue===null?'2 3':`${(RING*Math.min(1,Math.max(0,view.arcValue))).toFixed(3)} ${RING.toFixed(3)}`);
+        const arcVal=asMode(view.arcValue);
+        attribute(quotaArcEl,'stroke-dasharray',arcVal===null?'2 3':`${(RING*Math.min(1,Math.max(0,arcVal))).toFixed(3)} ${RING.toFixed(3)}`);
         attribute(quotaChip,'data-quota-level',view.level==='ok'?null:view.level);
         attribute(quotaChip,'data-quota-dot',view.dot);
         const tag=w=>w==='5h'?'5h':t('weekShort');
-        const seg=(w,strong,secondary=false)=>{const v=w==='5h'?view.five?.remaining??null:view.week?.remaining??null;const cls=secondary?' class="quota-secondary"':'';return v!==null?`<${strong?'strong':'span'}${cls}><span class="quota-tag">${tag(w)} </span>${ringPct(v)}</${strong?'strong':'span'}>`:`<span class="dim${secondary?' quota-secondary':''}"><span class="quota-tag">${tag(w)} </span>—</span>`;};
+        const seg=(w,strong,secondary=false)=>{const v=asMode(w==='5h'?view.five?.remaining??null:view.week?.remaining??null);const cls=secondary?' class="quota-secondary"':'';return v!==null?`<${strong?'strong':'span'}${cls}><span class="quota-tag">${tag(w)} </span>${ringPct(v)}</${strong?'strong':'span'}>`:`<span class="dim${secondary?' quota-secondary':''}"><span class="quota-tag">${tag(w)} </span>—</span>`;};
         let html='';
         if(quotaDisplay.value==='both'){
           const parts=[],primary=view.show||'5h';
@@ -2980,14 +2832,15 @@ module.exports = function installAgPulseInlineWidget() {
           if(view.week){if(parts.length)parts.push(`<span class="dim quota-secondary">·</span>`);parts.push(seg('weekly',primary==='weekly'&&view.week.remaining!==null,primary!=='weekly'));}
           html=parts.join('')||'<span class="dim">—</span>';
         }else if(view.show){
-          const v=view.show==='5h'?view.five?.remaining??null:view.week?.remaining??null;
+          const v=asMode(view.show==='5h'?view.five?.remaining??null:view.week?.remaining??null);
           const prefix=quotaDisplay.value==='compact'?'':`<span class="dim quota-tag">${tag(view.show)}</span> `;
           html=prefix+(v!==null?`<strong>${ringPct(v)}</strong>`:'<span class="dim">—</span>');
         }else html='<span class="dim">—</span>';
         if(quotaTextEl._markup!==html){quotaTextEl._markup=html;setMarkup(quotaTextEl,html);}
+        const modeWord=t(quotaBarMode==='used'?'quotaBarUsed':'remaining');
         const tips=[];
-        if(view.five)tips.push(`5h ${t('remaining')} ${view.five.remaining!==null?ringPct(view.five.remaining):'—'}`);
-        if(view.week)tips.push(`${t('weekShort')} ${t('remaining')} ${view.week.remaining!==null?ringPct(view.week.remaining):'—'}`);
+        if(view.five){const v5=asMode(view.five.remaining);tips.push(`5h ${modeWord} ${v5!==null?ringPct(v5):'—'}`);}
+        if(view.week){const vw=asMode(view.week.remaining);tips.push(`${t('weekShort')} ${modeWord} ${vw!==null?ringPct(vw):'—'}`);}
         const tip=`${t('quotaRingTitle')} · ${tips.length?tips.join(' · '):t('quotaRingUnknown')}`;
         attribute(quotaChip,'title',tip);attribute(quotaChip,'aria-label',tip);
       }else if(quotaError){
@@ -3354,6 +3207,8 @@ module.exports = function installAgPulseInlineWidget() {
     onBarPrefsChanged(){if(root){densityProbe=null;applyBarLayout();localize();if(settingsOpen)renderSettingsModal();render();fit();tick();position();}},
     onQuotaFetchChanged(){this.onBarPrefsChanged();if(quotaFetch.enabled)refresh(true,false,true);else refresh(false,false,false);},
     onLiveSessionsChanged(){if(!liveSessions.enabled){livePinned=false;if(cardName==='live')hide({force:true});}if(settingsOpen)renderSettingsModal();renderLiveSessions();fit();if(liveSessions.enabled)refresh(false,false,false);},
+    onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
+    onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
     onBarVisualStyleChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(node)attribute(node,'data-visual-style',barVisualStyle.style);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
@@ -3443,7 +3298,7 @@ module.exports = function installAgPulseInlineWidget() {
   const timerId=setInterval(()=>{mount();if(!instances.length)pollHostPrefs();for(const inst of instances)inst.poll();},1000);
   window.__agPulseDispose=()=>{
     disposed=true;hostI18nEpoch++;
-    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
+    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
     document.getElementById('ag-pulse-turn-footer-style')?.remove();
     for(const inst of instances.splice(0))inst.dispose();

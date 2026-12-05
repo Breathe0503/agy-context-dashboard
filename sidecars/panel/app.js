@@ -38,7 +38,7 @@ let inspectedConversationId=_initialInspectParam,lastContextDetailAt=0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
 let insightsEpoch=0,queuedInsights=false,queuedInsightsForce=false;
 let auditEpoch=0,scopeRequestEpoch=0,didInitialUsageSync=false,didSyncUsageScope=false,usageGuideDismissed=false;
-let compositionView='bar',trendMode='total',tokenBaseExpanded=false,stepsDrawerOpen=false,swarmRosterFilter='active';
+let compositionView='bar',trendMode='total',tokenBaseExpanded=false,stepsDrawerOpen=false,swarmRosterFilter='active',quotaBarMode=localGet('ag-pulse-quota-bar-mode')==='used'?'used':'remaining';
 const expandedDrilldownGroups=new Set(['Rules']);
 const expandedDrilldownMore=new Set();
 const expandedMcpServers=new Set();
@@ -122,7 +122,7 @@ if(usageFactory&&usagePanelRoot){
 }
 function applySpeedStyle(){
   document.documentElement.dataset.speedStyle=speedStyle.style;
-  $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='cat'?'#gauge':speedStyle.style==='bolt'?'#bolt':'#pulse');
+  $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#pulse');
   $('speed-tab-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#gauge');
 }
 function activeConversationId(){
@@ -226,7 +226,7 @@ function localize(){
   for(const e of document.querySelectorAll('[data-i18n-placeholder]')){const value=t(e.dataset.i18nPlaceholder);if(e.getAttribute('placeholder')!==value)e.setAttribute('placeholder',value);}
   languagePicker?.update();$('language-toggle').dataset.saveFailed=String(preferences.error);if(preferences.error)$('language-toggle').title+=' · '+t('languageSaveFailed');
   for(const button of document.querySelectorAll('[data-speed-style-choice]')){
-    const value=button.dataset.speedStyleChoice,name=t(value==='cat'?'styleCat':value==='bolt'?'styleBolt':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;
+    const value=button.dataset.speedStyleChoice,name=t(value==='bolt'?'styleBolt':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;
     button.setAttribute('aria-label',name);button.title=failed?`${name} · ${t('styleSaveFailed')}`:name;
     button.setAttribute('aria-pressed',String(speedStyle.style===value));button.dataset.saveFailed=String(failed);
   }
@@ -263,18 +263,20 @@ function renderQuotaStrip(now = Date.now() + serverOffset) {
   const hasFive = visible.includes('5h'), hasWeek = visible.includes('weekly');
   const win5h = hasFive ? group?.windows?.['5h'] : null, winWk = hasWeek ? group?.windows?.['weekly'] : null;
   const rem5h = language.quotaRemaining(win5h), remWk = language.quotaRemaining(winWk);
+  const disp5h = typeof rem5h === 'number' ? (quotaBarMode === 'used' ? Math.max(0, Math.min(1, 1 - rem5h)) : rem5h) : null;
+  const dispWk = typeof remWk === 'number' ? (quotaBarMode === 'used' ? Math.max(0, Math.min(1, 1 - remWk)) : remWk) : null;
   const cd5h = win5h && !win5h.disabled ? compactResetCountdown(win5h.resetAt, now) : '';
   const cdWk = winWk && !winWk.disabled ? compactResetCountdown(winWk.resetAt, now) : '';
   if (hasFive) {
     text('strip-quota-unit', '5h');
     hidden('strip-quota-unit', false);
-    text('strip-quota', win5h?.disabled ? '—' : percent(rem5h));
-    const wkPart = hasWeek && typeof remWk === 'number' && !winWk?.disabled ? `${t('weekShort')} ${Math.round(remWk * 100)}%` : '';
+    text('strip-quota', win5h?.disabled ? '—' : percent(disp5h));
+    const wkPart = hasWeek && typeof dispWk === 'number' && !winWk?.disabled ? `${t('weekShort')} ${Math.round(dispWk * 100)}%` : '';
     text('strip-quota-sub', [wkPart, cd5h].filter(Boolean).join(' · ') || '—');
   } else if (hasWeek) {
     text('strip-quota-unit', t('weekShort'));
     hidden('strip-quota-unit', false);
-    text('strip-quota', winWk?.disabled ? '—' : percent(remWk));
+    text('strip-quota', winWk?.disabled ? '—' : percent(dispWk));
     text('strip-quota-sub', cdWk || (group ? groupLabel(group) : '—'));
   } else {
     const disabled = snapshot?.preferences?.quotaFetch === false;
@@ -291,20 +293,27 @@ function renderQuotaStrip(now = Date.now() + serverOffset) {
 function renderQuota(window, prefix, now = Date.now() + serverOffset) {
   const bucket = group?.windows?.[window];
   const remaining = language.quotaRemaining(bucket);
-  $(`${prefix}-balance`).textContent = bucket?.disabled?t('unavailableQuota'):percent(remaining);
-  const forecast = language.quotaForecast(bucket, window, now, { dailyWorkHours: snapshot?.usage?.dailyWorkHours });
+  const ratio = typeof remaining === 'number' ? (quotaBarMode === 'used' ? Math.max(0, Math.min(1, 1 - remaining)) : remaining) : null;
+  $(`${prefix}-balance`).textContent = bucket?.disabled?t('unavailableQuota'):percent(ratio);
+  const forecastEnabled = snapshot?.preferences?.quotaForecast === true;
+  const forecast = forecastEnabled ? language.quotaForecast(bucket, window, now, { dailyWorkHours: snapshot?.usage?.dailyWorkHours }) : null;
   const barBg = remaining !== null && remaining < .05 ? 'var(--pulse-danger)' : '';
   const fill = $(`${prefix}-fill`), track = $(`${prefix}-track`);
-  fill.style.width = typeof remaining === 'number' ? `${remaining * 100}%` : '0%';
+  fill.style.width = typeof ratio === 'number' ? `${ratio * 100}%` : '0%';
   fill.style.background = barBg;
   const forecastRow = $(`${prefix}-forecast`), forecastMain = $(`${prefix}-forecast-text`), usageHint = $(`${prefix}-usage`);
-  const showForecast = Boolean(forecast && typeof forecast.timeRemaining === 'number');
+  const showForecast = Boolean(forecastEnabled && forecast && typeof forecast.timeRemaining === 'number');
+  const resetTs = bucket?.available && !bucket?.disabled ? (bucket?.resetAt || bucket?.resetTime || null) : null;
+  const resetAt = resetTs ? language.resetDate(resetTs) : '';
+  const resetIn = resetTs ? language.countdown(resetTs, now) : '';
+  const resetLine = !forecastEnabled && resetIn && resetIn !== '—' ? (resetIn === t('waiting') ? resetIn : (resetAt && resetAt !== '—' ? t('quotaResetSummary', { in: resetIn, at: resetAt }) : resetIn)) : '';
+  const showLine = showForecast || Boolean(resetLine);
   const winUsage = group?.id && !bucket?.disabled && bucket?.available ? snapshot?.usage?.quotaWindows?.[`${group.id}:${window}`] : null;
   const showUsage = Boolean(winUsage && typeof winUsage.observedTokens === 'number' && winUsage.observedTokens > 0);
   if (forecastRow) {
-    hidden(`${prefix}-forecast`, !showForecast && !showUsage);
+    hidden(`${prefix}-forecast`, !showLine && !showUsage);
     if (forecastMain) {
-      forecastMain.hidden = !showForecast;
+      forecastMain.hidden = !showLine;
       if (showForecast) {
         if (forecast.willExhaust) {
           forecastMain.textContent = t('forecastDepletes', { eta: language.shortEta(forecast.exhaustInMs), early: language.shortEta(forecast.earlyByMs) });
@@ -313,12 +322,16 @@ function renderQuota(window, prefix, now = Date.now() + serverOffset) {
           forecastMain.removeAttribute('data-alert');
           forecastMain.textContent = forecast.warmingUp ? t('forecastWarming', { pct: percent(forecast.used) }) : t('forecastLeft', { pct: percent(forecast.projectedRemaining) });
         }
+      } else if (resetLine) {
+        forecastMain.removeAttribute('data-alert');
+        forecastMain.textContent = resetLine;
       } else {
         forecastMain.removeAttribute('data-alert');
         forecastMain.textContent = '';
       }
     }
     if (showForecast) forecastRow.title = forecast.dailyWorkHours < 24 ? t('forecastBasisWork', { remaining: percent(forecast.remaining), time: percent(forecast.timeRemaining), hours: forecast.dailyWorkHours }) : t('forecastBasis', { remaining: percent(forecast.remaining), time: percent(forecast.timeRemaining) });
+    else if (resetAt && resetAt !== '—') forecastRow.title = `${t('resetTime')}: ${resetAt}`;
     else forecastRow.removeAttribute('title');
   }
   if (typeof remaining === 'number') { track.setAttribute('aria-valuenow', String(remaining * 100)); track.setAttribute('aria-valuemin','0'); track.setAttribute('aria-valuemax','100'); }
@@ -372,29 +385,11 @@ function renderPanelTrail(samples) {
     );
     return;
   }
-  if (speedStyle.style !== 'cat') {
-    const node = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
-    const shape = language.minimalTrail(samples, { width: W, height: H, top: 5, bottom: 2, right: 4 });
-    svg.replaceChildren(
-      node('line', { class: 'panel-min-base', x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5 }),
-      ...(shape ? [node('path', { class: 'panel-min-area', d: shape.area }), node('path', { class: 'panel-min-line', d: shape.line }), node('circle', { class: 'panel-min-dot', cx: shape.end[0], cy: shape.end[1], r: 2.4 })] : []),
-    );
-    return;
-  }
-  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
-  let line = '', start = 0;
-  if (samples.length) {
-    const rawMax = Math.max(...samples), rawMin = Math.min(...samples), flat = rawMax === rawMin;
-    const max = rawMax * 1.04, min = rawMin * 0.82, slots = Math.max(samples.length, 10), last = samples.length - 1;
-    const x = idx => snap(W - ((last - idx) * (W - 4)) / (slots - 1)), y = val => flat ? snap(Math.round(H * 0.55)) : snap(TOP + (H - TOP - 4) * (1 - (val - min) / (max - min || 1)));
-    start = Math.max(0, snap(x(0) - (W - 4) / (slots - 1)));
-    line = `M${start} ${y(samples[0])}`;
-    samples.forEach((v, idx) => { if (idx) line += `H${x(idx)}V${y(v)}`; });
-    line += `H${W - 2}`;
-  }
+  const node = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
+  const shape = language.minimalTrail(samples, { width: W, height: H, top: 5, bottom: 2, right: 4 });
   svg.replaceChildren(
-    el('line', { class: 'panel-speed-base', x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5 }),
-    ...(line ? [el('path', { class: 'panel-speed-area', d: `${line}V${H}H${start}Z` }), el('path', { class: 'panel-speed-line', d: line })] : []),
+    node('line', { class: 'panel-min-base', x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5 }),
+    ...(shape ? [node('path', { class: 'panel-min-area', d: shape.area }), node('path', { class: 'panel-min-line', d: shape.line }), node('circle', { class: 'panel-min-dot', cx: shape.end[0], cy: shape.end[1], r: 2.4 })] : []),
   );
 }
 
@@ -2315,7 +2310,8 @@ function render() {
   if (panelSpot) {
     text('panel-group-name', group ? groupLabel(group) : '—');
     hidden('panel-active-group', !group);
-    const pace = group ? language.groupQuotaPace(group, now, { dailyWorkHours: snapshot?.usage?.dailyWorkHours }) : null;
+    const forecastEnabled = snapshot?.preferences?.quotaForecast === true;
+    const pace = forecastEnabled && group ? language.groupQuotaPace(group, now, { dailyWorkHours: snapshot?.usage?.dailyWorkHours }) : null;
     const badge = $('panel-quota-pace');
     if (badge) {
       hidden('panel-quota-pace', !pace);
@@ -2381,11 +2377,13 @@ function render() {
       for (const w of wins) {
         const winEl = btn.querySelector(`.sibling-win[data-window="${w}"]`);
         if (!winEl) continue;
-        const b = g?.windows?.[w], remaining = language.quotaRemaining(b), val = b?.disabled ? t('unavailableQuota') : percent(remaining);
+        const b = g?.windows?.[w], remaining = language.quotaRemaining(b);
+        const ratio = typeof remaining === 'number' ? (quotaBarMode === 'used' ? Math.max(0, Math.min(1, 1 - remaining)) : remaining) : null;
+        const val = b?.disabled ? t('unavailableQuota') : percent(ratio);
         const valEl = winEl.querySelector('.sibling-val'), fillEl = winEl.querySelector('.sibling-bar i');
         if (valEl && valEl.textContent !== val) valEl.textContent = val;
         if (fillEl) {
-          const nextWidth = typeof remaining === 'number' ? `${remaining * 100}%` : '0%';
+          const nextWidth = typeof ratio === 'number' ? `${ratio * 100}%` : '0%';
           const nextBg = remaining !== null && remaining < .05 ? 'var(--pulse-danger)' : '';
           if (fillEl.style.width !== nextWidth) fillEl.style.width = nextWidth;
           if (fillEl.style.background !== nextBg) fillEl.style.background = nextBg;
@@ -3199,6 +3197,15 @@ window.addEventListener('message', event => {
   showPanelView('session');
 });
 for(const button of document.querySelectorAll('[data-speed-style-choice]'))button.addEventListener('click',()=>void speedStyle.choose(button.dataset.speedStyleChoice));
+for(const button of document.querySelectorAll('[data-quota-bar-mode]')){
+  setAttr(button,'aria-pressed',String(button.dataset.quotaBarMode===quotaBarMode));
+  button.addEventListener('click',()=>{
+    quotaBarMode=button.dataset.quotaBarMode==='used'?'used':'remaining';
+    localSet('ag-pulse-quota-bar-mode',quotaBarMode);
+    for(const b of document.querySelectorAll('[data-quota-bar-mode]'))setAttr(b,'aria-pressed',String(b.dataset.quotaBarMode===quotaBarMode));
+    if(snapshot)render();
+  });
+}
 $('host-i18n-toggle')?.addEventListener('click',()=>void hostUiLocalization.choose(!hostUiLocalization.enabled));
 window.addEventListener('pagehide',()=>{
   pageHidden=true;

@@ -21,6 +21,7 @@ module.exports = function createHostSettings({
   sidebarDashboard,
   quotaFetch,
   liveSessions,
+  quotaForecast,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -335,6 +336,7 @@ module.exports = function createHostSettings({
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
     if (liveSessions?.error) return t('liveSessionsSaveFailed');
+    if (quotaForecast?.error) return t('quotaForecastSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -388,6 +390,7 @@ module.exports = function createHostSettings({
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
     void liveSessions?.choose?.(true);
+    void quotaForecast?.choose?.(false);
   }
 
   function resolvePanelBaseUrl() {
@@ -602,6 +605,7 @@ module.exports = function createHostSettings({
       sidebarDashboard?.enabled,
       quotaFetch?.enabled,
       liveSessions?.enabled,
+      quotaForecast?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -1102,6 +1106,26 @@ module.exports = function createHostSettings({
     );
     addRow(
       secBar,
+      t('quotaForecastToggle'),
+      segGroup(t('quotaForecastToggle'), [
+        {
+          label: t('quotaForecastOff'),
+          attrs: { 'data-quota-forecast-choice': 'false' },
+          active: quotaForecast?.enabled !== true,
+          failed: Boolean(quotaForecast?.error && quotaForecast?.enabled !== true),
+          onClick: () => void quotaForecast?.choose?.(false),
+        },
+        {
+          label: t('quotaForecastOn'),
+          attrs: { 'data-quota-forecast-choice': 'true' },
+          active: quotaForecast?.enabled === true,
+          failed: Boolean(quotaForecast?.error && quotaForecast?.enabled === true),
+          onClick: () => void quotaForecast?.choose?.(true),
+        },
+      ])
+    );
+    addRow(
+      secBar,
       t('speedStyle'),
       segGroup(t('speedStyle'), [
         {
@@ -1117,13 +1141,6 @@ module.exports = function createHostSettings({
           active: speedStyle?.style === 'bolt',
           failed: Boolean(speedStyle?.error && speedStyle?.style === 'bolt'),
           onClick: () => void speedStyle?.choose?.('bolt'),
-        },
-        {
-          label: t('styleCat'),
-          attrs: { 'data-speed-style-choice': 'cat' },
-          active: speedStyle?.style === 'cat',
-          failed: Boolean(speedStyle?.error && speedStyle?.style === 'cat'),
-          onClick: () => void speedStyle?.choose?.('cat'),
         },
       ])
     );

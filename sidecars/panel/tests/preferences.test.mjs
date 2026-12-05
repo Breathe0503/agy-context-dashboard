@@ -58,28 +58,25 @@ test('speed card style persists independently, defaults to minimal and rejects u
   const {file,store}=await fixture(t);
   await writeFile(file,JSON.stringify({schema:1,language:'zh-CN',languageGuideDismissed:true,revision:1}));
   const legacy=await store.get();assert.equal(legacy.speedStyle,null,'Older files have no style; renderers treat that as minimal');
-  const language=create(null);assert.equal(language.normalizeSpeedStyle(legacy.speedStyle),'minimal');assert.equal(language.normalizeSpeedStyle('neon'),'minimal');
-  await store.set({speedStyle:'bolt'});
-  let saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'bolt');
-  await store.set({speedStyle:'cat'});await store.set({language:'en'});
-  saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'cat');assert.equal(saved.language,'en');assert.equal(saved.languageGuideDismissed,true);
+  const language=create(null);assert.equal(language.normalizeSpeedStyle(legacy.speedStyle),'minimal');assert.equal(language.normalizeSpeedStyle('neon'),'minimal');assert.equal(language.normalizeSpeedStyle('cat'),'minimal');
+  await store.set({speedStyle:'bolt'});await store.set({language:'en'});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'bolt');assert.equal(saved.language,'en');assert.equal(saved.languageGuideDismissed,true);
   await store.set({speedStyle:'minimal'});saved=await store.get();assert.equal(saved.speedStyle,'minimal');assert.equal(saved.language,'en');
-  for(const input of [{speedStyle:'neon'},{speedStyle:null},{speedStyle:''},{speedStyle:'cat',theme:'x'}])await assert.rejects(store.set(input));
+  for(const input of [{speedStyle:'neon'},{speedStyle:'cat'},{speedStyle:null},{speedStyle:''},{speedStyle:'bolt',theme:'x'}])await assert.rejects(store.set(input));
   await writeFile(file,JSON.stringify({schema:1,language:'en',speedStyle:'<script>',revision:3}));assert.equal((await store.get()).speedStyle,null,'Unknown stored styles are ignored, not trusted');
 });
 
 test('speed style controller saves choices, ignores stale polls and keeps a failed choice visible',async()=>{
   let fail=false,revision=1;const cached=[],changes=[];const language=create(null);
-  const controller=language.connectSpeedStyle({initial:'cat',cache:value=>cached.push(value),changed:value=>changes.push(value),write:async input=>{
+  const controller=language.connectSpeedStyle({initial:'bolt',cache:value=>cached.push(value),changed:value=>changes.push(value),write:async input=>{
     await new Promise(resolve=>setTimeout(resolve,2));if(fail)throw new Error('Disk unavailable');return {language:null,speedStyle:input.speedStyle,revision:++revision};
   }});
-  assert.equal(controller.style,'cat','A cached choice paints before the first preference read');
+  assert.equal(controller.style,'bolt','A cached choice paints before the first preference read');
   controller.sync({language:null,speedStyle:null,revision:1});assert.equal(controller.style,'minimal');
   await controller.choose('bolt');assert.equal(controller.style,'bolt');assert.equal(controller.error,false);
-  await controller.choose('cat');assert.equal(controller.style,'cat');assert.equal(controller.error,false);
-  controller.sync({language:null,speedStyle:'minimal',revision:1});assert.equal(controller.style,'cat','A stale poll cannot undo a newer choice');
+  controller.sync({language:null,speedStyle:'minimal',revision:1});assert.equal(controller.style,'bolt','A stale poll cannot undo a newer choice');
   fail=true;await controller.choose('minimal');assert.equal(controller.style,'minimal');assert.equal(controller.error,true);
-  controller.sync({language:null,speedStyle:'cat',revision:99});assert.equal(controller.style,'minimal','An unsaved choice stays visible with its warning');
+  controller.sync({language:null,speedStyle:'bolt',revision:99});assert.equal(controller.style,'minimal','An unsaved choice stays visible with its warning');
   fail=false;await controller.choose('minimal');assert.equal(controller.error,false);
   await controller.choose('neon');assert.equal(controller.style,'minimal');
   assert.deepEqual(cached.at(-1),'minimal');assert.ok(changes.length>=4);controller.dispose();
