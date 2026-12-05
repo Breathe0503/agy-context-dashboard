@@ -211,15 +211,16 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
 
-  // 4b. Value button cycles percent -> tokens -> both -> percent with persistence
+  // 4b. Value segmented buttons switch percent / tokens / both directly with persistence
   const readValueMode = () => page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    const btn = sr.getElementById('composition-value-btn');
+    const group = sr.getElementById('composition-value-toggle');
+    const active = group.querySelector('[aria-pressed="true"]');
     return {
-      mode: btn.dataset.valueMode,
-      label: btn.textContent,
-      title: btn.getAttribute('title'),
-      aria: btn.getAttribute('aria-label'),
+      mode: group.dataset.valueMode,
+      label: active?.textContent,
+      title: group.getAttribute('title'),
+      aria: group.getAttribute('aria-label'),
       stored: localStorage.getItem('ag-pulse-composition-value-mode'),
       values: [...sr.querySelectorAll('#composition-list .composition-row-pct')].map(n => n.textContent),
     };
@@ -228,15 +229,15 @@ try {
   assert.equal(pctState.mode, 'pct');
   assert.equal(pctState.label, 'Percent');
   assert.equal(pctState.stored, null, 'Value mode must default to percent without a stored preference');
-  assert.ok(pctState.title && pctState.aria, 'Value button must expose a tooltip and accessible label');
+  assert.ok(pctState.title && pctState.aria, 'Value toggle group must expose a tooltip and accessible label');
   assert.ok(pctState.values.length >= 6 && pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
-  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="tokens"]').click();
   const tokensState = await readValueMode();
   assert.equal(tokensState.mode, 'tokens');
   assert.equal(tokensState.label, 'Tokens');
   assert.equal(tokensState.stored, 'tokens');
   assert.ok(tokensState.values.every(v => /^[\d.]+[KMB]?$/.test(v)), `token values expected, got ${JSON.stringify(tokensState.values)}`);
-  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="both"]').click();
   const bothState = await readValueMode();
   assert.equal(bothState.mode, 'both');
   assert.equal(bothState.label, 'Both');
@@ -250,11 +251,11 @@ try {
   });
   assert.ok(barChips.length >= 6 && barChips.every(c => /^.+ [\d.]+[KMB]? · (\d+|<1)%$/.test(c)), `bar legend must follow the value mode, got ${JSON.stringify(barChips)}`);
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
-  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="pct"]').click();
   const backState = await readValueMode();
   assert.equal(backState.mode, 'pct');
   assert.equal(backState.stored, 'pct');
-  assert.deepEqual(backState.values, pctState.values, 'cycling back must restore the percent column');
+  assert.deepEqual(backState.values, pctState.values, 'clicking Percent must restore the percent column');
 
   // 5. Steady-state idle DOM stability across a full 2.6s poll window (must be 0 mutations)
   await page.keyboard.press('Escape');
@@ -294,7 +295,7 @@ try {
       labels,
       viewBtnList: sr.querySelector('[data-composition-view="list"]').textContent,
       viewBtnBar: sr.querySelector('[data-composition-view="bar"]').textContent,
-      valueBtn: sr.getElementById('composition-value-btn').textContent,
+      valueBtn: sr.querySelector('[data-composition-value-mode="pct"]').textContent,
       cacheLabel: sr.querySelector('#context-cache-row span').textContent,
       markerTitle: sr.querySelector('#context-trend-svg .trend-marker-group title')?.textContent,
     };

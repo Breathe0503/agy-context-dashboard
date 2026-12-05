@@ -184,4 +184,7 @@ test('theme avoids outer skin presets and inline widget keeps transparent defaul
   assert.equal(widgetSrc.includes('if(sameMount){applyPlacementStyle('), false, 'sameMount must not rewrite cssText and wipe --pulse-native-room');
   assert.ok(widgetSrc.includes('function updateBoltBadge(') && widgetSrc.includes('function updateBoltTrail('), 'inline widget must render bolt speed card style');
   assert.ok(widgetSrc.includes('data-speed-style-choice="bolt"'), 'inline widget speed card toggle must include bolt choice');
+  assert.equal(widgetSrc.includes('id="composition-value-btn"'), false, 'composition value mode should use explicit segmented buttons instead of a single cycling button');
+  assert.ok(widgetSrc.includes('id="composition-value-toggle"') && widgetSrc.includes('data-composition-value-mode="tokens"'), 'inline widget must expose explicit pct/tokens/both composition value buttons');
+  assert.ok(widgetSrc.includes('.composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'), 'bar view legend must use a clean 2-column aligned grid');
 });
