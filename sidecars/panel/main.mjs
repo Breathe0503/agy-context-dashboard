@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { MetricsStore } from './store.mjs';
-import { DesktopUsage } from './usage.mjs';
+import { DesktopUsage, usageRecords, createUsageModelNormalizer } from './usage.mjs';
+import { buildConvLookup, convHashFor, enrichRequestRow, queryRowsInMemory, mergeSparseRequestRow } from './request-logs.mjs';
 import { SessionAuditService } from './audit.mjs';
 import { InsightsScanner } from './insights.mjs';
 import { trajectoryMetrics } from './metrics.mjs';
@@ -161,6 +162,87 @@ const sessionAudit = async input => {
   }
   if (!conversationId) return { version: 1, conversationId: null, totalSteps: 0, totalFiles: 0, totalCommands: 0, counts: { user: 0, thinking: 0, tools: 0, answer: 0, compactions: 0 }, truncated: false, files: [], commands: [], steps: [] };
   return auditService.getAudit(conversationId, { force: input?.force === true });
+};
+const requestLogs = async input => {
+  if (ownership && !await ownership.isOwner()) throw Error('Sidecar ownership changed');
+  runtimeSettings();
+  const reqScope = ['session', 'local', 'account'].includes(input?.scope) ? input.scope : 'session';
+  const page = Math.max(1, Number.parseInt(input?.page, 10) || 1);
+  const pageSize = Math.max(10, Math.min(100, Number.parseInt(input?.pageSize, 10) || 50));
+  const model = typeof input?.model === 'string' ? input.model.trim().slice(0, 120) : '';
+  const role = ['all', 'main', 'worker'].includes(input?.role) ? input.role : 'all';
+  let conversationId = typeof input?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(input.conversationId) ? input.conversationId.toLowerCase() : null;
+  let liveSummaries = store.client.reader?.summaries || null;
+  try {
+    const list = await store.listConversations(false);
+    liveSummaries = store.client.reader?.summaries || liveSummaries;
+    if (reqScope === 'session' && !conversationId) conversationId = list[0]?.id?.toLowerCase() || null;
+  } catch {}
+  if (!store.serverPid && !store.identity) {
+    try { await store.snapshot({ conversationId: null, force: false, quotaFetch: false, selectLatest: false }); } catch {}
+  }
+  const identity = store.identity || null;
+  const accountAvailable = Boolean(identity);
+  const convMap = buildConvLookup(liveSummaries, conversationId ? [{ id: conversationId }] : []);
+  const convRoles = Object.fromEntries([...convMap.entries()].filter(([, v]) => v?.role).map(([k, v]) => [k, v.role]));
+  const normalizeModel = createUsageModelNormalizer();
+  if (reqScope === 'account' && !identity) {
+    return { version: 1, scope: 'account', accountAvailable: false, conversationId, page: 1, pageSize, total: 0, totalPages: 1, models: [], items: [], unreadableFiles: 0 };
+  }
+  const ledgerTarget = reqScope === 'account' ? identity : 'all';
+  const targetCid = reqScope === 'session' ? conversationId : null;
+  // Overlay live in-memory trajectory records for the targeted session so fresh
+  // timing (duration/TTFT) and thinking/visible splits appear immediately even
+  // before historical records are re-ingested on disk.
+  let liveRows = [];
+  if (targetCid) {
+    try {
+      const raw = await store.client.trajectory(targetCid, { force: input?.force === true, summaryTtlMs: 3000 });
+      const convHash = convHashFor(targetCid);
+      const convRole = convMap.get(convHash)?.role || null;
+      liveRows = usageRecords(raw, targetCid, { role: convRole }).map(r => ({ ...r, convHash }));
+    } catch {}
+  }
+  if (targetCid && !liveRows.length) {
+    const disk = await usage.ledger.queryRequests(ledgerTarget, { conversationId: targetCid, model, role, page, pageSize, convRoles });
+    if (!disk) return { version: 1, scope: reqScope, accountAvailable, conversationId, page: 1, pageSize, total: 0, totalPages: 1, models: [], items: [], unreadableFiles: 0 };
+    return {
+      version: 1, scope: reqScope, accountAvailable, conversationId,
+      page: disk.page, pageSize: disk.pageSize, total: disk.total, totalPages: disk.totalPages,
+      models: disk.models,
+      items: disk.rows.map(r => enrichRequestRow(r, { convMap, normalizeModel })),
+      unreadableFiles: disk.unreadableFiles || 0,
+    };
+  }
+  if (targetCid && liveRows.length) {
+    const disk = await usage.ledger.queryRequests(ledgerTarget, { conversationId: targetCid, model, role, page, pageSize, convRoles });
+    if (!disk || disk.total <= 100) {
+      const allDisk = disk && !model && role === 'all' && page === 1 && disk.total <= pageSize
+        ? disk
+        : await usage.ledger.queryRequests(ledgerTarget, { conversationId: targetCid, model: '', role: 'all', page: 1, pageSize: 100, convRoles });
+      const combined = new Map();
+      for (const r of allDisk?.rows || []) combined.set(r.id, r);
+      for (const r of liveRows) combined.set(r.id, mergeSparseRequestRow(r, combined.get(r.id)));
+      const paged = queryRowsInMemory([...combined.values()], { model, role, page, pageSize, convMap, normalizeModel });
+      return { version: 1, scope: reqScope, accountAvailable, conversationId, ...paged, unreadableFiles: allDisk?.unreadableFiles || 0 };
+    }
+    if (liveRows.length >= disk.total) {
+      const paged = queryRowsInMemory(liveRows, { model, role, page, pageSize, convMap, normalizeModel });
+      return { version: 1, scope: reqScope, accountAvailable, conversationId, ...paged, unreadableFiles: disk.unreadableFiles || 0 };
+    }
+    const liveById = new Map(liveRows.map(r => [r.id, r]));
+    const items = disk.rows.map(r => enrichRequestRow(mergeSparseRequestRow(liveById.get(r.id) || r, r), { convMap, normalizeModel }));
+    return { version: 1, scope: reqScope, accountAvailable, conversationId, page: disk.page, pageSize: disk.pageSize, total: disk.total, totalPages: disk.totalPages, models: disk.models, items, unreadableFiles: disk.unreadableFiles || 0 };
+  }
+  const disk = await usage.ledger.queryRequests(ledgerTarget, { conversationId: null, model, role, page, pageSize, convRoles });
+  if (!disk) return { version: 1, scope: reqScope, accountAvailable, conversationId, page: 1, pageSize, total: 0, totalPages: 1, models: [], items: [], unreadableFiles: 0 };
+  return {
+    version: 1, scope: reqScope, accountAvailable, conversationId,
+    page: disk.page, pageSize: disk.pageSize, total: disk.total, totalPages: disk.totalPages,
+    models: disk.models,
+    items: disk.rows.map(r => enrichRequestRow(r, { convMap, normalizeModel })),
+    unreadableFiles: disk.unreadableFiles || 0,
+  };
 };
 const sessionInsights = async input => {
   if (ownership && !await ownership.isOwner()) throw Error('Sidecar ownership changed');
@@ -337,6 +419,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   app.api('/api/metrics', data => metrics({ conversationId: data.conversationId || null, force: data.force === true || data.force === '1', quotaRefresh: data.quotaRefresh === true || data.quotaRefresh === '1', ...(data.contextDetail === true || data.contextDetail === '1' ? { contextDetail: true } : {}), ...(data.usageSync === true || data.usageSync === '1' ? { usageSync: true } : {}), ...(data.usageOnly === true || data.usageOnly === '1' ? { usageOnly: true } : {}), ...(data.usageScope === 'local' || data.usageScope === 'account' ? { usageScope: data.usageScope } : {}) }), 'GET');
   app.api('/api/session-audit', data => sessionAudit({ conversationId: data.conversationId || null, force: data.force === true || data.force === '1' }), 'GET');
   app.api('/api/insights', data => sessionInsights({ force: data.force === true || data.force === '1', status: data.status, sort: data.sort, query: data.query, date: data.date }), 'GET');
+  app.api('/api/request-logs', data => requestLogs({ scope: data.scope, conversationId: data.conversationId || null, model: data.model || '', role: data.role || 'all', page: data.page, pageSize: data.pageSize, force: data.force === true || data.force === '1' }), 'GET');
   app.api('/api/integration', () => integration.health, 'GET');
   app.api('/api/preferences',()=>preferences.snapshot(),'GET');
   app.api('/api/preferences',async data=>{try{const saved=await preferences.set(data);void integration.pushPreferences?.(saved);return saved;}catch{return new Response(JSON.stringify({error:'Language preference could not be saved'}),{status:400,contentType:'application/json'});}},'POST');
@@ -439,6 +522,26 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       } catch {
         res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: '洞察数据暂时不可用' }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/request-logs') {
+      if (req.headers.origin && req.headers.origin !== `http://${host}`) { res.writeHead(403); res.end(); return; }
+      try {
+        const result = await requestLogs({
+          scope: url.searchParams.get('scope') || 'session',
+          conversationId: url.searchParams.get('conversationId') || null,
+          model: url.searchParams.get('model') || '',
+          role: url.searchParams.get('role') || 'all',
+          page: url.searchParams.get('page'),
+          pageSize: url.searchParams.get('pageSize'),
+          force: url.searchParams.get('force') === '1',
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: '请求日志暂时不可用' }));
       }
       return;
     }

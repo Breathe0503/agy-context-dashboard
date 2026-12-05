@@ -128,7 +128,7 @@ try {
 
   const navBtn = page.locator('[data-testid="sidebar-nav-item-antigravity-pulse"]');
   await navBtn.waitFor({ state: 'visible' });
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY 仪表盘');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy 仪表盘');
   assert.equal(await page.evaluate(() => {
     const group = document.querySelector('[data-testid="sidebar-navigation-items"]');
     const children = [...group.children];
@@ -183,7 +183,7 @@ try {
   // Toggle host UI localization -> true
   await panel.locator('[data-host-i18n-choice="true"]').click();
   assert.equal(prefs.hostUiLocalization, true);
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY 仪表盘');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy 仪表盘');
 
   // Hide speed chip from sidebar settings -> inline bar hides speed chip
   await panel.locator('[data-bar-switch="speed"]').click();
@@ -195,7 +195,7 @@ try {
   await panel.locator('[data-language-choice="en"]').click();
   await page.waitForFunction(() => document.querySelector('[data-ag-pulse-settings-panel="true"]')?.getAttribute('lang') === 'en');
   assert.equal(prefs.language, 'en');
-  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'AGY Dashboard');
+  assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard Settings');
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
 
@@ -205,8 +205,47 @@ try {
   assert.equal(await panel.isVisible(), false);
   assert.equal(await navBtn.getAttribute('data-active'), null);
 
+  // Antigravity 2.38.0 regression (#192): when a[href="/customizations"] sits inside a horizontal
+  // row wrapper inside sidebar-navigation-items, navBtn must still mount on the vertical list
+  // directly below the row at full sidebar width (not side-by-side to the right of Plugins).
+  await page.evaluate(() => {
+    const group = document.querySelector('[data-testid="sidebar-navigation-items"]');
+    const oldLink = group.querySelector('a[href="/customizations"]');
+    const row = document.createElement('div');
+    row.className = 'flex items-center';
+    row.style.cssText = 'display:flex;flex-direction:row;align-items:center;gap:4px;width:100%';
+    row.setAttribute('data-testid', 'plugins-horizontal-row');
+    const link = document.createElement('a');
+    link.href = '/customizations';
+    link.textContent = 'Plugins';
+    link.style.flex = '1';
+    link.onclick = e => e.preventDefault();
+    const aux = document.createElement('button');
+    aux.type = 'button';
+    aux.textContent = '+';
+    row.append(link, aux);
+    oldLink.replaceWith(row);
+  });
+  await page.waitForFunction(() => {
+    const group = document.querySelector('[data-testid="sidebar-navigation-items"]');
+    const row = group?.querySelector('[data-testid="plugins-horizontal-row"]');
+    const btn = document.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
+    return Boolean(group && row && btn && btn.parentElement === group && row.nextSibling === btn);
+  });
+  const nestedGeometry = await page.evaluate(() => {
+    const group = document.querySelector('[data-testid="sidebar-navigation-items"]').getBoundingClientRect();
+    const row = document.querySelector('[data-testid="plugins-horizontal-row"]').getBoundingClientRect();
+    const btn = document.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').getBoundingClientRect();
+    return {
+      belowRow: btn.top >= row.bottom - 1,
+      sameLeft: Math.abs(btn.left - group.left) <= 2,
+      fullWidth: Math.abs(btn.width - group.width) <= 2,
+    };
+  });
+  assert.deepEqual(nestedGeometry, { belowRow: true, sameLeft: true, fullWidth: true });
+
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ hostSettingsUi: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
+  console.log(JSON.stringify({ hostSettingsUi: true, nested238Layout: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
 } finally {
   await browser.close();
   server.closeAllConnections?.();

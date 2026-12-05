@@ -181,7 +181,99 @@ const insightsPayload = {
 };
 
 let prefs = { language: 'en', revision: 1 };
-const calls = { metrics: [], audit: [], insights: [] };
+const calls = { metrics: [], audit: [], insights: [], requestLogs: [] };
+const requestLogsFixture = [
+  {
+    id: 'req-01',
+    at: Date.parse('2026-12-04T08:26:23Z'),
+    timeBasis: 'request-start',
+    conversationId: cidB,
+    sessionTitle: 'Refactor panel metrics',
+    model: 'Gemini 4 Carbon (High)',
+    role: 'main',
+    uncached: 5644,
+    cacheRead: 470000,
+    cacheWrite: 0,
+    inputTokens: 475644,
+    output: 692,
+    responseOutput: 212,
+    thinkingOutput: 480,
+    totalTokens: 476336,
+    cacheHitRate: 470000 / 475644,
+    duration: 5.58,
+    ttft: 9.9,
+    tps: 124.0,
+    rawDecodeTps: 124.0,
+    e2eTps: 44.7,
+    rateStatus: 'ok',
+    rateReasons: [],
+    estimatedCostUsd: 0.1304,
+    costBreakdown: { inputUsd: 0.011288, cacheReadUsd: 0.094, cacheWriteUsd: 0, outputUsd: 0.008304, rateKey: 'gemini-4-carbon' },
+    priced: true,
+    stepIndex: 2,
+    partial: false,
+  },
+  {
+    id: 'req-02',
+    at: Date.parse('2026-12-04T08:26:12Z'),
+    timeBasis: 'request-start',
+    conversationId: cidA,
+    sessionTitle: 'Current active session',
+    model: 'Gemini 4 Neon (XHigh)',
+    role: 'worker',
+    uncached: 5717,
+    cacheRead: 163000,
+    cacheWrite: 0,
+    inputTokens: 168717,
+    output: 22,
+    responseOutput: 22,
+    thinkingOutput: 0,
+    totalTokens: 168739,
+    cacheHitRate: 163000 / 168717,
+    duration: 0.32,
+    ttft: 5.7,
+    tps: null,
+    rawDecodeTps: 68.8,
+    e2eTps: null,
+    rateStatus: 'short',
+    rateReasons: ['short-duration', 'small-output'],
+    estimatedCostUsd: 0.0485,
+    costBreakdown: { inputUsd: 0.011434, cacheReadUsd: 0.0326, cacheWriteUsd: 0, outputUsd: 0.000264, rateKey: 'gemini-4-neon' },
+    priced: true,
+    stepIndex: 1,
+    partial: false,
+  },
+  {
+    id: 'req-03',
+    at: Date.parse('2026-12-04T08:20:00Z'),
+    timeBasis: 'planner-created',
+    conversationId: cidA,
+    sessionTitle: 'Current active session',
+    model: 'gpt-6.2-astra',
+    role: 'main',
+    uncached: 1255,
+    cacheRead: 409000,
+    cacheWrite: 0,
+    inputTokens: 410255,
+    output: 467,
+    responseOutput: null,
+    thinkingOutput: null,
+    totalTokens: 410722,
+    cacheHitRate: 409000 / 410255,
+    duration: null,
+    ttft: null,
+    tps: null,
+    rawDecodeTps: null,
+    e2eTps: null,
+    rateStatus: 'unavailable',
+    rateReasons: [],
+    estimatedCostUsd: null,
+    costBreakdown: null,
+    priced: false,
+    stepIndex: null,
+    partial: false,
+  },
+];
 const usagePayloadLocal = {
   scope: 'local',
   accountKey: 'acct-1',
@@ -365,6 +457,51 @@ const server = createServer(async (req, res) => {
     const rows = manySessions || (sort === 'cost' && !date ? filtered.slice(0, 1) : filtered);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ ...insightsPayload, sessions: rows, totalMatchingSessions: total }));
+    return;
+  }
+  if (url.pathname === '/api/request-logs') {
+    const scope = url.searchParams.get('scope') || 'session';
+    const model = url.searchParams.get('model') || '';
+    const role = url.searchParams.get('role') || 'all';
+    const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
+    const pageSize = Math.max(10, Math.min(100, Number.parseInt(url.searchParams.get('pageSize') || '50', 10) || 50));
+    const cid = url.searchParams.get('conversationId') || cidA;
+    calls.requestLogs.push({ scope, model, role, page, pageSize, cid });
+    const baseList = scope === 'local'
+      ? [
+          ...requestLogsFixture,
+          ...Array.from({ length: 52 }, (_, idx) => ({
+            ...requestLogsFixture[idx % 2],
+            id: `req-local-${idx + 4}`,
+            at: Date.parse('2026-12-04T08:19:00Z') - idx * 5000,
+          })),
+        ]
+      : requestLogsFixture;
+    const models = [...new Set(baseList.map(r => r.model))].sort();
+    const filtered = baseList.filter(r => {
+      if (model && r.model !== model) return false;
+      if (role === 'main' && r.role !== 'main') return false;
+      if (role === 'worker' && r.role !== 'worker') return false;
+      return true;
+    });
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({
+      version: 1,
+      scope,
+      accountAvailable: true,
+      conversationId: scope === 'session' ? cid : null,
+      page: safePage,
+      pageSize,
+      total,
+      totalPages,
+      models,
+      items: filtered.slice(start, start + pageSize),
+      unreadableFiles: 0,
+    }));
     return;
   }
   res.writeHead(404); res.end();
@@ -735,6 +872,7 @@ try {
     }),
     [
       ['view-session-tab', '当前会话'],
+      ['view-requests-tab', '请求日志'],
       ['view-insights-tab', '全局洞察'],
       ['view-activity-tab', '每日/每周活动'],
       ['view-models-tab', '模型用量'],
@@ -1081,8 +1219,145 @@ try {
   tokenBaseOverride = null;
   await truncPage.close();
 
+  // 10. Issue #183: Wide 2-column Bento cockpit, 100-cell DotMatrix Map, hover dimming, Top-5, Copy /context, and 200K trend guide
+  const origSessionA = sessions[cidA];
+  sessions[cidA] = makeSession(cidA, 'Gemini 4 Neon (High)', [80000, 240000, 120000, 260000]);
+  prefs = { language: 'en', revision: prefs.revision + 1 };
+  const widePage = await browser.newPage({ viewport: { width: 1000, height: 860 } });
+  widePage.on('pageerror', err => errors.push(err.message));
+  await widePage.addInitScript(() => {
+    window.__copiedReport = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { window.__copiedReport = text; } },
+    });
+  });
+  await widePage.goto(base + '/');
+  await widePage.locator('#strip-tps').waitFor();
+  const bentoBoxes = await widePage.evaluate(() => ['speed', 'cache', 'quota', 'context'].map(name => {
+    const el = document.getElementById(`${name}-card`);
+    const r = el.getBoundingClientRect();
+    return { name, visible: r.width > 0 && r.height > 0, left: Math.round(r.left), top: Math.round(r.top) };
+  }));
+  assert.equal(bentoBoxes.every(b => b.visible), true, 'Wide >=720px Bento mode shows all 4 cards simultaneously');
+  assert.ok(bentoBoxes[1].left > bentoBoxes[0].left + 100, 'Speed and Cache sit side-by-side in 2-column Bento grid');
+  await widePage.locator('#context-tab').click();
+  await widePage.locator('#panel-composition-source').filter({ hasText: 'host 8-category' }).waitFor();
+  assert.equal(await widePage.locator('#panel-trend-svg').evaluate(el => Math.round(el.getBoundingClientRect().height)), 88, 'Wide Bento mode expands trend chart to 88px');
+  assert.equal(await widePage.locator('#panel-trend-svg .trend-ref-200k').count(), 1, 'Trend chart shows 200K reference guide when max > 200K');
+  assert.equal(await widePage.locator('#panel-trend-ref-200k').isVisible(), true);
+
+  await widePage.locator('#comp-view-map').click();
+  await widePage.locator('#panel-composition-matrix').waitFor({ state: 'visible' });
+  assert.equal(await widePage.locator('#panel-composition-matrix .composition-matrix-cell').count(), 100, 'DotMatrix map renders exactly 100 cells');
+  await widePage.locator('#panel-composition-matrix .composition-matrix-cell').first().hover();
+  assert.equal(await widePage.locator('#panel-context-composition').evaluate(el => el.classList.contains('has-hover')), true);
+  assert.ok(await widePage.locator('#panel-composition-legend .composition-legend-item.is-seg-active').count() >= 1);
+
+  await widePage.locator('#panel-composition-top > summary').click();
+  assert.equal(await widePage.locator('#panel-composition-top-list .composition-top-row').count(), 5, 'Top items section lists top 5 config entries');
+  await widePage.locator('#comp-copy-report').click();
+  await widePage.waitForFunction(() => window.__copiedReport.includes('Context Report'));
+  const copied = await widePage.evaluate(() => window.__copiedReport);
+  assert.match(copied, /Context Report · Gemini 4 Neon/);
+  assert.match(copied, /Breakdown:/);
+  assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
+  sessions[cidA] = origSessionA;
+  await widePage.close();
+
+  // 11. Issue #187: Lazy Request Logs tab, table metrics, clickable detail drawer, filters, pagination, Inspect session, and 280px zh-CN layout
+  forceDegradedCidB = false;
+  assert.equal(calls.requestLogs.length, 0, 'Session/Insights/Activity/Models tabs must never eagerly fetch /api/request-logs');
+  prefs = { language: 'en', revision: prefs.revision + 1 };
+  const reqPage = await browser.newPage({ viewport: { width: 1000, height: 860 } });
+  reqPage.on('pageerror', err => errors.push(err.message));
+  await reqPage.goto(base + '/');
+  await reqPage.locator('#strip-tps').waitFor();
+  assert.equal(calls.requestLogs.length, 0);
+
+  await reqPage.locator('#view-requests-tab').click();
+  await reqPage.locator('#requests-tbody tr').first().waitFor({ state: 'visible' });
+  assert.equal(calls.requestLogs.length, 1);
+  assert.equal(calls.requestLogs[0].scope, 'session');
+  assert.equal(await reqPage.locator('#requests-tbody tr').count(), 3);
+  const firstRowText = await reqPage.locator('#requests-tbody tr').nth(0).textContent();
+  assert.match(firstRowText, /Gemini 4 Carbon \(High\)/);
+  assert.match(firstRowText, /\$0\.1304/);
+  assert.match(firstRowText, /124 tok\/s/);
+  assert.match(firstRowText, /9\.9s/);
+  const secondRowText = await reqPage.locator('#requests-tbody tr').nth(1).textContent();
+  assert.match(secondRowText, /Worker/);
+  assert.match(secondRowText, /\$0\.0485/);
+  assert.match(secondRowText, /—/);
+
+  // Click qualified row -> opens detail drawer with exact breakdown + disclaimers
+  await reqPage.locator('#requests-tbody tr').nth(0).click();
+  await reqPage.locator('#requests-detail-drawer').waitFor({ state: 'visible' });
+  const detailText1 = await reqPage.locator('#requests-detail-body').textContent();
+  assert.match(detailText1, /5,644/);
+  assert.match(detailText1, /470,000/);
+  assert.match(detailText1, /212 \/ 480/);
+  assert.match(detailText1, /cache read ÷/i);
+  assert.match(detailText1, /API-equivalent/i);
+
+  // Click short-burst row -> shows raw decode speed and short-burst explanation
+  await reqPage.locator('#requests-tbody tr').nth(1).click();
+  const detailText2 = await reqPage.locator('#requests-detail-body').textContent();
+  assert.match(detailText2, /68\.8 raw/);
+  assert.match(detailText2, /Excluded \(<1s or <30 out tok\)/);
+
+  // Click historical unpriced row -> shows unpriced label and unavailable timing
+  await reqPage.locator('#requests-tbody tr').nth(2).click();
+  const detailText3 = await reqPage.locator('#requests-detail-body').textContent();
+  assert.match(detailText3, /Model pricing unknown/);
+  assert.match(detailText3, /Timing not recorded/);
+
+  // Switch scope to All local via custom themed dropdown -> 55 rows across 2 pages; verify Next / Prev pagination
+  await reqPage.locator('#requests-scope').click();
+  await reqPage.locator('#requests-scope-menu').waitFor({ state: 'visible' });
+  await reqPage.locator('#requests-scope-menu [data-value="local"]').click();
+  await reqPage.locator('#requests-page-info').filter({ hasText: '1 / 2' }).waitFor();
+  assert.equal(await reqPage.locator('#requests-tbody tr').count(), 50);
+  await reqPage.locator('#requests-next-btn').click();
+  await reqPage.locator('#requests-page-info').filter({ hasText: '2 / 2' }).waitFor();
+  assert.equal(await reqPage.locator('#requests-tbody tr').count(), 5);
+  await reqPage.locator('#requests-prev-btn').click();
+  await reqPage.locator('#requests-page-info').filter({ hasText: '1 / 2' }).waitFor();
+
+  // Filter by role=worker and model via custom themed dropdowns
+  await reqPage.locator('#requests-role').click();
+  await reqPage.locator('#requests-role-menu [data-value="worker"]').click();
+  await reqPage.waitForFunction(() => document.querySelectorAll('#requests-tbody tr').length > 0 && document.querySelectorAll('#requests-tbody .req-role-pill[data-role="main"]').length === 0);
+  assert.equal(await reqPage.locator('#requests-tbody .req-role-pill[data-role="main"]').count(), 0);
+  await reqPage.locator('#requests-role').click();
+  await reqPage.locator('#requests-role-menu [data-value="all"]').click();
+  await reqPage.locator('#requests-model').click();
+  await reqPage.locator('#requests-model-menu [data-value="Gemini 4 Carbon (High)"]').click();
+  await reqPage.waitForFunction(() => {
+    const rows = [...document.querySelectorAll('#requests-tbody tr')];
+    return rows.length > 0 && rows.every(r => r.textContent.includes('Gemini 4 Carbon (High)'));
+  });
+  assert.equal(await reqPage.locator('#requests-tbody tr').first().textContent().then(s => s.includes('Gemini 4 Carbon (High)')), true);
+
+  // Click row & Inspect session -> returns to Session view targeting cidB
+  await reqPage.locator('#requests-tbody tr').first().click();
+  await reqPage.locator('#requests-inspect-session').click();
+  await reqPage.locator('#context-card').waitFor({ state: 'visible' });
+  await reqPage.locator('#context-model').filter({ hasText: 'Claude Sonnet 4.6 (Thinking)' }).waitFor();
+
+  // Switch to zh-CN at narrow 280px viewport -> zero overflow & translated headers
+  await reqPage.setViewportSize({ width: 280, height: 700 });
+  await reqPage.locator('#language-toggle').click();
+  await reqPage.locator('[data-language-menu] [data-language="zh-CN"]').click();
+  await reqPage.locator('#view-requests-tab').filter({ hasText: '请求日志' }).waitFor();
+  await reqPage.locator('#view-requests-tab').click();
+  await reqPage.locator('#requests-tbody tr').first().waitFor({ state: 'visible' });
+  assert.match(await reqPage.locator('.requests-table thead').textContent(), /模型[\s\S]*预估成本/);
+  assert.equal(await reqPage.locator('#requests-view').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN Requests view must fit without horizontal overflow');
+  await reqPage.close();
+
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
-  console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, pageErrors: errors }));
+  console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, requestLogCalls: calls.requestLogs.length, pageErrors: errors }));
 } finally {
   await browser.close();
   server.close();

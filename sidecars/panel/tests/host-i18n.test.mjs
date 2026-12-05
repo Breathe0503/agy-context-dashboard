@@ -658,6 +658,107 @@ test('Antigravity 2.34.0 Settings modal, Model selector & Thinking effort popove
   ctrl.dispose();
 });
 
+test('host i18n dictionary covers Antigravity 2.35–2.38 UI additions cleanly', () => {
+  const ctrl = createHostI18n({ dictionary: builtinDict });
+  for (const label of [
+    'Hide snow',
+    'Hide name and email',
+    'Same conversation each run',
+    'New conversation each run',
+    'Cookie name',
+    'Cookies by Site',
+    'Site Access',
+    'Gemini API Key',
+    'Orchestrator model selection',
+    'Show Plugins',
+    'Show Project',
+  ]) {
+    const translated = ctrl.translate(label);
+    assert.ok(translated && translated !== label, `Expected 2.38.0 label to translate: ${label}`);
+  }
+  ctrl.dispose();
+});
+
+test('Antigravity 2.38.0 Context Window panel localizes scoped labels, split text, and aria-labels losslessly', () => {
+  const dom = createTestDom();
+  const make = (tag, attrs = {}, text = '') => {
+    const el = dom.doc.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  // DOM shape captured from Antigravity 2.38.0: React splits the percent and token lines into text nodes.
+  const panel = make('div', { 'data-testid': 'context-usage-panel' });
+  const title = make('div', { class: 'font-medium text-muted-foreground' }, 'Context Window');
+  const usedSpan = make('span', {});
+  usedSpan.append('20', '% used');
+  const tokensSpan = make('span', { class: 'text-muted-foreground' });
+  tokensSpan.append('137.1K', ' of', ' ', '840K', ' tokens');
+  const bar = make('div', { role: 'img', 'aria-label': '20% of the context window used' });
+  const list = make('dl', {});
+  const dtTools = make('dt', {}, 'Instructions and tools');
+  const ddTools = make('dd', {}, '46.2K');
+  const dtConversation = make('dt', {}, 'Conversation');
+  const ddConversation = make('dd', {}, '53.8K');
+  const dtFree = make('dt', {}, 'Free');
+  const ddFree = make('dd', {}, '412K');
+  list.append(dtTools, ddTools, dtConversation, ddConversation, dtFree, ddFree);
+  panel.append(title, usedSpan, tokensSpan, bar, list);
+
+  const indicator = make('button', { 'data-testid': 'context-usage-indicator', 'aria-label': 'Context window 20% full' });
+  const indicatorCompacted = make('button', { 'data-testid': 'context-usage-indicator', 'aria-label': 'Context window about 20% full, compacted since the last response' });
+  const billingFree = make('span', { class: 'rounded-full' }, 'Free');
+  const settingsContextWindow = make('div', {}, 'Context Window');
+  dom.doc.body.append(panel, indicator, indicatorCompacted, billingFree, settingsContextWindow);
+
+  const ctrl = createHostI18n({
+    dictionary: builtinDict,
+    document: dom.doc,
+    window: dom.win,
+    MutationObserver: dom.MutationObserver,
+    NodeFilter: dom.NodeFilter,
+    enabled: true,
+  });
+
+  assert.equal(title.textContent, '上下文窗口');
+  assert.equal(usedSpan.textContent, '20% 已用');
+  assert.equal(usedSpan.childNodes.length, 2, 'percent span keeps both text nodes');
+  assert.equal(usedSpan.childNodes[1].nodeValue, '% 已用');
+  // Static fragments translate in place so React value updates never lose "of"/"tokens".
+  assert.equal(tokensSpan.textContent, '137.1K / 840K 个 Token');
+  assert.deepEqual(tokensSpan.childNodes.map(n => n.nodeValue), ['137.1K', ' /', ' ', '840K', ' 个 Token']);
+  assert.equal(bar.getAttribute('aria-label'), '上下文窗口已用 20%');
+  assert.equal(dtTools.textContent, '指令与工具');
+  assert.equal(dtConversation.textContent, '会话');
+  assert.equal(dtFree.textContent, '剩余');
+  assert.equal(ddFree.textContent, '412K');
+  assert.equal(indicator.getAttribute('aria-label'), '上下文窗口已用 20%');
+  assert.equal(indicatorCompacted.getAttribute('aria-label'), '上下文窗口已用约 20%，上次回复后已压缩');
+  assert.equal(billingFree.textContent, 'Free', 'Free outside the panel stays untouched');
+  assert.equal(settingsContextWindow.textContent, '上下文窗口大小', 'global Context Window wording stays for settings');
+
+  // React rewrites only the numeric text nodes in place; static fragments must stay localized.
+  usedSpan.childNodes[0].nodeValue = '18';
+  tokensSpan.childNodes[0].nodeValue = '150K';
+  tokensSpan.childNodes[3].nodeValue = '1M';
+  dom.flushObservers();
+  assert.equal(usedSpan.textContent, '18% 已用');
+  assert.equal(tokensSpan.textContent, '150K / 1M 个 Token');
+
+  ctrl.setEnabled(false);
+  assert.equal(title.textContent, 'Context Window');
+  assert.equal(usedSpan.textContent, '18% used');
+  assert.equal(usedSpan.childNodes[1].nodeValue, '% used');
+  assert.equal(tokensSpan.textContent, '150K of 1M tokens');
+  assert.equal(bar.getAttribute('aria-label'), '20% of the context window used');
+  assert.equal(dtFree.textContent, 'Free');
+  assert.equal(indicator.getAttribute('aria-label'), 'Context window 20% full');
+  assert.equal(indicatorCompacted.getAttribute('aria-label'), 'Context window about 20% full, compacted since the last response');
+  assert.equal(settingsContextWindow.textContent, 'Context Window');
+  ctrl.dispose();
+});
+
 test('hostUiLocalization trilingual copy, validation, persistence, and runtime bridge work end-to-end', async t => {
   // 1. Trilingual copy check across en / zh-CN / zh-TW
   for (const locale of ['en', 'zh-CN', 'zh-TW']) {

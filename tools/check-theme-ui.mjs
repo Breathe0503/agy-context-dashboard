@@ -92,9 +92,17 @@ async function checkSurfaces(page,scope,inline){
         assert.deepEqual(state.context,{color:state.card,image:'none'},'Inline hover card uses the flat host card surface');
       }else{
         const surface={color:state.background,image:'none'};
+        const wideBento=await scope.evaluate(el=>el.getBoundingClientRect().width>=720);
         assert.deepEqual(state.widget,surface,'Sidebar uses the flat host background');
         assert.deepEqual(state.sticky,surface,'Sticky header uses the flat host background');
-        assert.deepEqual(state.context,{color:'rgba(0, 0, 0, 0)',image:'none'},'Context details inherit the sidebar surface visually');
+        assert.deepEqual(state.context,{color:wideBento?state.card:'rgba(0, 0, 0, 0)',image:'none'},wideBento?'Wide Bento context card uses the flat host card surface':'Context details inherit the sidebar surface visually');
+        if(wideBento){
+          const prevVp=page.viewportSize();
+          await page.setViewportSize({width:420,height:prevVp?.height||800});
+          const narrow=await inspect();
+          assert.deepEqual(narrow.context,{color:'rgba(0, 0, 0, 0)',image:'none'},'Narrow sidebar context details inherit the sidebar surface visually');
+          if(prevVp)await page.setViewportSize(prevVp);
+        }
       }
       assert.equal(state.menu,state.card,'Quota menu must follow the card surface');
       assert.ok(state.ratios.every(item=>item.ratio>=4.5),JSON.stringify(state));

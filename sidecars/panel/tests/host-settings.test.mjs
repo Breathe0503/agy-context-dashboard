@@ -592,6 +592,105 @@ test('host-settings opens unified Dashboard + Settings workspace when panelUrl i
   assert.equal(panelHost.querySelector('[data-workspace-tab="settings"]').getAttribute('aria-selected'), 'true');
 });
 
+test('host-settings mounts on vertical sidebar-navigation-items below nested horizontal Plugins row on 2.38.0 (#192)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  win.top = win;
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const splitRoot = new El('div');
+  splitRoot.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('div');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  navItems.className = 'flex flex-col gap-1';
+
+  const navAutomations = new El('a');
+  navAutomations.setAttribute('href', '/automations');
+  const pluginsRow = new El('div');
+  pluginsRow.className = 'flex items-center gap-1';
+  pluginsRow.setAttribute('data-testid', 'plugins-row-wrapper');
+  const navPlugins = new El('a');
+  navPlugins.setAttribute('href', '/customizations');
+  navPlugins.textContent = 'Plugins';
+  const pluginsAuxBtn = new El('button');
+  pluginsAuxBtn.textContent = '+';
+  pluginsRow.appendChild(navPlugins);
+  pluginsRow.appendChild(pluginsAuxBtn);
+  const navTail = new El('a');
+  navTail.setAttribute('href', '/settings');
+
+  navItems.appendChild(navAutomations);
+  navItems.appendChild(pluginsRow);
+  navItems.appendChild(navTail);
+  sidebar.appendChild(navItems);
+
+  const mainPane = new El('div');
+  mainPane.appendChild(new El('div'));
+  splitRoot.appendChild(sidebar);
+  splitRoot.appendChild(mainPane);
+  doc.body.appendChild(splitRoot);
+
+  const hs = createHostSettings({ ...ctrls, version: '1.0.15', document: doc, window: win, MutationObserver: MO });
+  t.after(() => hs.dispose());
+
+  const navBtn = navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
+  assert.ok(navBtn, 'navBtn must be injected');
+  assert.equal(navBtn.parentElement, navItems, 'navBtn must mount directly in sidebar-navigation-items, not inside horizontal Plugins wrapper');
+  assert.equal(pluginsRow.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]'), null);
+  assert.deepEqual(
+    navItems.children.map(el => el.getAttribute('href') || el.getAttribute('data-testid')),
+    ['/automations', 'plugins-row-wrapper', 'sidebar-nav-item-antigravity-pulse', '/settings'],
+  );
+
+  // Clicking wrapped Plugins link still deactivates our panel cleanly
+  navBtn.click();
+  assert.equal(navBtn.getAttribute('data-active'), 'true');
+  navPlugins.click();
+  assert.equal(navBtn.getAttribute('data-active'), null);
+
+  // React re-render replacing the horizontal wrapper keeps navBtn right below the new row
+  pluginsRow.remove();
+  const pluginsRow2 = new El('div');
+  pluginsRow2.className = 'flex items-center gap-1';
+  pluginsRow2.setAttribute('data-testid', 'plugins-row-wrapper-2');
+  const navPlugins2 = new El('a');
+  navPlugins2.setAttribute('href', '/customizations');
+  pluginsRow2.appendChild(navPlugins2);
+  navItems.insertBefore(pluginsRow2, navTail);
+  assert.equal(navBtn.parentElement, navItems);
+  assert.deepEqual(
+    navItems.children.map(el => el.getAttribute('href') || el.getAttribute('data-testid')),
+    ['/automations', 'plugins-row-wrapper-2', 'sidebar-nav-item-antigravity-pulse', '/settings'],
+  );
+
+  // Fallback without data-testid="sidebar-navigation-items": climb out of horizontal flex row to flex-col list
+  splitRoot.remove();
+  const split2 = new El('div');
+  const sidebar2 = new El('div');
+  sidebar2.setAttribute('role', 'navigation');
+  const verticalList = new El('div');
+  verticalList.className = 'flex flex-col gap-1';
+  const rowWrap = new El('div');
+  rowWrap.className = 'flex items-center';
+  const pluginsFallback = new El('a');
+  pluginsFallback.setAttribute('href', '/customizations');
+  rowWrap.appendChild(pluginsFallback);
+  verticalList.appendChild(rowWrap);
+  sidebar2.appendChild(verticalList);
+  const pane2 = new El('div');
+  pane2.appendChild(new El('div'));
+  split2.appendChild(sidebar2);
+  split2.appendChild(pane2);
+  doc.body.appendChild(split2);
+
+  const navBtn2 = verticalList.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
+  assert.ok(navBtn2);
+  assert.equal(navBtn2.parentElement, verticalList, 'fallback must climb out of horizontal flex wrapper into flex-col container');
+  assert.deepEqual(verticalList.children, [rowWrap, navBtn2]);
+});
+
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');

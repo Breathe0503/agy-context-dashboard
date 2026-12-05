@@ -63,7 +63,7 @@ module.exports = function createHostSettings({
   let lastSig = '';
   let draggingChipId = null;
 
-  const navLabelText = () => (language?.language === 'zh-CN' ? 'AGY 仪表盘' : language?.language === 'zh-TW' ? 'AGY 儀表板' : 'AGY Dashboard');
+  const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
 
   function ensureGlobalStyle() {
     if (!doc?.head || doc.getElementById?.(STYLE_ID)) return;
@@ -78,6 +78,7 @@ module.exports = function createHostSettings({
       '.ag-pulse-sidebar-nav-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.ag-pulse-sidebar-nav-ver{margin-left:auto;font-size:11px;opacity:.55;font-variant-numeric:tabular-nums;flex:none;}',
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]){background:transparent !important;}',
+      '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]) > a[href]{background:transparent !important;}',
       '[data-ag-pulse-settings-active="true"] > :not([data-ag-pulse-settings-panel="true"]){display:none !important;}',
       '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
       '[data-ag-pulse-settings-panel="true"][hidden]{display:none !important;}',
@@ -85,16 +86,56 @@ module.exports = function createHostSettings({
     doc.head.appendChild(styleEl);
   }
 
+  function findDirectChild(container, node) {
+    if (!container || !node) return null;
+    let cur = node;
+    for (let depth = 0; depth < 8 && cur; depth++) {
+      if (cur.parentElement === container) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function isHorizontalWrapper(el) {
+    if (!el || el === doc?.body || el === doc?.documentElement) return false;
+    if (el.getAttribute?.('data-testid') === 'sidebar-navigation-items') return false;
+    const cls = typeof el.className === 'string' ? el.className : '';
+    if (/\bflex-col\b|\bgrid-cols-1\b/.test(cls)) return false;
+    if (/\bflex-row\b/.test(cls)) return true;
+    if (/\b(?:inline-)?flex\b/.test(cls)) return true;
+    if (typeof win?.getComputedStyle === 'function') {
+      try {
+        const cs = win.getComputedStyle(el);
+        if (cs && (cs.display === 'flex' || cs.display === 'inline-flex') && cs.flexDirection !== 'column' && cs.flexDirection !== 'column-reverse') {
+          return true;
+        }
+      } catch {}
+    }
+    return false;
+  }
+
   function findNavContainer() {
     const customizations =
       doc.querySelector?.('a[href="/customizations"]') ||
       doc.querySelector?.('[href="/customizations"]') ||
       null;
-    const navContainer =
-      customizations?.parentElement ||
-      doc.querySelector?.('[data-testid="sidebar-navigation-items"]') ||
-      null;
-    return { customizations, navContainer };
+    const explicitList = doc.querySelector?.('[data-testid="sidebar-navigation-items"]') || null;
+    let navContainer = null;
+    if (explicitList && (!customizations || findDirectChild(explicitList, customizations))) {
+      navContainer = explicitList;
+    } else if (customizations?.parentElement) {
+      let cur = customizations.parentElement;
+      for (let depth = 0; depth < 5 && cur && isHorizontalWrapper(cur); depth++) {
+        const parent = cur.parentElement;
+        if (!parent || parent === doc?.body || parent === doc?.documentElement) break;
+        cur = parent;
+      }
+      navContainer = cur;
+    } else {
+      navContainer = explicitList;
+    }
+    const anchor = findDirectChild(navContainer, customizations);
+    return { customizations, anchor, navContainer };
   }
 
   function findSidebarRoot(navContainer) {
@@ -1104,11 +1145,12 @@ module.exports = function createHostSettings({
     lastSig = '';
   }
 
-  function insertNavBtn(navContainer, customizations) {
+  function insertNavBtn(navContainer, anchor) {
     if (!navContainer || !navBtn) return;
-    if (customizations && customizations.parentElement === navContainer) {
-      if (customizations.nextSibling !== navBtn) {
-        navContainer.insertBefore(navBtn, customizations.nextSibling || null);
+    const target = findDirectChild(navContainer, anchor);
+    if (target && target.parentElement === navContainer) {
+      if (target.nextSibling !== navBtn) {
+        navContainer.insertBefore(navBtn, target.nextSibling || null);
       }
       return;
     }
@@ -1139,18 +1181,19 @@ module.exports = function createHostSettings({
       mountedSidebar.isConnected &&
       mountedNavContainer &&
       mountedNavContainer.isConnected &&
+      !isHorizontalWrapper(mountedNavContainer) &&
       navBtn &&
       navBtn.parentElement === mountedNavContainer
     ) {
-      const nextCustomizations = mountedCustomizations?.parentElement === mountedNavContainer
+      const nextCustomizations = mountedCustomizations?.isConnected && findDirectChild(mountedNavContainer, mountedCustomizations)
         ? mountedCustomizations
-        : (mountedNavContainer.querySelector?.('[href="/customizations"]') || null);
+        : (mountedNavContainer.querySelector?.('a[href="/customizations"]') || mountedNavContainer.querySelector?.('[href="/customizations"]') || null);
       mountedCustomizations = nextCustomizations;
       insertNavBtn(mountedNavContainer, nextCustomizations);
       syncActiveContentPane(mountedSidebar);
       return;
     }
-    const { customizations, navContainer } = findNavContainer();
+    const { customizations, anchor, navContainer } = findNavContainer();
     const sidebar = navContainer ? findSidebarRoot(navContainer) : null;
     if (!sidebar || !navContainer) {
       if (mountedSidebar) teardownSidebar();
@@ -1162,7 +1205,7 @@ module.exports = function createHostSettings({
       navContainer.querySelector?.(`[data-testid="${NAV_TEST_ID}"]`)
     ) {
       mountedCustomizations = customizations || null;
-      insertNavBtn(navContainer, customizations);
+      insertNavBtn(navContainer, anchor || customizations);
       syncActiveContentPane(sidebar);
       return;
     }
@@ -1193,7 +1236,7 @@ module.exports = function createHostSettings({
       activate();
     });
 
-    insertNavBtn(navContainer, customizations);
+    insertNavBtn(navContainer, anchor || customizations);
 
     sidebarClickHandler = event => {
       if (!active) return;

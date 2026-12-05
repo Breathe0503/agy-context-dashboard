@@ -211,6 +211,51 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
 
+  // 4b. Value button cycles percent -> tokens -> both -> percent with persistence
+  const readValueMode = () => page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const btn = sr.getElementById('composition-value-btn');
+    return {
+      mode: btn.dataset.valueMode,
+      label: btn.textContent,
+      title: btn.getAttribute('title'),
+      aria: btn.getAttribute('aria-label'),
+      stored: localStorage.getItem('ag-pulse-composition-value-mode'),
+      values: [...sr.querySelectorAll('#composition-list .composition-row-pct')].map(n => n.textContent),
+    };
+  });
+  const pctState = await readValueMode();
+  assert.equal(pctState.mode, 'pct');
+  assert.equal(pctState.label, 'Percent');
+  assert.equal(pctState.stored, null, 'Value mode must default to percent without a stored preference');
+  assert.ok(pctState.title && pctState.aria, 'Value button must expose a tooltip and accessible label');
+  assert.ok(pctState.values.length >= 6 && pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const tokensState = await readValueMode();
+  assert.equal(tokensState.mode, 'tokens');
+  assert.equal(tokensState.label, 'Tokens');
+  assert.equal(tokensState.stored, 'tokens');
+  assert.ok(tokensState.values.every(v => /^[\d.]+[KMB]?$/.test(v)), `token values expected, got ${JSON.stringify(tokensState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const bothState = await readValueMode();
+  assert.equal(bothState.mode, 'both');
+  assert.equal(bothState.label, 'Both');
+  assert.equal(bothState.stored, 'both');
+  assert.ok(bothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected, got ${JSON.stringify(bothState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  await page.waitForTimeout(250);
+  const barChips = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return [...sr.querySelectorAll('#composition-legend .composition-legend-item')].map(n => n.textContent);
+  });
+  assert.ok(barChips.length >= 6 && barChips.every(c => /^.+ [\d.]+[KMB]? · (\d+|<1)%$/.test(c)), `bar legend must follow the value mode, got ${JSON.stringify(barChips)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#composition-value-btn').click();
+  const backState = await readValueMode();
+  assert.equal(backState.mode, 'pct');
+  assert.equal(backState.stored, 'pct');
+  assert.deepEqual(backState.values, pctState.values, 'cycling back must restore the percent column');
+
   // 5. Steady-state idle DOM stability across a full 2.6s poll window (must be 0 mutations)
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -249,6 +294,7 @@ try {
       labels,
       viewBtnList: sr.querySelector('[data-composition-view="list"]').textContent,
       viewBtnBar: sr.querySelector('[data-composition-view="bar"]').textContent,
+      valueBtn: sr.getElementById('composition-value-btn').textContent,
       cacheLabel: sr.querySelector('#context-cache-row span').textContent,
       markerTitle: sr.querySelector('#context-trend-svg .trend-marker-group title')?.textContent,
     };
@@ -257,6 +303,7 @@ try {
   assert.ok(zhCheck.labels.includes('规则') && zhCheck.labels.includes('技能') && zhCheck.labels.includes('MCP 工具'));
   assert.equal(zhCheck.viewBtnList, '清单');
   assert.equal(zhCheck.viewBtnBar, '条形');
+  assert.equal(zhCheck.valueBtn, '百分比');
   assert.equal(zhCheck.cacheLabel, '平均缓存命中率');
   assert.equal(zhCheck.markerTitle, '检查点: 80,000 → 60,000');
 
@@ -269,6 +316,74 @@ try {
   });
   assert.equal(zhCompaction.text, '压缩 1 次');
   assert.equal(zhCompaction.hasSvg, false);
+
+  // 8. Composition segment colors stay distinct per category in both themes (#196)
+  const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
+  const SEG_SETS = { host: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'plugins', 'mcp'], steps: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'mcp', 'thinking', 'reply', 'other'] };
+  const toRgb = color => {
+    const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+    if (hex) return [0, 2, 4].map(i => parseInt(hex[1].slice(i, i + 2), 16));
+    const nums = color.match(/[\d.]+/g);
+    assert.ok(nums && nums.length >= 3, `unparsed color: ${color}`);
+    return nums.slice(0, 3).map(Number);
+  };
+  const oklab = ([r, g, b]) => {
+    const lin = c => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const l = Math.cbrt(0.4122214708 * lin(r) + 0.5363325363 * lin(g) + 0.0514459929 * lin(b));
+    const m = Math.cbrt(0.2119034982 * lin(r) + 0.6806995451 * lin(g) + 0.1073969566 * lin(b));
+    const s = Math.cbrt(0.0883024619 * lin(r) + 0.2817188376 * lin(g) + 0.6299787005 * lin(b));
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  };
+  const minDistance = (colors, cats) => {
+    let min = Infinity;
+    for (let i = 0; i < cats.length; i++) for (let j = i + 1; j < cats.length; j++) {
+      const a = oklab(toRgb(colors[cats[i]])), b = oklab(toRgb(colors[cats[j]]));
+      min = Math.min(min, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    }
+    return min;
+  };
+  const cardColors = await page.evaluate(classes => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const out = {};
+    for (const list of Object.values(classes)) for (const cls of list) {
+      const probe = document.createElement('i');
+      probe.className = `composition-seg-${cls}`;
+      sr.append(probe);
+      out[cls] = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+    }
+    return out;
+  }, SEG_CLASSES);
+  for (const [key, list] of Object.entries(SEG_CLASSES)) for (const cls of list) {
+    assert.equal(cardColors[cls], cardColors[list[0]], `${cls} must reuse the ${key} color`);
+  }
+  const cardByCategory = Object.fromEntries(Object.entries(SEG_CLASSES).map(([key, list]) => [key, cardColors[list[0]]]));
+  const themeColors = await page.evaluate(keys => {
+    const theme = window.__agPulseThemeFactory();
+    const out = {};
+    for (const mode of ['dark', 'light']) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const ctrl = theme.attach(host, { embedded: false });
+      ctrl.setThemeMode(mode);
+      const style = getComputedStyle(host);
+      out[mode] = Object.fromEntries(keys.map(key => [key, style.getPropertyValue(`--pulse-seg-${key}`).trim()]));
+      ctrl.dispose();
+      host.remove();
+    }
+    return out;
+  }, Object.keys(SEG_CLASSES));
+  for (const [name, cats] of Object.entries(SEG_SETS)) {
+    const cardDistance = minDistance(cardByCategory, cats);
+    assert.ok(cardDistance >= 0.05, `card ${name} colors must stay distinct (min OKLab distance ${cardDistance.toFixed(3)})`);
+    for (const mode of ['dark', 'light']) {
+      const distance = minDistance(themeColors[mode], cats);
+      assert.ok(distance >= 0.05, `${mode} ${name} palette must stay distinct (min OKLab distance ${distance.toFixed(3)})`);
+    }
+  }
+  for (const [key, color] of Object.entries(cardByCategory)) {
+    assert.deepEqual(toRgb(color), toRgb(themeColors.dark[key]), `card ${key} color must come from the dark palette`);
+  }
 
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, idleMutations, zhLabels: zhCheck.labels, markerTitle: zhCheck.markerTitle, pageErrors: errors }));
