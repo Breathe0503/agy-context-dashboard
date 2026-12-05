@@ -86,6 +86,7 @@ export function validatedInput(value) {
   if (value.quotaRefresh === true) result.quotaRefresh = true;
   // Context-card expansion lazily requests the customization token base.
   if (value.contextDetail === true) result.contextDetail = true;
+  if (value.includeLiveSessions === true) result.includeLiveSessions = true;
   if (typeof value.composerModel === 'string') {
     const composerModel = value.composerModel.replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (composerModel) result.composerModel = composerModel;
@@ -344,7 +345,7 @@ export class RuntimeUi {
       }
       else if (input.type === 'preferences' && this.preferences) {
         const value=input.input;
-        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch'].includes(key)))throw new Error('Invalid preferences request');
+        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions'].includes(key)))throw new Error('Invalid preferences request');
         result=Object.keys(value).length?await this.preferences.set(value):await this.preferences.get();
         if(Object.keys(value).length&&result&&!result.error)void this.pushPreferences(result,{exclude:connection});
       }

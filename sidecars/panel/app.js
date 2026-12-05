@@ -28,7 +28,13 @@ const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
 let pending = false, timer = null, countdownTimer = null, heatmapResizeObserver = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
-let inspectedConversationId=null,lastContextDetailAt=0;
+const _initialInspectParam = (() => {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('inspect');
+    return raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : null;
+  } catch { return null; }
+})();
+let inspectedConversationId=_initialInspectParam,lastContextDetailAt=0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
 let insightsEpoch=0,queuedInsights=false,queuedInsightsForce=false;
 let auditEpoch=0,scopeRequestEpoch=0,didInitialUsageSync=false,didSyncUsageScope=false,usageGuideDismissed=false;
@@ -826,7 +832,10 @@ function renderContextComposition(composition) {
     if (meter && meter.dataset.signature !== sig) {
       meter.dataset.signature = sig;
       setCompositionHover(null);
-      const visible = composition.segments.filter(s => s.fraction > 0 && s.tokens > 0);
+      const visibleRaw = composition.segments.filter(s => s.fraction > 0 && s.tokens > 0);
+      const nonRemSorted = visibleRaw.filter(s => s.id !== 'remaining').sort((a, b) => b.fraction - a.fraction);
+      const remSeg = visibleRaw.find(s => s.id === 'remaining');
+      const visible = remSeg ? [...nonRemSorted, remSeg] : nonRemSorted;
       const widths = adjustCompositionWidths(visible, 1.6);
       const exactSet = new Set(['customization', 'systemPrompt', 'mcpTools', 'subagents', 'skills', 'plugins', 'rules', 'tools', 'chatMessages']);
       const tipFor = seg => {
@@ -868,7 +877,7 @@ function renderContextComposition(composition) {
       }
       if (legend) {
         legend.classList.toggle('is-list', compositionView === 'list');
-        legend.replaceChildren(...visible.filter(s => s.id !== 'remaining').map(seg => {
+        legend.replaceChildren(...nonRemSorted.map(seg => {
           const item = document.createElement('span');
           item.className = 'composition-legend-item';
           const left = document.createElement('span');
@@ -878,18 +887,18 @@ function renderContextComposition(composition) {
           dot.setAttribute('aria-hidden', 'true');
           const pctVal = Math.round(seg.fraction * 100), pctText = pctVal === 0 ? '<1%' : `${pctVal}%`;
           const nameSpan = document.createElement('span');
+          nameSpan.className = 'composition-legend-name';
+          nameSpan.textContent = t(COMP_LABELS[seg.id] || 'compositionTitle');
+          left.append(dot, nameSpan);
+          const right = document.createElement('span');
+          right.className = 'composition-legend-val';
           if (compositionView === 'list') {
-            nameSpan.textContent = t(COMP_LABELS[seg.id] || 'compositionTitle');
-            left.append(dot, nameSpan);
-            const right = document.createElement('span');
             const tag = exactSet.has(seg.id) ? t('compositionExactTag') : t('compositionEstimateTag');
             right.textContent = `${compact(seg.tokens)} (${pctText} · ${tag})`;
-            item.append(left, right);
           } else {
-            nameSpan.textContent = `${t(COMP_LABELS[seg.id] || 'compositionTitle')} ${pctText}`;
-            left.append(dot, nameSpan);
-            item.append(left);
+            right.textContent = `${compact(seg.tokens)} · ${pctText}`;
           }
+          item.append(left, right);
           setAttr(item, 'title', tipFor(seg));
           bindHover(item, seg.id);
           return item;
@@ -3180,6 +3189,15 @@ $('refresh-button').addEventListener('click', refreshManually);
 $('open-panel-activity')?.addEventListener('click',()=>showPanelView('activity'));
 $('open-panel-models')?.addEventListener('click',()=>showPanelView('models'));
 languagePicker=language.mountLanguagePicker({button:$('language-toggle'),parent:document.body,choose:value=>preferences.choose(value)});
+window.addEventListener('message', event => {
+  const payload = event?.data;
+  if (!payload || payload.type !== 'ag-pulse-inspect-conversation') return;
+  const cid = typeof payload.conversationId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.conversationId) ? payload.conversationId.toLowerCase() : null;
+  if (!cid) return;
+  setInspectedConversation(cid);
+  showCard('context');
+  showPanelView('session');
+});
 for(const button of document.querySelectorAll('[data-speed-style-choice]'))button.addEventListener('click',()=>void speedStyle.choose(button.dataset.speedStyleChoice));
 $('host-i18n-toggle')?.addEventListener('click',()=>void hostUiLocalization.choose(!hostUiLocalization.enabled));
 window.addEventListener('pagehide',()=>{

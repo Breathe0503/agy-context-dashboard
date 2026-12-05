@@ -79,6 +79,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       turnFooter:'Per-turn reply footer',turnFooterOn:'On',turnFooterOff:'Off',turnFooterSaveFailed:'Reply footer setting could not be saved. Try again.',turnFooterIn:'In',turnFooterOut:'Out',turnFooterCache:'Cache',turnFooterSpeed:'Avg',
       quotaFetch:'Quota data collection',quotaFetchHint:'Stop polling account quota RPCs in the background when off',quotaFetchOn:'Enable fetch',quotaFetchOff:'Disable fetch',quotaFetchDisabled:'Quota collection off',quotaFetchSaveFailed:'Quota collection setting could not be saved. Try again.',
       workspaceTabDashboard:'Dashboard',workspaceTabSettings:'Settings',sidebarDashboard:'Sidebar dashboard',sidebarDashboardHint:'Show live dashboard tabs inside the left agy dashboard page',sidebarDashboardOn:'Unified',sidebarDashboardOff:'Settings only',sidebarDashboardSaveFailed:'Sidebar dashboard setting could not be saved. Try again.',
+      liveSessionsTitle:'Live running sessions',liveSessionsCount:'{n} running',liveSessionsBadge:'{n} live',liveSessionsPin:'Pin',liveSessionsPinned:'Pinned',liveSessionsHere:'Current',liveSessionsDetail:'Details',liveSessionsStep:'Step {done}/{total}',liveSessionsEmpty:'No sessions running right now',liveActCommand:'Running command',liveActThinking:'Thinking',liveActStatus:'Updating status',liveActTool:'Running tool',liveActRunning:'Running',liveSubRunning:'Running',liveSubDone:'Done',liveSessionsToggle:'Live running sessions',liveSessionsOn:'On',liveSessionsOff:'Off',liveSessionsSaveFailed:'Live sessions setting could not be saved. Try again.',
     },
     'zh-CN':{
       collectionBackgroundFailed:'后台暂时无法完成，稍后会自动重试。',collectionProcessing:'正在补全统计',collectionProcessingReason:'后台处理中，可继续使用。',collectionProgress:'查看进度',collectionProgressCounts:'已处理 {steps} 个步骤 · {requests} 条请求记录',collectionQueued:'等待处理',collectionSteps:'读取步骤',collectionGenerators:'读取请求记录',collectionReducing:'计算统计',collectionPublishing:'保存已校验统计',
@@ -154,6 +155,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       turnFooter:'回复末尾统计条',turnFooterOn:'开启',turnFooterOff:'关闭',turnFooterSaveFailed:'统计条设置暂时无法保存，请重试。',turnFooterIn:'输入',turnFooterOut:'输出',turnFooterCache:'缓存',turnFooterSpeed:'均速',
       quotaFetch:'额度数据抓取',quotaFetchHint:'关闭后底层不再抓取额度数据，仅保留其他指标',quotaFetchOn:'开启抓取',quotaFetchOff:'关闭抓取',quotaFetchDisabled:'已关闭额度抓取',quotaFetchSaveFailed:'额度抓取设置暂时无法保存，请重试。',
       workspaceTabDashboard:'数据看板',workspaceTabSettings:'偏好设置',sidebarDashboard:'左侧入口整合看板',sidebarDashboardHint:'在左侧 agy 仪表盘内嵌完整数据看板（右侧插件栏仍保留）',sidebarDashboardOn:'看板+设置',sidebarDashboardOff:'仅设置',sidebarDashboardSaveFailed:'左侧看板设置暂时无法保存，请重试。',
+      liveSessionsTitle:'实时运行会话',liveSessionsCount:'{n} 个会话运行中',liveSessionsBadge:'{n} 运行中',liveSessionsPin:'固定',liveSessionsPinned:'已固定',liveSessionsHere:'本窗',liveSessionsDetail:'明细',liveSessionsStep:'步骤 {done}/{total}',liveSessionsEmpty:'当前暂无运行中的会话',liveActCommand:'执行命令',liveActThinking:'推理中',liveActStatus:'更新状态',liveActTool:'调用工具',liveActRunning:'运行中',liveSubRunning:'运行中',liveSubDone:'已完成',liveSessionsToggle:'实时运行会话',liveSessionsOn:'开启',liveSessionsOff:'关闭',liveSessionsSaveFailed:'实时会话设置暂时无法保存，请重试。',
     },
     'zh-TW':{
       collectionBackgroundFailed:'背景暫時無法完成，稍後會自動重試。',collectionProcessing:'正在補全統計',collectionProcessingReason:'背景處理中，可繼續使用。',collectionProgress:'查看進度',collectionProgressCounts:'已處理 {steps} 個步驟 · {requests} 筆請求記錄',collectionQueued:'等待處理',collectionSteps:'讀取步驟',collectionGenerators:'讀取請求記錄',collectionReducing:'計算統計',collectionPublishing:'儲存已驗證統計',
@@ -229,6 +231,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       turnFooter:'回覆末尾統計列',turnFooterOn:'開啟',turnFooterOff:'關閉',turnFooterSaveFailed:'統計列設定暫時無法儲存，請再試一次。',turnFooterIn:'輸入',turnFooterOut:'輸出',turnFooterCache:'快取',turnFooterSpeed:'均速',
       quotaFetch:'配額資料抓取',quotaFetchHint:'關閉後底層不再抓取配額資料，僅保留其他指標',quotaFetchOn:'開啟抓取',quotaFetchOff:'關閉抓取',quotaFetchDisabled:'已關閉配額抓取',quotaFetchSaveFailed:'配額抓取設定暫時無法儲存，請再試一次。',
       workspaceTabDashboard:'數據看板',workspaceTabSettings:'偏好設定',sidebarDashboard:'左側入口整合看板',sidebarDashboardHint:'在左側 agy 儀表板內嵌完整數據看板（右側外掛欄仍保留）',sidebarDashboardOn:'看板+設定',sidebarDashboardOff:'僅設定',sidebarDashboardSaveFailed:'左側看板設定暫時無法儲存，請再試一次。',
+      liveSessionsTitle:'即時執行工作階段',liveSessionsCount:'{n} 個工作階段執行中',liveSessionsBadge:'{n} 執行中',liveSessionsPin:'固定',liveSessionsPinned:'已固定',liveSessionsHere:'本窗',liveSessionsDetail:'明細',liveSessionsStep:'步驟 {done}/{total}',liveSessionsEmpty:'目前暫無執行中的工作階段',liveActCommand:'執行指令',liveActThinking:'推理中',liveActStatus:'更新狀態',liveActTool:'呼叫工具',liveActRunning:'執行中',liveSubRunning:'執行中',liveSubDone:'已完成',liveSessionsToggle:'即時執行工作階段',liveSessionsOn:'開啟',liveSessionsOff:'關閉',liveSessionsSaveFailed:'即時工作階段設定暫時無法儲存，請重試。',
     },
   };
   let language=initialLanguage==='zh-CN'||initialLanguage==='zh-TW'?initialLanguage:'en';
@@ -393,6 +396,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
   const TURN_FOOTERS=[false,true];
   const SIDEBAR_DASHBOARDS=[true,false];
   const QUOTA_FETCHES=[true,false];
+  const LIVE_SESSIONS=[true,false];
   const BAR_COLOR_KEYS=['speed','token','quota','context','cacheHit','cacheHitHigh','cacheHitMid','cacheHitLow','cacheHitCold'];
   const THEME_MODES=['auto','light','dark'];
   const CACHE_HIT_TONES=['accent','semantic'];
@@ -410,6 +414,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeTurnFooter(value){return value!==false;}
   function normalizeSidebarDashboard(value){return value!==false;}
   function normalizeQuotaFetch(value){return value!==false;}
+  function normalizeLiveSessions(value){return value!==false;}
   function normalizeHexColor(value){if(typeof value!=='string')return null;const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());if(!m)return null;const h=m[1].length===3?Array.from(m[1],c=>c+c).join(''):m[1];return `#${h.toLowerCase()}`;}
   function normalizeBarColors(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const k of BAR_COLOR_KEYS){const c=normalizeHexColor(value[k]);if(c)out[k]=c;}return out;}
   function normalizeThemeMode(value){return THEME_MODES.includes(value)?value:'auto';}
@@ -490,6 +495,10 @@ module.exports = function createDashboardI18n(initialLanguage) {
   }
   function connectQuotaFetch(options){
     const ctrl=connectChoicePreference({key:'quotaFetch',allowed:QUOTA_FETCHES,fallback:true,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectLiveSessions(options){
+    const ctrl=connectChoicePreference({key:'liveSessions',allowed:LIVE_SESSIONS,fallback:true,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value!==false),get enabled(){return ctrl.value!==false;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
   function connectBarColors({write,initial=null,cache=()=>{},changed=()=>{}}){
@@ -823,5 +832,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot};
   }
-  return {mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeBarVisualStyle,connectBarVisualStyle,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeQuotaFetch,connectQuotaFetch,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeBarVisualStyle,connectBarVisualStyle,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };

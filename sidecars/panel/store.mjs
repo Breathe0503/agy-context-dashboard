@@ -15,6 +15,7 @@ import {delegatedIds} from './delegation.mjs';
 import {classifyAgentRole} from './swarm.mjs';
 import {contextMetrics} from './context.mjs';
 import {QuotaSnapshotStore, maskAccountEmail, extractAccountPlanTag} from './quota-snapshots.mjs';
+import {extractLiveActivity, buildRunningSessions, isRunningStatus} from './live-sessions.mjs';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated').digest('hex');
@@ -61,6 +62,9 @@ export class MetricsStore {
   serverPid = null;
   summaries = [];
   summariesAt = 0;
+  summariesPending = null;
+  liveTailCache = new Map();
+  liveTailPending = new Set();
   sessions = new Map();
   persistenceError = null;
   usagePersistenceError = false;
@@ -212,7 +216,7 @@ export class MetricsStore {
       const isSubagent = Boolean(meta?.parentConversationId || meta?.subagentSpec || (Number(meta?.nestingDepth) > 0));
       const isSidecar = Boolean(meta?.sourceMetadata?.sidecar);
       return {
-        id, title: value.summary || '未命名会话', modifiedAt: value.lastModifiedTime, status: value.status,
+        id, title: value.summary || '未命名会话', createdAt: value.createdTime || value.lastModifiedTime || null, modifiedAt: value.lastModifiedTime, status: value.status,
         stepCount: value.stepCount, lastUserInputStepIndex: value.lastUserInputStepIndex,
         isSubagent, isSidecar, hideFromList: meta?.sourceMetadata?.hideFromConversationList === true,
         parentConversationId: meta?.parentConversationId || null,
@@ -420,7 +424,39 @@ export class MetricsStore {
     return run;
   }
 
-  async snapshot({ conversationId, force = false, quotaRefresh = false, quotaFetch = true, selectLatest = true, contextDetail = false, orchestratorSettings = undefined } = {}) {
+  refreshLiveSessionsBg() {
+    if (!this.owned() || typeof this.client?.call !== 'function') return;
+    const now = Date.now();
+    const ttl = this.summaries.length && this.summaries.every(s => settledStatus(s.status)) ? 15000 : 5000;
+    if (!this.summariesPending && (now - this.summariesAt >= ttl)) {
+      const p = this.listConversations(false).catch(() => this.summaries).finally(() => { if (this.summariesPending === p) this.summariesPending = null; });
+      this.summariesPending = p;
+    }
+    const running = this.summaries.filter(s => s && !s.isSubagent && !s.isSidecar && !s.hideFromList && isRunningStatus(s.status)).slice(0, 6);
+    const activeIds = new Set(running.map(s => String(s.id || '').toLowerCase()));
+    for (const k of this.liveTailCache.keys()) { if (!activeIds.has(k)) this.liveTailCache.delete(k); }
+    for (const s of running) {
+      const key = String(s.id || '').toLowerCase();
+      if (!key || this.liveTailPending.has(key) || !(s.stepCount > 0)) continue;
+      const prev = this.liveTailCache.get(key);
+      if (prev && prev.stepCount === s.stepCount && prev.modifiedAt === s.modifiedAt && now - prev.checkedAt < 10000) continue;
+      if (prev && now - prev.checkedAt < 3500) continue;
+      const epoch = this.epoch;
+      this.liveTailPending.add(key);
+      const offset = Math.max(0, s.stepCount - 8);
+      void this.client.call('GetCascadeTrajectorySteps', { cascadeId: s.id, stepOffset: offset, trajectoryVerbosity: 3 })
+        .then(res => {
+          if (!this.owned() || epoch !== this.epoch) return;
+          const steps = Array.isArray(res?.steps) ? res.steps : [];
+          const parsed = extractLiveActivity(steps);
+          this.liveTailCache.set(key, { stepCount: s.stepCount, modifiedAt: s.modifiedAt, checkedAt: Date.now(), ...parsed });
+        })
+        .catch(() => {})
+        .finally(() => { this.liveTailPending.delete(key); });
+    }
+  }
+
+  async snapshot({ conversationId, force = false, quotaRefresh = false, quotaFetch = true, selectLatest = true, contextDetail = false, includeLiveSessions = false, orchestratorSettings = undefined } = {}) {
     const effectiveOrch = orchestratorSettings !== undefined ? orchestratorSettings : this.orchestratorSettings;
     let connection = 'live', error = null, speed = null, sessionError = null, collection = null;
     if (quotaFetch === false) {
@@ -431,7 +467,7 @@ export class MetricsStore {
       const server = await this.client.discover();
       if (!this.owned()) throw new Error('后台已重新连接，请等待刷新');
       if (server.pid !== this.serverPid) {
-        this.epoch++; this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.accountLabel = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.sessions.clear(); this.identity = null; this.summaries = []; this.summariesAt = 0; this.serverPid = server.pid;this.clearUsagePersistenceErrors();
+        this.epoch++; this.background?.reset();this.delegated.reset();this.transcripts?.reset(); this.quota = null; this.quotaAt = 0; this.accountCredits = null; this.accountLabel = null; this.tokenBase = null; this.tokenBaseAt = 0; this.tokenBaseFailedAt = 0; this.hostContextCache.clear(); this.hostContextFailedAt.clear(); this.archivedCache.clear(); this.liveTailCache.clear(); this.liveTailPending.clear(); this.sessions.clear(); this.identity = null; this.summaries = []; this.summariesAt = 0; this.summariesPending = null; this.serverPid = server.pid;this.clearUsagePersistenceErrors();
       }
       if (quotaFetch !== false) {
         try { await this.refreshQuota(force || quotaRefresh); }
@@ -567,14 +603,19 @@ export class MetricsStore {
             : null,
         ).catch(() => [])
       : [];
+    if (includeLiveSessions) this.refreshLiveSessionsBg();
+    const runningSessions = includeLiveSessions
+      ? buildRunningSessions({ summaries: this.summaries, sessions: this.sessions, tailCache: this.liveTailCache })
+      : [];
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
       account, accountQuotas,
       groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: selectLatest === false ? [] : this.summaries,
+      runningSessions,
       persistenceError: this.persistenceError,
       source: 'Antigravity local API',
     };
   }
-  dispose(){this.disposed=true;this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.hostContextFailedAt.clear();this.archivedCache.dispose();this.archivedPending.clear();this.sessions.clear();this.epoch++;}
+  dispose(){this.disposed=true;this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.hostContextFailedAt.clear();this.archivedCache.dispose();this.archivedPending.clear();this.liveTailCache.clear();this.liveTailPending.clear();this.sessions.clear();this.epoch++;}
 }

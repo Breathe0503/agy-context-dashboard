@@ -20,6 +20,7 @@ module.exports = function createHostSettings({
   turnFooter,
   sidebarDashboard,
   quotaFetch,
+  liveSessions,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -53,6 +54,7 @@ module.exports = function createHostSettings({
   let dashWrapEl = null;
   let dashFrameEl = null;
   let dashFrameSrc = '';
+  let pendingInspectCid = '';
   let settingsScrollEl = null;
   let panelRootEl = null;
   let panelThemeController = null;
@@ -332,6 +334,7 @@ module.exports = function createHostSettings({
     if (turnFooter?.error) return t('turnFooterSaveFailed');
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
+    if (liveSessions?.error) return t('liveSessionsSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -384,6 +387,7 @@ module.exports = function createHostSettings({
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
+    void liveSessions?.choose?.(true);
   }
 
   function resolvePanelBaseUrl() {
@@ -396,16 +400,19 @@ module.exports = function createHostSettings({
     const base = resolvePanelBaseUrl();
     if (!base) return '';
     const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f-]{8,})/i);
-    const cid = match ? match[1] : '';
+    const cid = pendingInspectCid || (match ? match[1] : '');
     try {
       const parsed = new URL(base, win?.location?.origin || 'https://127.0.0.1');
       if (cid) parsed.searchParams.set('conversationId', cid);
       else parsed.searchParams.delete('conversationId');
+      if (pendingInspectCid) parsed.searchParams.set('inspect', pendingInspectCid);
+      else parsed.searchParams.delete('inspect');
       return parsed.toString();
     } catch {
       if (!cid) return base;
       const sep = base.includes('?') ? '&' : '?';
-      return `${base}${sep}conversationId=${encodeURIComponent(cid)}`;
+      const extra = pendingInspectCid ? `&inspect=${encodeURIComponent(pendingInspectCid)}` : '';
+      return `${base}${sep}conversationId=${encodeURIComponent(cid)}${extra}`;
     }
   }
 
@@ -594,6 +601,7 @@ module.exports = function createHostSettings({
       turnFooter?.enabled,
       sidebarDashboard?.enabled,
       quotaFetch?.enabled,
+      liveSessions?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -1074,6 +1082,26 @@ module.exports = function createHostSettings({
     );
     addRow(
       secBar,
+      t('liveSessionsToggle'),
+      segGroup(t('liveSessionsToggle'), [
+        {
+          label: t('liveSessionsOff'),
+          attrs: { 'data-live-sessions-choice': 'false' },
+          active: liveSessions?.enabled === false,
+          failed: Boolean(liveSessions?.error && liveSessions?.enabled === false),
+          onClick: () => void liveSessions?.choose?.(false),
+        },
+        {
+          label: t('liveSessionsOn'),
+          attrs: { 'data-live-sessions-choice': 'true' },
+          active: liveSessions?.enabled !== false,
+          failed: Boolean(liveSessions?.error && liveSessions?.enabled !== false),
+          onClick: () => void liveSessions?.choose?.(true),
+        },
+      ])
+    );
+    addRow(
+      secBar,
       t('speedStyle'),
       segGroup(t('speedStyle'), [
         {
@@ -1316,6 +1344,16 @@ module.exports = function createHostSettings({
   scan();
 
   return {
+    openDashboardForConversation(cid) {
+      if (disposed || !cid || !canShowDashboard()) return false;
+      pendingInspectCid = String(cid).trim().toLowerCase();
+      activeTab = 'dashboard';
+      activate();
+      try {
+        dashFrameEl?.contentWindow?.postMessage?.({ type: 'ag-pulse-inspect-conversation', conversationId: pendingInspectCid }, '*');
+      } catch {}
+      return active;
+    },
     sync() {
       if (disposed) return;
       const nextNavLabel = navLabelText();
