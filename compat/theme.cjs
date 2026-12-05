@@ -2,6 +2,10 @@
 module.exports = function createAgPulseTheme() {
   const THEME_MODES = ['auto', 'light', 'dark'];
   const BAR_COLOR_KEYS = ['speed', 'token', 'quota', 'context', 'cacheHit', 'cacheHitHigh', 'cacheHitMid', 'cacheHitLow', 'cacheHitCold'];
+  // Categorical context-composition colors. They never follow the host accent:
+  // accent, ring and emphasis share one hue, which made six of the eight host
+  // token groups render as the same blue.
+  const SEG_COLOR_KEYS = ['seg-chat', 'seg-tool', 'seg-system', 'seg-rules', 'seg-skills', 'seg-subagents', 'seg-plugins', 'seg-mcp', 'seg-thinking', 'seg-reply', 'seg-assistant', 'seg-other'];
   function normalizeHexColor(value) {
     if (typeof value !== 'string') return null;
     const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
@@ -22,8 +26,12 @@ module.exports = function createAgPulseTheme() {
     return typeof value === 'string' && THEME_MODES.includes(value) ? value : 'auto';
   }
   const palettes = {
-    dark: { scheme:'dark', page:'#121315', background:'#1c1d1f', card:'#2a2c2f', 'card-end':'#303235', foreground:'#e1e3e7', chip:'#aaaeb6', muted:'#adb2ba', subtle:'#a3aab5', label:'#b8bdc5', hover:'#292b2e', 'hover-text':'#d9dce2', accent:'#85a8ff', 'context-accent':'#7688b2', 'quota-accent':'#7ea5ff', emphasis:'#dbe5ff', border:'#41454d', separator:'#ffffff15', track:'#ffffff15', control:'#383b3f', 'control-text':'#c2c7d1', menu:'#303338', selected:'#444950', ring:'#9fadc7', 'ring-track':'#565c67', dot:'#777c84', success:'#8bb19b', warning:'#d7b079', danger:'#e99b9b', shadow:'#0005' },
-    light: { scheme:'light', page:'#f5f6f8', background:'#ffffff', card:'#ffffff', 'card-end':'#f5f7fa', foreground:'#202631', chip:'#485261', muted:'#596575', subtle:'#626d7c', label:'#515c6b', hover:'#e9edf3', 'hover-text':'#172333', accent:'#315fc4', 'context-accent':'#4e6799', 'quota-accent':'#4678e6', emphasis:'#284e9b', border:'#ccd3df', separator:'#18253b20', track:'#dce2ec', control:'#e8edf4', 'control-text':'#354255', menu:'#ffffff', selected:'#e4ebf6', ring:'#4667a0', 'ring-track':'#c5cedd', dot:'#707b8a', success:'#347451', warning:'#8b601b', danger:'#b13c3c', shadow:'#14234026' },
+    dark: { scheme:'dark', page:'#121315', background:'#1c1d1f', card:'#2a2c2f', 'card-end':'#303235', foreground:'#e1e3e7', chip:'#aaaeb6', muted:'#adb2ba', subtle:'#a3aab5', label:'#b8bdc5', hover:'#292b2e', 'hover-text':'#d9dce2', accent:'#85a8ff', 'context-accent':'#7688b2', 'quota-accent':'#7ea5ff', emphasis:'#dbe5ff', border:'#41454d', separator:'#ffffff15', track:'#ffffff15', control:'#383b3f', 'control-text':'#c2c7d1', menu:'#303338', selected:'#444950', ring:'#9fadc7', 'ring-track':'#565c67', dot:'#777c84', success:'#8bb19b', warning:'#d7b079', danger:'#e99b9b', shadow:'#0005',
+      'seg-chat':'#b3d4ff','seg-tool':'#f99549','seg-system':'#b2a8aa','seg-rules':'#c09aff','seg-skills':'#2af0d5','seg-subagents':'#d4679f',
+      'seg-plugins':'#e8d34f','seg-mcp':'#00a4bf','seg-thinking':'#df6862','seg-reply':'#9ae989','seg-assistant':'#8285eb','seg-other':'#696063' },
+    light: { scheme:'light', page:'#f5f6f8', background:'#ffffff', card:'#ffffff', 'card-end':'#f5f7fa', foreground:'#202631', chip:'#485261', muted:'#596575', subtle:'#626d7c', label:'#515c6b', hover:'#e9edf3', 'hover-text':'#172333', accent:'#315fc4', 'context-accent':'#4e6799', 'quota-accent':'#4678e6', emphasis:'#284e9b', border:'#ccd3df', separator:'#18253b20', track:'#dce2ec', control:'#e8edf4', 'control-text':'#354255', menu:'#ffffff', selected:'#e4ebf6', ring:'#4667a0', 'ring-track':'#c5cedd', dot:'#707b8a', success:'#347451', warning:'#8b601b', danger:'#b13c3c', shadow:'#14234026',
+      'seg-chat':'#0051a0','seg-tool':'#7f3f00','seg-system':'#7b7274','seg-rules':'#9d6fe3','seg-skills':'#00a38f','seg-subagents':'#90145f',
+      'seg-plugins':'#9f8d00','seg-mcp':'#009db7','seg-thinking':'#bd3838','seg-reply':'#4ba435','seg-assistant':'#5f5dce','seg-other':'#433b3d' },
   };
   const declarations = theme => Object.entries(palettes[theme]).map(([key,value])=>`--pulse-${key}:${value}`).join(';');
   function css(selector) {
@@ -236,6 +244,7 @@ module.exports = function createAgPulseTheme() {
       if (target.dataset.pulseSkin) delete target.dataset.pulseSkin;
       if (target.dataset.pulseBarSkinned) delete target.dataset.pulseBarSkinned;
       const values=surfaceColors(theme);
+      for(const key of SEG_COLOR_KEYS)values[key]=palettes[theme][key];
       const surfaces=[values.card||palettes[theme].card,values.background||palettes[theme].background,values.control||palettes[theme].control].map(rgb);
       const primarySurfaces=[values.background||palettes[theme].background,values.card||palettes[theme].card].map(rgb);
       const domPrimary=hostMatchesTheme?hostColor(['--primary','--color-primary']):null;

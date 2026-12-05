@@ -274,6 +274,17 @@ try{
  assert.equal(await page.locator('#strip-context').textContent(),'100%');
  assert.equal(await page.locator('#context-summary').textContent(),'100% 已用');
  assert.match(await page.locator('#context-summary').getAttribute('title')||'',/103%/);
+ // Composition segments use twelve distinct palette colors (#196), not host-accent mixes.
+ const segPalette=await page.evaluate(()=>{
+  const keys=['chat','tool','system','rules','skills','subagents','plugins','mcp','thinking','reply','assistant','other'];
+  const classes={chat:'chatMessages',tool:'tools',system:'systemPrompt',rules:'rules',skills:'skills',subagents:'subagents',plugins:'plugins',mcp:'mcpTools',thinking:'thinking',reply:'reply',assistant:'assistant',other:'other'};
+  const style=getComputedStyle(document.documentElement);
+  const vars=Object.fromEntries(keys.map(k=>[k,style.getPropertyValue(`--pulse-seg-${k}`).trim()]));
+  const rendered=Object.fromEntries(keys.map(k=>{const el=document.createElement('i');el.className=`composition-seg-${classes[k]}`;document.body.append(el);const color=getComputedStyle(el).backgroundColor;el.remove();return [k,color];}));
+  return {vars,rendered};
+ });
+ assert.equal(new Set(Object.values(segPalette.vars)).size,12,'Theme must expose twelve distinct segment colors');
+ assert.equal(new Set(Object.values(segPalette.rendered)).size,12,'Panel composition segments must render twelve distinct colors');
  assert.deepEqual(errors,[]);
  await page.close();
  console.log(JSON.stringify({checks:results,automaticRecovery:true,duplicateInitSafe:true,missingDebugPortUi:true,overWindowCapUi:true,moduleRequests:0,pageErrors:errors}));
