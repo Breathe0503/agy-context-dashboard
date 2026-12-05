@@ -240,10 +240,16 @@ dl{margin:0}.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr
 .style-toggle-button{display:grid;place-items:center;width:22px;height:18px;padding:0;margin:0;border:0;border-radius:4px;background:none;color:var(--pulse-muted);opacity:.7;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,opacity 140ms ease,transform 120ms ease}
 .style-toggle-button:hover{opacity:1;color:var(--pulse-foreground);background:var(--pulse-hover)}.style-toggle-button:active{transform:scale(.94)}
 .style-toggle-button[aria-pressed=true]{opacity:1;color:var(--pulse-foreground);background:var(--pulse-hover);box-shadow:0 1px 2px var(--pulse-shadow)}.style-toggle-button[data-save-failed=true]{color:var(--pulse-warning)}.style-toggle-button .icon{width:13px;height:13px}
+:root{--pulse-bolt:#fbbf24}:root[data-pulse-theme=light]{--pulse-bolt:#d97706}@media(prefers-color-scheme:light){:root:not([data-pulse-theme]){--pulse-bolt:#d97706}}
+.style-toggle-button[data-speed-style-choice=bolt][aria-pressed=true]{color:var(--pulse-bolt)}
+:root[data-speed-style=bolt] #speed-card .hero-label .icon,:root[data-speed-style=bolt] #speed-tab .metric-label .icon{color:var(--pulse-bolt);fill:color-mix(in srgb,var(--pulse-bolt) 22%,transparent)}
+.panel-bolt-stop-start{stop-color:color-mix(in srgb,var(--pulse-bolt) 48%,var(--pulse-muted))}.panel-bolt-stop-mid{stop-color:var(--pulse-bolt)}.panel-bolt-stop-end{stop-color:color-mix(in srgb,var(--pulse-bolt) 72%,#fff)}
+.panel-bolt-area-top{stop-color:var(--pulse-bolt);stop-opacity:.24}.panel-bolt-area-bottom{stop-color:var(--pulse-bolt);stop-opacity:.01}
+.panel-bolt-area{fill:url(#panel-bolt-area-grad);stroke:none}.panel-bolt-line{fill:none;stroke:url(#panel-bolt-line-grad);stroke-width:1.7;stroke-linejoin:miter;stroke-linecap:round}.panel-bolt-tip{fill:var(--pulse-bolt);stroke:var(--pulse-card);stroke-width:.7;stroke-linejoin:round}
 .panel-min-base{stroke:var(--pulse-separator);stroke-width:1}.panel-min-area{fill:color-mix(in srgb,var(--pulse-foreground) 9%,transparent);stroke:none}.panel-min-line{fill:none;stroke:color-mix(in srgb,var(--pulse-foreground) 88%,transparent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.panel-min-dot{fill:var(--pulse-foreground);stroke:var(--pulse-card);stroke-width:1}
-:root[data-speed-style=minimal] #speed-card .hero-label{gap:6px;font-size:12px;color:var(--pulse-label)}
-:root[data-speed-style=minimal] #latest-tps{font-size:28px;font-weight:500;letter-spacing:-.03em}:root[data-speed-style=minimal] #latest-tps[data-status=true]{font-size:15px;letter-spacing:0}
-:root[data-speed-style=minimal] #speed-card .stats-grid dd{font-size:13px}:root[data-speed-style=minimal] #speed-card .stats-grid strong{font-weight:500}
+:root:is([data-speed-style=minimal],[data-speed-style=bolt]) #speed-card .hero-label{gap:6px;font-size:12px;color:var(--pulse-label)}
+:root:is([data-speed-style=minimal],[data-speed-style=bolt]) #latest-tps{font-size:28px;font-weight:500;letter-spacing:-.03em}:root:is([data-speed-style=minimal],[data-speed-style=bolt]) #latest-tps[data-status=true]{font-size:15px;letter-spacing:0}
+:root:is([data-speed-style=minimal],[data-speed-style=bolt]) #speed-card .stats-grid dd{font-size:13px}:root:is([data-speed-style=minimal],[data-speed-style=bolt]) #speed-card .stats-grid strong{font-weight:500}
 .quota-siblings{display:flex;flex-direction:column;gap:3px;margin-top:8px;padding-top:7px;border-top:1px solid var(--pulse-separator)}
 .quota-siblings[hidden]{display:none}
 .quota-sibling{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--pulse-label);font:inherit;font-size:11px;line-height:15px;text-align:left;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease}

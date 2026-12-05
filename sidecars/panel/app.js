@@ -116,7 +116,8 @@ if(usageFactory&&usagePanelRoot){
 }
 function applySpeedStyle(){
   document.documentElement.dataset.speedStyle=speedStyle.style;
-  $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='cat'?'#gauge':'#pulse');
+  $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='cat'?'#gauge':speedStyle.style==='bolt'?'#bolt':'#pulse');
+  $('speed-tab-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#gauge');
 }
 function activeConversationId(){
   return inspectedConversationId||host?.conversationId||null;
@@ -219,7 +220,7 @@ function localize(){
   for(const e of document.querySelectorAll('[data-i18n-placeholder]')){const value=t(e.dataset.i18nPlaceholder);if(e.getAttribute('placeholder')!==value)e.setAttribute('placeholder',value);}
   languagePicker?.update();$('language-toggle').dataset.saveFailed=String(preferences.error);if(preferences.error)$('language-toggle').title+=' · '+t('languageSaveFailed');
   for(const button of document.querySelectorAll('[data-speed-style-choice]')){
-    const value=button.dataset.speedStyleChoice,name=t(value==='cat'?'styleCat':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;
+    const value=button.dataset.speedStyleChoice,name=t(value==='cat'?'styleCat':value==='bolt'?'styleBolt':'styleMinimal'),failed=speedStyle.error&&speedStyle.style===value;
     button.setAttribute('aria-label',name);button.title=failed?`${name} · ${t('styleSaveFailed')}`:name;
     button.setAttribute('aria-pressed',String(speedStyle.style===value));button.dataset.saveFailed=String(failed);
   }
@@ -341,6 +342,30 @@ function renderPanelTrail(samples) {
   if (svg.dataset.renderKey === key) return;
   svg.dataset.renderKey = key;
   const NS = 'http://www.w3.org/2000/svg', W = 120, H = 44, TOP = 14, snap = v => Math.round(v / 2) * 2;
+  if (speedStyle.style === 'bolt') {
+    const node = (tag, attrs, children = []) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); for (const c of children) if (c) n.append(c); return n; };
+    const shape = language.minimalTrail(samples, { width: W, height: H, top: 7, bottom: 2, right: 8 });
+    const defs = node('defs', {}, [
+      node('linearGradient', { id: 'panel-bolt-line-grad', x1: 0, x2: 1, y1: 0, y2: 0 }, [
+        node('stop', { offset: '0', class: 'panel-bolt-stop-start' }),
+        node('stop', { offset: '0.62', class: 'panel-bolt-stop-mid' }),
+        node('stop', { offset: '1', class: 'panel-bolt-stop-end' }),
+      ]),
+      node('linearGradient', { id: 'panel-bolt-area-grad', x1: 0, x2: 0, y1: 0, y2: 1 }, [
+        node('stop', { offset: '0', class: 'panel-bolt-area-top' }),
+        node('stop', { offset: '1', class: 'panel-bolt-area-bottom' }),
+      ]),
+    ]);
+    const tip = shape ? node('g', { transform: `translate(${shape.end[0]} ${shape.end[1]})` }, [
+      node('path', { class: 'panel-bolt-tip', d: 'M1.2 -4.6 -2.7 0.2h2.4L-1.2 4.6 2.7 -0.2H0.3Z' }),
+    ]) : null;
+    svg.replaceChildren(
+      defs,
+      node('line', { class: 'panel-min-base', x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5 }),
+      ...(shape ? [node('path', { class: 'panel-bolt-area', d: shape.area }), node('path', { class: 'panel-bolt-line', d: shape.line }), tip] : []),
+    );
+    return;
+  }
   if (speedStyle.style !== 'cat') {
     const node = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
     const shape = language.minimalTrail(samples, { width: W, height: H, top: 5, bottom: 2, right: 4 });

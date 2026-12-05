@@ -59,8 +59,10 @@ test('speed card style persists independently, defaults to minimal and rejects u
   await writeFile(file,JSON.stringify({schema:1,language:'zh-CN',languageGuideDismissed:true,revision:1}));
   const legacy=await store.get();assert.equal(legacy.speedStyle,null,'Older files have no style; renderers treat that as minimal');
   const language=create(null);assert.equal(language.normalizeSpeedStyle(legacy.speedStyle),'minimal');assert.equal(language.normalizeSpeedStyle('neon'),'minimal');
+  await store.set({speedStyle:'bolt'});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'bolt');
   await store.set({speedStyle:'cat'});await store.set({language:'en'});
-  let saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'cat');assert.equal(saved.language,'en');assert.equal(saved.languageGuideDismissed,true);
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.speedStyle,'cat');assert.equal(saved.language,'en');assert.equal(saved.languageGuideDismissed,true);
   await store.set({speedStyle:'minimal'});saved=await store.get();assert.equal(saved.speedStyle,'minimal');assert.equal(saved.language,'en');
   for(const input of [{speedStyle:'neon'},{speedStyle:null},{speedStyle:''},{speedStyle:'cat',theme:'x'}])await assert.rejects(store.set(input));
   await writeFile(file,JSON.stringify({schema:1,language:'en',speedStyle:'<script>',revision:3}));assert.equal((await store.get()).speedStyle,null,'Unknown stored styles are ignored, not trusted');
@@ -73,6 +75,7 @@ test('speed style controller saves choices, ignores stale polls and keeps a fail
   }});
   assert.equal(controller.style,'cat','A cached choice paints before the first preference read');
   controller.sync({language:null,speedStyle:null,revision:1});assert.equal(controller.style,'minimal');
+  await controller.choose('bolt');assert.equal(controller.style,'bolt');assert.equal(controller.error,false);
   await controller.choose('cat');assert.equal(controller.style,'cat');assert.equal(controller.error,false);
   controller.sync({language:null,speedStyle:'minimal',revision:1});assert.equal(controller.style,'cat','A stale poll cannot undo a newer choice');
   fail=true;await controller.choose('minimal');assert.equal(controller.style,'minimal');assert.equal(controller.error,true);
@@ -196,15 +199,37 @@ test('barPlacement persists independently, defaults to inline and validates choi
   assert.equal(Object.hasOwn(initial,'barPlacement'),false);
   await store.set({barPlacement:'footer'});
   let saved=await new PreferencesStore({file}).get();assert.equal(saved.barPlacement,'footer');assert.equal(saved.language,null);
+  await store.set({barPlacement:'topbar'});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.barPlacement,'topbar');
   await store.set({language:'zh-CN'});await store.set({barPlacement:'inline'});
   saved=await new PreferencesStore({file}).get();assert.equal(saved.barPlacement,'inline');assert.equal(saved.language,'zh-CN');
   for(const bad of [{barPlacement:'top'},{barPlacement:null},{barPlacement:''},{barPlacement:'footer',extra:'x'}])await assert.rejects(store.set(bad));
   let revision=1,fail=false;
   const ctrl=language.connectBarPlacement({initial:'footer',write:async input=>{if(fail)throw Error('io');return {language:null,barPlacement:input.barPlacement,revision:++revision};}});
   assert.equal(ctrl.placement,'footer');
+  await ctrl.choose('topbar');assert.equal(ctrl.placement,'topbar');assert.equal(ctrl.error,false);
   await ctrl.choose('inline');assert.equal(ctrl.placement,'inline');assert.equal(ctrl.error,false);
   ctrl.sync({language:null,barPlacement:'footer',revision:1});assert.equal(ctrl.placement,'inline');
   fail=true;await ctrl.choose('footer');assert.equal(ctrl.placement,'footer');assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
+
+test('barVisualStyle persists independently, defaults to pill and validates choices',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeBarVisualStyle(undefined),'pill');assert.equal(language.normalizeBarVisualStyle('classic'),'classic');assert.equal(language.normalizeBarVisualStyle('flat'),'pill');
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'barVisualStyle'),false);
+  await store.set({barVisualStyle:'classic'});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.barVisualStyle,'classic');assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({barVisualStyle:'pill'});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.barVisualStyle,'pill');assert.equal(saved.language,'zh-CN');
+  for(const bad of [{barVisualStyle:'flat'},{barVisualStyle:null},{barVisualStyle:''},{barVisualStyle:'pill',extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectBarVisualStyle({initial:'classic',write:async input=>{if(fail)throw Error('io');return {language:null,barVisualStyle:input.barVisualStyle,revision:++revision};}});
+  assert.equal(ctrl.style,'classic');
+  await ctrl.choose('pill');assert.equal(ctrl.style,'pill');assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,barVisualStyle:'classic',revision:1});assert.equal(ctrl.style,'pill');
+  fail=true;await ctrl.choose('classic');assert.equal(ctrl.style,'classic');assert.equal(ctrl.error,true);
   ctrl.dispose();
 });
 

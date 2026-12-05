@@ -16,6 +16,7 @@ module.exports = function createHostSettings({
   hostUiLocalization,
   stripMode,
   barPlacement,
+  barVisualStyle,
   turnFooter,
   sidebarDashboard,
   quotaFetch,
@@ -327,6 +328,7 @@ module.exports = function createHostSettings({
     if (barPrefs?.error) return t('barSaveFailed');
     if (stripMode?.error) return t('stripModeSaveFailed');
     if (barPlacement?.error) return t('barPlacementSaveFailed');
+    if (barVisualStyle?.error) return t('barVisualStyleSaveFailed');
     if (turnFooter?.error) return t('turnFooterSaveFailed');
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
@@ -378,6 +380,7 @@ module.exports = function createHostSettings({
     void quotaDisplay?.choose?.('both');
     void speedStyle?.choose?.('minimal');
     void barPlacement?.choose?.('inline');
+    void barVisualStyle?.choose?.('pill');
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
@@ -587,6 +590,7 @@ module.exports = function createHostSettings({
       hostUiLocalization?.enabled,
       stripMode?.mode,
       barPlacement?.placement,
+      barVisualStyle?.style,
       turnFooter?.enabled,
       sidebarDashboard?.enabled,
       quotaFetch?.enabled,
@@ -870,6 +874,33 @@ module.exports = function createHostSettings({
           failed: Boolean(barPlacement?.error && barPlacement?.placement === 'footer'),
           onClick: () => void barPlacement?.choose?.('footer'),
         },
+        {
+          label: t('barPlacementTopbar'),
+          attrs: { 'data-bar-placement-choice': 'topbar' },
+          active: barPlacement?.placement === 'topbar',
+          failed: Boolean(barPlacement?.error && barPlacement?.placement === 'topbar'),
+          onClick: () => void barPlacement?.choose?.('topbar'),
+        },
+      ])
+    );
+    addRow(
+      secBar,
+      t('barVisualStyle'),
+      segGroup(t('barVisualStyle'), [
+        {
+          label: t('barVisualStylePill'),
+          attrs: { 'data-bar-visual-style-choice': 'pill' },
+          active: (barVisualStyle?.style || 'pill') === 'pill',
+          failed: Boolean(barVisualStyle?.error && barVisualStyle?.style === 'pill'),
+          onClick: () => void barVisualStyle?.choose?.('pill'),
+        },
+        {
+          label: t('barVisualStyleClassic'),
+          attrs: { 'data-bar-visual-style-choice': 'classic' },
+          active: barVisualStyle?.style === 'classic',
+          failed: Boolean(barVisualStyle?.error && barVisualStyle?.style === 'classic'),
+          onClick: () => void barVisualStyle?.choose?.('classic'),
+        },
       ])
     );
     addRow(
@@ -1051,6 +1082,13 @@ module.exports = function createHostSettings({
           active: (speedStyle?.style || 'minimal') === 'minimal',
           failed: Boolean(speedStyle?.error && speedStyle?.style === 'minimal'),
           onClick: () => void speedStyle?.choose?.('minimal'),
+        },
+        {
+          label: t('styleBolt'),
+          attrs: { 'data-speed-style-choice': 'bolt' },
+          active: speedStyle?.style === 'bolt',
+          failed: Boolean(speedStyle?.error && speedStyle?.style === 'bolt'),
+          onClick: () => void speedStyle?.choose?.('bolt'),
         },
         {
           label: t('styleCat'),

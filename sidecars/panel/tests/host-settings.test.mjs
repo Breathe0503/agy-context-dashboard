@@ -201,6 +201,7 @@ function makeControllers() {
   const hostUiLocalization = language.connectHostUiLocalization({ write });
   const stripMode = language.connectStripMode({ write });
   const barPlacement = language.connectBarPlacement({ write });
+  const barVisualStyle = language.connectBarVisualStyle({ write });
   const turnFooter = language.connectTurnFooter({ write });
   const sidebarDashboard = language.connectSidebarDashboard({ write });
   const quotaFetch = language.connectQuotaFetch({ write });
@@ -219,6 +220,7 @@ function makeControllers() {
     hostUiLocalization,
     stripMode,
     barPlacement,
+    barVisualStyle,
     turnFooter,
     sidebarDashboard,
     quotaFetch,
@@ -236,6 +238,7 @@ function makeControllers() {
       hostUiLocalization.dispose();
       stripMode.dispose();
       barPlacement.dispose();
+      barVisualStyle.dispose();
       turnFooter.dispose();
       sidebarDashboard.dispose();
       quotaFetch.dispose();
@@ -309,6 +312,11 @@ test('host-settings injects into main sidebar directly after Customizations, swi
   const panelHost = contentPane.querySelector('[data-ag-pulse-settings-panel="true"]');
   assert.ok(panelHost);
   assert.equal(panelHost.hidden, false);
+  const boltBtn = panelHost.querySelector('[data-speed-style-choice="bolt"]');
+  assert.ok(boltBtn, 'host-settings should expose bolt speed style choice');
+  boltBtn.click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(ctrls.speedStyle.style, 'bolt');
   assert.equal(nativeBody.parentElement, contentPane, 'native React child must remain mounted');
 
   // Switch back via Customizations link
@@ -473,6 +481,18 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   await new Promise(r => setTimeout(r, 10));
   assert.equal(ctrls.barPlacement.placement, 'footer');
 
+  const topbarBtn = panelHost.querySelector('[data-bar-placement-choice="topbar"]');
+  assert.ok(topbarBtn, 'barPlacement topbar button rendered in System Settings');
+  topbarBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrls.barPlacement.placement, 'topbar');
+
+  const classicBtn = panelHost.querySelector('[data-bar-visual-style-choice="classic"]');
+  assert.ok(classicBtn, 'barVisualStyle classic button rendered in System Settings');
+  classicBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrls.barVisualStyle.style, 'classic');
+
   const turnOffBtn = panelHost.querySelector('[data-turn-footer-choice="false"]');
   assert.ok(turnOffBtn, 'turnFooter off button rendered in System Settings');
   turnOffBtn.click();
@@ -502,6 +522,7 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   resetBtn.click();
   await new Promise(r => setTimeout(r, 10));
   assert.equal(ctrls.barPlacement.placement, 'inline');
+  assert.equal(ctrls.barVisualStyle.style, 'pill');
   assert.equal(ctrls.turnFooter.enabled, true);
   assert.equal(ctrls.quotaDisplay.value, 'both');
   assert.equal(ctrls.cacheChipMode.value, 'both');
