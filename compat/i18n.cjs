@@ -77,7 +77,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       barPlacement:'Bar placement',barPlacementInline:'Inline',barPlacementFooter:'Bottom row',barPlacementSaveFailed:'Bar placement could not be saved. Try again.',
       turnFooter:'Per-turn reply footer',turnFooterOn:'On',turnFooterOff:'Off',turnFooterSaveFailed:'Reply footer setting could not be saved. Try again.',turnFooterIn:'In',turnFooterOut:'Out',turnFooterCache:'Cache',turnFooterSpeed:'Avg',
       quotaFetch:'Quota data collection',quotaFetchHint:'Stop polling account quota RPCs in the background when off',quotaFetchOn:'Enable fetch',quotaFetchOff:'Disable fetch',quotaFetchDisabled:'Quota collection off',quotaFetchSaveFailed:'Quota collection setting could not be saved. Try again.',
-      workspaceTabDashboard:'Dashboard',workspaceTabSettings:'Settings',sidebarDashboard:'Sidebar dashboard',sidebarDashboardHint:'Show live dashboard tabs inside the left AGY Dashboard page',sidebarDashboardOn:'Unified',sidebarDashboardOff:'Settings only',sidebarDashboardSaveFailed:'Sidebar dashboard setting could not be saved. Try again.',
+      workspaceTabDashboard:'Dashboard',workspaceTabSettings:'Settings',sidebarDashboard:'Sidebar dashboard',sidebarDashboardHint:'Show live dashboard tabs inside the left agy dashboard page',sidebarDashboardOn:'Unified',sidebarDashboardOff:'Settings only',sidebarDashboardSaveFailed:'Sidebar dashboard setting could not be saved. Try again.',
     },
     'zh-CN':{
       collectionBackgroundFailed:'后台暂时无法完成，稍后会自动重试。',collectionProcessing:'正在补全统计',collectionProcessingReason:'后台处理中，可继续使用。',collectionProgress:'查看进度',collectionProgressCounts:'已处理 {steps} 个步骤 · {requests} 条请求记录',collectionQueued:'等待处理',collectionSteps:'读取步骤',collectionGenerators:'读取请求记录',collectionReducing:'计算统计',collectionPublishing:'保存已校验统计',
@@ -151,7 +151,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       barPlacement:'底栏位置',barPlacementInline:'同行嵌入',barPlacementFooter:'底部独立一行',barPlacementSaveFailed:'底栏位置暂时无法保存，请重试。',
       turnFooter:'回复末尾统计条',turnFooterOn:'开启',turnFooterOff:'关闭',turnFooterSaveFailed:'统计条设置暂时无法保存，请重试。',turnFooterIn:'输入',turnFooterOut:'输出',turnFooterCache:'缓存',turnFooterSpeed:'均速',
       quotaFetch:'额度数据抓取',quotaFetchHint:'关闭后底层不再抓取额度数据，仅保留其他指标',quotaFetchOn:'开启抓取',quotaFetchOff:'关闭抓取',quotaFetchDisabled:'已关闭额度抓取',quotaFetchSaveFailed:'额度抓取设置暂时无法保存，请重试。',
-      workspaceTabDashboard:'数据看板',workspaceTabSettings:'偏好设置',sidebarDashboard:'左侧入口整合看板',sidebarDashboardHint:'在左侧 AGY 仪表盘内嵌完整数据看板（右侧插件栏仍保留）',sidebarDashboardOn:'看板+设置',sidebarDashboardOff:'仅设置',sidebarDashboardSaveFailed:'左侧看板设置暂时无法保存，请重试。',
+      workspaceTabDashboard:'数据看板',workspaceTabSettings:'偏好设置',sidebarDashboard:'左侧入口整合看板',sidebarDashboardHint:'在左侧 agy 仪表盘内嵌完整数据看板（右侧插件栏仍保留）',sidebarDashboardOn:'看板+设置',sidebarDashboardOff:'仅设置',sidebarDashboardSaveFailed:'左侧看板设置暂时无法保存，请重试。',
     },
     'zh-TW':{
       collectionBackgroundFailed:'背景暫時無法完成，稍後會自動重試。',collectionProcessing:'正在補全統計',collectionProcessingReason:'背景處理中，可繼續使用。',collectionProgress:'查看進度',collectionProgressCounts:'已處理 {steps} 個步驟 · {requests} 筆請求記錄',collectionQueued:'等待處理',collectionSteps:'讀取步驟',collectionGenerators:'讀取請求記錄',collectionReducing:'計算統計',collectionPublishing:'儲存已驗證統計',
@@ -225,7 +225,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       barPlacement:'底欄位置',barPlacementInline:'同行嵌入',barPlacementFooter:'底部獨立一行',barPlacementSaveFailed:'底欄位置暫時無法儲存，請再試一次。',
       turnFooter:'回覆末尾統計列',turnFooterOn:'開啟',turnFooterOff:'關閉',turnFooterSaveFailed:'統計列設定暫時無法儲存，請再試一次。',turnFooterIn:'輸入',turnFooterOut:'輸出',turnFooterCache:'快取',turnFooterSpeed:'均速',
       quotaFetch:'配額資料抓取',quotaFetchHint:'關閉後底層不再抓取配額資料，僅保留其他指標',quotaFetchOn:'開啟抓取',quotaFetchOff:'關閉抓取',quotaFetchDisabled:'已關閉配額抓取',quotaFetchSaveFailed:'配額抓取設定暫時無法儲存，請再試一次。',
-      workspaceTabDashboard:'數據看板',workspaceTabSettings:'偏好設定',sidebarDashboard:'左側入口整合看板',sidebarDashboardHint:'在左側 AGY 儀表板內嵌完整數據看板（右側外掛欄仍保留）',sidebarDashboardOn:'看板+設定',sidebarDashboardOff:'僅設定',sidebarDashboardSaveFailed:'左側看板設定暫時無法儲存，請再試一次。',
+      workspaceTabDashboard:'數據看板',workspaceTabSettings:'偏好設定',sidebarDashboard:'左側入口整合看板',sidebarDashboardHint:'在左側 agy 儀表板內嵌完整數據看板（右側外掛欄仍保留）',sidebarDashboardOn:'看板+設定',sidebarDashboardOff:'僅設定',sidebarDashboardSaveFailed:'左側看板設定暫時無法儲存，請再試一次。',
     },
   };
   let language=initialLanguage==='zh-CN'||initialLanguage==='zh-TW'?initialLanguage:'en';
