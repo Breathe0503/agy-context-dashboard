@@ -362,6 +362,10 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input').fill('继续修复脱敏交接逻辑');
   const handoffText = await page.locator('#ag-pulse-status-bar').locator('#handoff-preview').textContent();
   assert.match(handoffText, /继续修复脱敏交接逻辑/);
+  assert.match(handoffText, /conversation:\/\//);
+  assert.match(handoffText, /transcript\.jsonl/);
+  assert.doesNotMatch(handoffText, /上下文占用要点/);
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('#handoff-skill-btn').isVisible(), true);
   await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
   await handoffDialog.waitFor({ state: 'hidden' });
 

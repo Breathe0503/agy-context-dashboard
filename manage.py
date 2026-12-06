@@ -40,8 +40,8 @@ CONFIG = HOME / '.gemini' / 'config' / 'config.json'
 SETTINGS = _paths['settings']
 APP = _paths['app']
 BACKUPS = _paths['backups']
-RUNTIME_FILES = ('assets', 'compat', 'sidecars', 'plugin.json')
-DIST_FILES = ('plugin.json', 'assets', 'sidecars', 'compat', 'cli', 'ide', 'manage.py', 'install.ps1',
+RUNTIME_FILES = ('assets', 'compat', 'sidecars', 'skills', 'plugin.json')
+DIST_FILES = ('plugin.json', 'assets', 'sidecars', 'compat', 'skills', 'cli', 'ide', 'manage.py', 'install.ps1',
               'uninstall.ps1', 'install.sh', 'uninstall.sh', 'README.md', 'LICENSE', 'CHANGELOG.md', 'COMPATIBILITY.md', 'docs', 'package.json',
               '.gitignore', '.gitattributes', '.github', 'tests', 'tools', 'GITHUB_RELEASE.md', 'README.en.md')
 IGNORED = {'__pycache__', '.data', 'node_modules', '.git', 'dist', 'data', 'history-v1', 'usage-v1', 'sdk'}
@@ -489,7 +489,7 @@ def _install_locked(panel_only=False, legacy_loader=False, with_cli=False, node=
     existing_sidecar = sr.read_sidecar_config(installed_sidecar)
     for name in RUNTIME_FILES:
         source, target = SOURCE / name, PLUGIN / name
-        if source.resolve() == target.resolve():
+        if not source.exists() or source.resolve() == target.resolve():
             continue
         if source.is_dir():
             shutil.copytree(source, target, dirs_exist_ok=True,

@@ -192,6 +192,7 @@ function rendererBridge(binding, allowNested = false) {
     setPreferences: input => call('preferences', input),
     getHostI18nOverrides: () => call('host-i18n', {}),
     compactChat: () => call('compact-chat', {}),
+    handoffChat: input => call('handoff-chat', input),
     getSessionAudit: input => call('session-audit', input),
     report: input => { void call('diagnostic', input); },
   };
@@ -360,6 +361,29 @@ export class RuntimeUi {
         result = await this.enabled() && typeof this.sessionAudit === 'function'
           ? await this.sessionAudit({ conversationId: cid, force: input.input?.force === true })
           : null;
+      }
+      else if (input.type === 'handoff-chat') {
+        const raw = typeof input.input?.prompt === 'string' ? input.input.prompt : '';
+        const text = raw.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 900);
+        if (!text || !text.includes('agy-handoff')) {
+          result = { ok: false, error: 'invalid-handoff-prompt' };
+        } else {
+          await connection.command('Input.insertText', { text });
+          await new Promise(r => setTimeout(r, 120));
+          const sent = await connection.command('Runtime.evaluate', {
+            expression: `(() => {
+              const btn = Array.from(document.querySelectorAll('[data-testid="send-button"],[data-tooltip-id*="send-button"]')).find(b => !b.disabled && b.getAttribute('data-tooltip-id') !== 'input-send-button-record-tooltip');
+              if (btn) { btn.click(); return true; }
+              return false;
+            })()`,
+            returnByValue: true,
+          });
+          if (!sent?.result?.value) {
+            await connection.command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+            await connection.command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+          }
+          result = { ok: true };
+        }
       }
       else if (input.type === 'compact-chat') {
         await connection.command('Input.insertText', { text: '/compact' });

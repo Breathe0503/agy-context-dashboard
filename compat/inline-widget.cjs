@@ -1353,6 +1353,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
     hideTurnPopover();
     hideCompDrilldownPopover();
+    const wlTip=$('context-waterline-tip');if(wlTip)hidden(wlTip,true);
     clearTimeout(hoverTimer);hoverTimer=null;
     clearTimeout(openTimer);openTimer=null;
     if(cardName!==name)cardSide=null;
@@ -1732,8 +1733,8 @@ module.exports = function installAgPulseInlineWidget() {
       .comp-pop-list{display:grid;gap:3px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}
       .comp-pop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
       .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
-      .handoff-dialog{margin:auto;padding:0;border:0;background:transparent;max-width:min(540px,calc(100vw - 24px));width:min(540px,calc(100vw - 24px));color:var(--pulse-foreground);overflow:visible}.handoff-dialog::backdrop{background:rgba(0,0,0,.56);backdrop-filter:blur(2px)}
-      .handoff-surface{display:flex;flex-direction:column;gap:9px;padding:15px 17px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
+      .handoff-dialog{position:fixed;inset:0;z-index:2147483060;background:rgba(0,0,0,.52);display:flex;align-items:center;justify-content:center;padding:12px;color:var(--pulse-foreground)}.handoff-dialog[hidden]{display:none}
+      .handoff-surface{width:min(540px,100%);display:flex;flex-direction:column;gap:9px;padding:15px 17px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
       .handoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.handoff-title{margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--pulse-foreground)}.handoff-desc{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--pulse-muted)}
       .handoff-close{flex:none;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--pulse-muted);font-size:17px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.handoff-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .handoff-label{font-size:11.5px;font-weight:600;color:var(--pulse-label)}.handoff-textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px;max-height:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.45}.handoff-textarea:focus{outline:none;border-color:var(--pulse-success)}
@@ -1741,6 +1742,11 @@ module.exports = function installAgPulseInlineWidget() {
       .handoff-preview{margin:0;padding:8px 10px;border-radius:8px;border:1px solid var(--pulse-separator);background:var(--pulse-background);color:var(--pulse-label);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;overflow-y:auto;max-height:190px;min-height:96px;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}
       .handoff-actions{display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap}.handoff-spacer{flex:1 1 auto}
       .handoff-primary-btn{padding:6px 14px;border:0;border-radius:7px;background:var(--pulse-success);color:#fff;font:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer;transition:filter 120ms ease,transform 100ms ease}.handoff-primary-btn:hover{filter:brightness(1.08)}.handoff-primary-btn:active{transform:scale(.98)}
+      .waterline-tip{position:fixed;z-index:2147483010;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;background:var(--pulse-card);border:1px solid color-mix(in srgb,var(--pulse-warning) 48%,var(--pulse-border));box-shadow:0 6px 20px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.3;white-space:nowrap}.waterline-tip[hidden]{display:none}
+      .waterline-text{color:var(--pulse-warning);font-weight:600;font-variant-numeric:tabular-nums}
+      .waterline-act{padding:2px 7px;border:1px solid var(--pulse-border);border-radius:5px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer}.waterline-act:hover{background:var(--pulse-hover);border-color:var(--pulse-accent)}
+      .waterline-act.is-handoff{color:var(--pulse-success);border-color:color-mix(in srgb,var(--pulse-success) 38%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-success) 10%,var(--pulse-control))}
+      .waterline-close{border:0;background:transparent;color:var(--pulse-muted);width:18px;height:18px;padding:0;border-radius:4px;font-size:13px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.waterline-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .context-cache-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator);font-size:11px;color:var(--pulse-muted)}.context-cache-row[hidden]{display:none}.context-cache-row strong{font-size:11px;font-weight:600;color:var(--pulse-foreground);font-variant-numeric:tabular-nums}
       .context-trend-section{margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator)}.context-trend-section[hidden]{display:none}.context-trend-section .composition-head{margin-top:0}
       #context-trend-svg{display:block;width:100%;height:36px;margin-top:6px}.trend-line{fill:none;stroke:var(--pulse-accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.trend-marker{stroke:var(--pulse-warning);stroke-width:1;stroke-dasharray:2 2}.trend-marker-hit{stroke:transparent;stroke-width:6}
@@ -1869,7 +1875,7 @@ module.exports = function installAgPulseInlineWidget() {
       <div class="live-list" id="live-sessions-list"></div>
     </section><div class="comp-drilldown-popover" id="composition-drilldown-popover" role="tooltip" hidden></div>`);
     const mkHandoffEl=(tag,cls,id)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(id)el.id=id;return el;};
-    const handoffDlg=mkHandoffEl('dialog','handoff-dialog','handoff-dialog');handoffDlg.setAttribute('aria-labelledby','handoff-dialog-title');
+    const handoffDlg=mkHandoffEl('div','handoff-dialog','handoff-dialog');handoffDlg.setAttribute('role','dialog');handoffDlg.setAttribute('aria-modal','false');handoffDlg.setAttribute('aria-labelledby','handoff-dialog-title');handoffDlg.hidden=true;
     const hSurf=mkHandoffEl('div','handoff-surface'),hHead=mkHandoffEl('div','handoff-head'),hHeadText=mkHandoffEl('div');
     const hTitle=mkHandoffEl('h3','handoff-title','handoff-dialog-title');hTitle.dataset.i18n='handoffTitle';hTitle.textContent=t('handoffTitle');
     const hDesc=mkHandoffEl('p','handoff-desc','handoff-dialog-desc');hDesc.dataset.i18n='handoffDesc';hDesc.textContent=t('handoffDesc');
@@ -1883,12 +1889,19 @@ module.exports = function installAgPulseInlineWidget() {
     const hPrev=mkHandoffEl('pre','handoff-preview','handoff-preview');
     const hActs=mkHandoffEl('div','handoff-actions');
     const hDl=mkHandoffEl('button','mini-pill-btn','handoff-download-btn');hDl.type='button';hDl.dataset.i18n='handoffDownloadBtn';hDl.textContent=t('handoffDownloadBtn');
+    const hCopy=mkHandoffEl('button','mini-pill-btn','handoff-copy-btn');hCopy.type='button';hCopy.dataset.i18n='handoffCopyBtn';hCopy.textContent=t('handoffCopyBtn');
     const hSpacer=mkHandoffEl('span','handoff-spacer');
     const hCancel=mkHandoffEl('button','mini-pill-btn','handoff-cancel-btn');hCancel.type='button';hCancel.dataset.i18n='handoffCancelBtn';hCancel.textContent=t('handoffCancelBtn');
-    const hCopy=mkHandoffEl('button','handoff-primary-btn','handoff-copy-btn');hCopy.type='button';hCopy.dataset.i18n='handoffCopyBtn';hCopy.textContent=t('handoffCopyBtn');
-    hActs.append(hDl,hSpacer,hCancel,hCopy);
+    const hSkill=mkHandoffEl('button','handoff-primary-btn','handoff-skill-btn');hSkill.type='button';hSkill.dataset.i18n='handoffSkillBtn';hSkill.textContent=t('handoffSkillBtn');
+    hActs.append(hDl,hCopy,hSpacer,hCancel,hSkill);
     hSurf.append(hHead,hGoalLbl,hGoalInput,hPrevHead,hPrev,hActs);
     handoffDlg.append(hSurf);root.append(handoffDlg);
+    const wlTip=mkHandoffEl('div','waterline-tip','context-waterline-tip');wlTip.setAttribute('role','status');wlTip.hidden=true;
+    const wlText=mkHandoffEl('span','waterline-text','waterline-tip-text');
+    const wlCompact=mkHandoffEl('button','waterline-act','waterline-compact-btn');wlCompact.type='button';wlCompact.dataset.i18n='contextCompactBtn';wlCompact.textContent=t('contextCompactBtn');
+    const wlHandoff=mkHandoffEl('button','waterline-act is-handoff','waterline-handoff-btn');wlHandoff.type='button';wlHandoff.dataset.i18n='handoffButton';wlHandoff.textContent=t('handoffButton');
+    const wlClose=mkHandoffEl('button','waterline-close','waterline-close-btn');wlClose.type='button';wlClose.textContent='×';
+    wlTip.append(wlText,wlCompact,wlHandoff,wlClose);root.append(wlTip);
     if(targetPlacement==='topbar'){
       if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
       else targetParent.append(node);
@@ -2008,10 +2021,13 @@ module.exports = function installAgPulseInlineWidget() {
     $('handoff-close-btn')?.addEventListener('click',()=>closeInlineHandoff());
     $('handoff-cancel-btn')?.addEventListener('click',()=>closeInlineHandoff());
     $('handoff-dialog')?.addEventListener('click',e=>{if(e.target===$('handoff-dialog'))closeInlineHandoff();});
-    $('handoff-dialog')?.addEventListener('cancel',()=>{handoffDialogOpen=false;});
     $('handoff-goal-input')?.addEventListener('input',()=>renderInlineHandoffPreview());
+    $('handoff-skill-btn')?.addEventListener('click',()=>triggerInlineHandoffSkill());
     $('handoff-copy-btn')?.addEventListener('click',()=>copyInlineHandoffDoc());
     $('handoff-download-btn')?.addEventListener('click',()=>downloadInlineHandoffDoc());
+    $('waterline-compact-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerCompact();});
+    $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();openInlineHandoff();});
+    $('waterline-close-btn')?.addEventListener('click',()=>dismissWaterlineTip());
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
     const cacheHitRow=document.createElement('div');cacheHitRow.className='quota-display-row';cacheHitRow.id='cache-inline-hit-row';
     setMarkup(cacheHitRow,'<span data-i18n="cacheChipMode"></span><div class="language-options" role="group" data-i18n-aria="cacheChipMode"><button type="button" class="language-button" id="cache-card-hit-off" data-cache-chip-mode="tokens" data-inline-cache-hit-choice="false" data-i18n="cacheChipModeTokens"></button><button type="button" class="language-button" id="cache-card-hit-on" data-cache-chip-mode="both" data-inline-cache-hit-choice="true" data-i18n="cacheChipModeBoth"></button><button type="button" class="language-button" id="cache-card-hit-only" data-cache-chip-mode="hit" data-i18n="cacheChipModeHit"></button></div>');
@@ -2639,6 +2655,7 @@ module.exports = function installAgPulseInlineWidget() {
       text('context-compact-btn-text',isCompacting?t('contextCompacting'):t('contextCompactBtn'));
       attribute(compactBtn,'title',isCompacting?t('contextCompacting'):t('contextCompactBtnTitle'));
     }
+    updateWaterlineTip(context,hasCapacity,isCompacting,Boolean(speed&&/RUNNING/i.test(String(speed.status||''))));
     const handoffBtn=$('context-handoff-btn');
     const canHandoff=Boolean(speed&&(roundCount!==null||speed.context));
     if(handoffBtn){
@@ -3741,7 +3758,33 @@ module.exports = function installAgPulseInlineWidget() {
       render();
     }).catch(()=>{});
   }
-  let handoffDialogOpen=false,handoffAudit=null,handoffAuditCid=null,handoffAuditLoading=false,handoffCopyTimer=null;
+  let handoffDialogOpen=false,handoffAudit=null,handoffAuditCid=null,handoffAuditLoading=false,handoffCopyTimer=null,handoffSkillTimer=null;
+  const waterlineDismissedCids=new Set();
+  function dismissWaterlineTip(){
+    const cid=conversationId()||data?.speed?.conversationId||'_default';
+    waterlineDismissedCids.add(cid);
+    const tip=$('context-waterline-tip');if(tip)hidden(tip,true);
+  }
+  function updateWaterlineTip(context,hasCapacity,isCompacting,isRunningTurn){
+    const tip=$('context-waterline-tip');if(!tip)return;
+    const cid=conversationId()||data?.speed?.conversationId||'_default';
+    const ctxChip=root?.querySelector('[data-card="context"]');
+    const blocked=Boolean(cardName||settingsOpen||handoffDialogOpen||usageDashboard?.isOpen||isCompacting||isRunningTurn||!node?.isConnected||parked||!ctxChip||ctxChip.hidden);
+    const high=Boolean(hasCapacity&&context&&context.usedFraction>=0.80);
+    if(blocked||!high||waterlineDismissedCids.has(cid)){hidden(tip,true);return;}
+    const pctNum=Math.round(context.usedFraction*100);
+    text('waterline-tip-text',t('waterlineTip',{pct:pctNum}));
+    attribute($('waterline-close-btn'),'aria-label',t('waterlineDismiss'));
+    attribute($('waterline-close-btn'),'title',t('waterlineDismiss'));
+    hidden(tip,false);
+    const rect=ctxChip.getBoundingClientRect(),tRect=tip.getBoundingClientRect();
+    const vw=window.innerWidth||800,vh=window.innerHeight||600;
+    const left=Math.max(8,Math.min(rect.left+rect.width/2-tRect.width/2,vw-tRect.width-8));
+    const top=rect.top-tRect.height-8>=8?rect.top-tRect.height-8:Math.min(vh-tRect.height-8,rect.bottom+8);
+    style(tip,'left',`${Math.round(left)}px`);style(tip,'top',`${Math.round(top)}px`);
+  }
+  const NOISE_FILE_RE=/(?:^|[\\/])(?:\.system_generated|node_modules)[\\/]|\/\.gemini\/antigravity\/brain\/[^/]+\/scratch\//i;
+  const NOISE_CMD_RE=/^(?:ls|pwd|which|echo|cat|head|tail|mkdir|ln|cd|rm\s+-rf?\s+node_modules)\b|--help\b/i;
   const sanitizeHandoffPath=raw=>{
     const s=String(raw||'').trim();if(!s)return '';
     const m=s.match(/^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)([\\/].*)$/);
@@ -3752,19 +3795,29 @@ module.exports = function installAgPulseInlineWidget() {
     .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g,'[REDACTED]')
     .replace(/(\b(?:api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*["']?)[^\s"';,&]{6,}/gi,'$1[REDACTED]')
     .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g,'~');
+  function buildInlineHandoffSkillPrompt(){
+    const isTw=language.language==='zh-TW',isZh=language.language==='zh-CN'||isTw;
+    const pick=(cn,en,tw)=>isTw&&tw?tw:(isZh?cn:en);
+    const goal=redactHandoffText(($('handoff-goal-input')?.value||'').replace(/[\r\n]+/g,' ').trim()).slice(0,320);
+    const cid=conversationId()||data?.speed?.conversationId||'';
+    const parts=[pick('请加载并使用内置 `agy-handoff` Skill，把当前会话压缩成一份高信噪比、已脱敏的交接文档写入系统临时目录（不污染本仓 Git），并输出可直接粘贴进新会话的接盘引导语。','Use the bundled `agy-handoff` skill to write a concise, redacted handoff document to the OS temp directory (without dirtying git) and return a copy-ready starter prompt for a new session.','請載入並使用內建 `agy-handoff` Skill，將目前工作階段壓縮成一份高信噪比、已去敏的交接文件寫入系統暫存目錄（不污染本倉 Git），並輸出可直接貼上至新工作階段的接手引導語。')];
+    if(goal)parts.push(`${pick('交接目的','Handoff goal','交接目的')}: ${goal}`);
+    if(cid)parts.push(`${pick('原会话锚点','Source session','原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
+    return parts.join('\n');
+  }
   function buildInlineHandoffDoc(){
     const speed=data?.speed||null,comp=speed?.contextComposition||null,ctx=speed?.context||null;
     const isTw=language.language==='zh-TW',isZh=language.language==='zh-CN'||isTw;
     const pick=(cn,en,tw)=>isTw&&tw?tw:(isZh?cn:en);
     const fmt=n=>Number(n).toLocaleString('en-US');
     const goal=redactHandoffText($('handoff-goal-input')?.value?.trim()||'');
-    const cid=conversationId()||speed?.conversationId||null;
+    const cid=conversationId()||speed?.conversationId||'';
     const audit=handoffAudit&&(!cid||handoffAuditCid===cid)?handoffAudit:null;
     const lines=[
-      pick('# 会话交接文档','# Session Handoff','# 工作階段交接文件'),'',
-      pick('> 由 Antigravity Dashboard 在本地零额度自动生成并完成路径与凭据脱敏。动手前请先核对当前工作区状态。','> Generated locally by Antigravity Dashboard (zero LLM calls, paths & secrets redacted). Verify workspace state before making edits.','> 由 Antigravity Dashboard 於本機零額度自動產生並完成路徑與憑證去敏。動手前請先核對目前工作區狀態。'),'',
+      pick('# 会话交接快照（0-Token 兜底）','# Session Handoff Snapshot (0-Token Fallback)','# 工作階段交接快照（0-Token 備援）'),'',
+      pick('> 由 Antigravity Dashboard 本地零额度生成并完成路径与凭据脱敏。需要完整决策脉络时请使用内置 `agy-handoff` Skill 或按下方原会话指针回溯。','> Generated locally with zero LLM calls (paths & secrets redacted). For settled decisions or missing context, use the bundled `agy-handoff` skill or backtrack via the source session pointers below.','> 由 Antigravity Dashboard 本機零額度產生並完成路徑與憑證去敏。需要完整決策脈絡時請使用內建 `agy-handoff` Skill 或依下方原工作階段指標回溯。'),'',
       pick('## 1. 交接目的','## 1. Handoff Goal','## 1. 交接目的'),
-      goal||pick('接续上一会话的未完成工作，基于下方已记录的文件改动与验证状态继续推进。','Continue unfinished work from the previous session using the touched files and verification context below.','接續上一工作階段的未完成工作，依下方已記錄的檔案改動與驗證狀態繼續推進。'),'',
+      goal||pick('接续上一会话的未完成工作，基于下方已记录的文件改动、验证状态与原会话指针继续推进。','Continue unfinished work from the previous session using the touched files, verification checks, and source-session pointers below.','接續上一工作階段的未完成工作，依下方已記錄的檔案改動、驗證狀態與原工作階段指標繼續推進。'),'',
     ];
     const model=String(ctx?.model||speed?.model||'').replace(/[\r\n]+/g,' ').trim();
     const used=Number.isFinite(comp?.usedTokens)?comp.usedTokens:(Number.isFinite(ctx?.usedTokens)?ctx.usedTokens:null);
@@ -3774,7 +3827,13 @@ module.exports = function installAgPulseInlineWidget() {
     const compactions=Number.isInteger(speed?.transcriptStats?.compactionMarkers)?speed.transcriptStats.compactionMarkers:null;
     const cwdRaw=audit?.commands?.find(c=>c?.cwd)?.cwd||'';
     const workspace=cwdRaw?sanitizeHandoffPath(cwdRaw).split(/[\\/]/).filter(Boolean).at(-1):'';
-    lines.push(pick('## 2. 会话快照','## 2. Session Snapshot','## 2. 工作階段快照'));
+    lines.push(pick('## 2. 原会话溯源与快照','## 2. Source Session & Backtrack Pointers','## 2. 原工作階段溯源與快照'));
+    if(cid){
+      lines.push(`- ${pick('会话 ID','Session ID','工作階段 ID')}: \`${cid}\``);
+      lines.push(`- ${pick('原会话链接','Conversation URI','原工作階段連結')}: \`conversation://${cid}\``);
+      lines.push(`- ${pick('原始日志回溯','Transcript Log','原始日誌回溯')}: \`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl\``);
+    }
+    if(workspace)lines.push(`- ${pick('工作区','Workspace','工作區')}: \`${workspace}\``);
     if(model)lines.push(`- ${pick('模型','Model','模型')}: ${model}`);
     if(used!==null&&max){
       const extras=[];
@@ -3783,44 +3842,35 @@ module.exports = function installAgPulseInlineWidget() {
       lines.push(`- ${pick('上下文水位','Context Window','上下文水位')}: ${fmt(used)} / ${fmt(max)} tokens (${((used/max)*100).toFixed(1)}%)${extras.length?` · ${extras.join(' · ')}`:''}`);
     }
     if(hit)lines.push(`- ${pick('缓存命中率','Cache Hit Rate','快取命中率')}: ${hit}`);
-    if(workspace)lines.push(`- ${pick('工作区','Workspace','工作區')}: \`${workspace}\``);
     lines.push('');
-    const files=Array.isArray(audit?.files)?audit.files:[];
-    if(files.length){
-      const modified=files.filter(f=>(f?.edits||0)>0||(f?.writes||0)>0);
-      const chosen=(modified.length?[...modified,...files.filter(f=>!modified.includes(f))]:files).slice(0,12);
-      lines.push(pick('## 3. 涉及文件','## 3. Touched Files','## 3. 涉及檔案'));
+    const rawFiles=Array.isArray(audit?.files)?audit.files:[];
+    const cleanFiles=rawFiles.filter(f=>f&&!NOISE_FILE_RE.test(String(f.path||f.name||'')));
+    const modified=cleanFiles.filter(f=>(f?.edits||0)>0||(f?.writes||0)>0);
+    const chosen=(modified.length?modified:cleanFiles).slice(0,modified.length?10:5);
+    if(chosen.length){
+      lines.push(pick(modified.length?'## 3. 已改动文件':'## 3. 近期查阅文件',modified.length?'## 3. Modified Files':'## 3. Key Read Files',modified.length?'## 3. 已改動檔案':'## 3. 近期查閱檔案'));
       for(const f of chosen){
         const p=sanitizeHandoffPath(f.path||f.name);
-        const ops=[];if(f.edits>0)ops.push(`edit ×${f.edits}`);if(f.writes>0)ops.push(`write ×${f.writes}`);if(f.reads>0)ops.push(`read ×${f.reads}`);
+        const ops=[];if(f.edits>0)ops.push(`edit ×${f.edits}`);if(f.writes>0)ops.push(`write ×${f.writes}`);if(!modified.length&&f.reads>0)ops.push(`read ×${f.reads}`);
         const diff=[];if(f.additions>0)diff.push(`+${f.additions}`);if(f.deletions>0)diff.push(`-${f.deletions}`);
         const meta=[...ops,...(diff.length?[diff.join('/')]:[])].join(', ');
         lines.push(`- \`${p}\`${meta?` (${meta})`:''}`);
       }
       lines.push('');
     }
-    const cmds=Array.isArray(audit?.commands)?audit.commands:[];
-    if(cmds.length){
-      lines.push(pick('## 4. 近期命令与验证','## 4. Recent Commands & Checks','## 4. 近期指令與驗證'));
-      for(const c of cmds.slice(-8)){
+    const rawCmds=Array.isArray(audit?.commands)?audit.commands:[];
+    const usefulCmds=rawCmds.filter(c=>{const ct=String(c?.command||'').trim();return ct&&!NOISE_CMD_RE.test(ct);}).slice(-6);
+    if(usefulCmds.length){
+      lines.push(pick('## 4. 关键命令与验证','## 4. Key Commands & Verification','## 4. 關鍵指令與驗證'));
+      for(const c of usefulCmds){
         const status=c.exitCode===0?'exit 0':(c.exitCode!==null&&c.exitCode!==undefined?`exit ${c.exitCode}`:(c.status||'unknown'));
         const cmdText=redactHandoffText(String(c.command||'').replace(/[\r\n]+/g,' ').trim()).slice(0,140);
         if(cmdText)lines.push(`- \`[${status}]\` \`${cmdText}\``);
       }
       lines.push('');
     }
-    const segs=Array.isArray(comp?.segments)?comp.segments.filter(s=>s&&s.id!=='remaining'&&s.tokens>0).sort((a,b)=>b.tokens-a.tokens).slice(0,5):[];
-    if(segs.length){
-      lines.push(pick('## 5. 上下文占用要点','## 5. Context Highlights','## 5. 上下文佔用要點'));
-      for(const s of segs){
-        const lbl=t(COMPOSITION_LABELS[s.id]||'compositionTitle');
-        const sp=s.fraction>0?`${(s.fraction*100).toFixed(1)}%`:'<0.1%';
-        lines.push(`- ${lbl}: ${fmt(s.tokens)} (${sp})`);
-      }
-      lines.push('');
-    }
-    lines.push(pick('## 6. 续跑指引','## 6. Continuation Instructions','## 6. 續跑指引'));
-    lines.push(pick('1. 先运行 `git status` 或快速查看涉及文件确认当前工作区真态，不要盲信旧上下文猜测。\n2. 聚焦上方「交接目的」继续推进；除非改动了对应代码，否则无需重复已通过的检查。','1. Check `git status` and inspect touched files to confirm current workspace state before acting.\n2. Focus on the Handoff Goal above without re-running passing checks unless relevant files changed.','1. 先執行 `git status` 或快速檢視涉及檔案確認目前工作區真態，切勿盲信舊上下文猜測。\n2. 聚焦上方「交接目的」繼續推進；除非改動了對應程式碼，否則無需重複已通過的檢查。'));
+    lines.push(pick('## 5. 接盘指引','## 5. Pickup Instructions','## 5. 接手指引'));
+    lines.push(pick('1. 动码前先运行 `git status` 与 `git log -n 3` 复核当前分支与工作区真态。\n2. 若需要原会话里的具体讨论细节或决策依据，请按第 2 节的 `transcript.jsonl` 路径精准检索。\n3. 聚焦第 1 节「交接目的」继续推进。','1. Run `git status` and `git log -n 3` to verify live workspace state before editing.\n2. If any earlier decision or detail is missing, inspect the `transcript.jsonl` pointer in Section 2.\n3. Focus directly on the Handoff Goal in Section 1.','1. 動碼前先執行 `git status` 與 `git log -n 3` 複核目前分支與工作區真態。\n2. 若需要原工作階段裡的具體討論細節或決策依據，請依第 2 節的 `transcript.jsonl` 路徑精準檢索。\n3. 聚焦第 1 節「交接目的」繼續推進。'));
     return lines.join('\n').trim()+'\n';
   }
   function renderInlineHandoffPreview(){
@@ -3837,12 +3887,12 @@ module.exports = function installAgPulseInlineWidget() {
     const dlg=$('handoff-dialog');
     if(!dlg)return;
     hide({force:true});
+    const wl=$('context-waterline-tip');if(wl)hidden(wl,true);
     handoffDialogOpen=true;
     localize();
+    text('handoff-skill-btn',t('handoffSkillBtn'));
     text('handoff-copy-btn',t('handoffCopyBtn'));
-    if(!dlg.open){
-      try{dlg.showModal();}catch{dlg.setAttribute('open','');}
-    }
+    hidden(dlg,false);
     renderInlineHandoffPreview();
     $('handoff-goal-input')?.focus();
     const cid=conversationId()||data?.speed?.conversationId||null;
@@ -3857,16 +3907,41 @@ module.exports = function installAgPulseInlineWidget() {
   function closeInlineHandoff(){
     const dlg=$('handoff-dialog');
     handoffDialogOpen=false;
-    if(dlg?.open){try{dlg.close();}catch{dlg.removeAttribute('open');}}
+    if(dlg)hidden(dlg,true);
+  }
+  async function copyTextHelper(str){
+    let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(str);copied=true;}}catch{}
+    if(!copied){
+      try{const ta=document.createElement('textarea');ta.value=str;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();}catch{}
+    }
+    return copied;
+  }
+  async function triggerInlineHandoffSkill(){
+    const prompt=buildInlineHandoffSkillPrompt(),btn=$('handoff-skill-btn');
+    if(!prompt||!btn)return;
+    const editor=composer?.editor;
+    const readText=()=>editor?(editor.textContent||'').replace(/\u200B/g,'').trim():'';
+    const isRunningTurn=Boolean(data?.speed&&/RUNNING/i.test(String(data.speed.status||'')));
+    if(editor?.isConnected&&!isRunningTurn&&readText()===''&&typeof window.agPulseHost?.handoffChat==='function'){
+      closeInlineHandoff();
+      editor.focus();
+      try{
+        const sel=window.getSelection?.();
+        if(sel){const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}
+      }catch{}
+      const res=await window.agPulseHost.handoffChat({prompt}).catch(()=>null);
+      if(res?.ok)return;
+    }
+    const copied=await copyTextHelper(prompt);
+    btn.textContent=t(copied?(isRunningTurn||readText().length>0?'handoffSkillCopied':'handoffSkillCopied'):'compositionCopyFailed');
+    clearTimeout(handoffSkillTimer);
+    handoffSkillTimer=setTimeout(()=>{if($('handoff-skill-btn'))$('handoff-skill-btn').textContent=t('handoffSkillBtn');},2200);
   }
   async function copyInlineHandoffDoc(){
     const doc=buildInlineHandoffDoc(),btn=$('handoff-copy-btn');
     if(!doc||!btn)return;
-    let copied=false;
-    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(doc);copied=true;}}catch{}
-    if(!copied){
-      try{const ta=document.createElement('textarea');ta.value=doc;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();}catch{}
-    }
+    const copied=await copyTextHelper(doc);
     btn.textContent=t(copied?'handoffCopied':'compositionCopyFailed');
     clearTimeout(handoffCopyTimer);
     handoffCopyTimer=setTimeout(()=>{if($('handoff-copy-btn'))$('handoff-copy-btn').textContent=t('handoffCopyBtn');},1800);
@@ -3979,6 +4054,8 @@ module.exports = function installAgPulseInlineWidget() {
     mountTo,park,dispose,hide,fit,tick,position,updateGuide,stopDensityMotion,
     get isSettingsOpen(){return settingsOpen;},
     closeSettings:closeSettingsModal,
+    get isHandoffOpen(){return handoffDialogOpen;},
+    closeHandoff:closeInlineHandoff,
     setPrimary(flag,id){
       const changed=isPrimary!==flag;
       isPrimary=flag;
@@ -4076,7 +4153,7 @@ module.exports = function installAgPulseInlineWidget() {
   const scheduleTurnFooters=()=>{if(turnFooterTimer)return;turnFooterTimer=setTimeout(()=>{turnFooterTimer=0;if(!disposed)for(const inst of instances)if(inst.isPrimary)inst.syncTurnFooters?.();},200);};
   const isInsideActiveEditor=target=>target instanceof Node&&instances.some(inst=>!inst.parked&&inst.composer?.editor&&target!==inst.composer.editor&&inst.composer.editor.contains(target));
   const observer=new MutationObserver(records=>{if(records.some(record=>!isOwnNode(record.target)&&!isInsideActiveEditor(record.target))){scheduleLayout();if(turnFooter.enabled)scheduleTurnFooters();}});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','inert','data-cascade-id','data-testid','data-tooltip-id','aria-label','role','contenteditable']});
-  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.hideTurnPopover?.();inst.closeSettings?.({restoreFocus:false});}};
+  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();if(inst.isHandoffOpen)inst.closeHandoff?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.hideTurnPopover?.();inst.closeSettings?.({restoreFocus:false});}};
   const onFocus=e=>{if(!instances.length||!e.composedPath().some(isOwnNode))scheduleLayout();};
   const onMotionChange=()=>{for(const inst of instances)inst.stopDensityMotion();};
   document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPointer);document.addEventListener('focusin',onFocus);

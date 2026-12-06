@@ -40,7 +40,7 @@ def _load_sidecar_runtime():
     return module
 
 REPO = 'wycocoyu/agy-context-dashboard'
-RUNTIME = ('assets', 'compat', 'sidecars', 'plugin.json')
+RUNTIME = ('assets', 'compat', 'sidecars', 'skills', 'plugin.json')
 class RollbackError(RuntimeError):
     pass
 
@@ -121,7 +121,8 @@ PRIVATE = {'data', 'history-v1', 'usage-v1', 'sdk'}
 REQUIRED = ('plugin.json', 'compat/inline-widget.cjs', 'compat/runtime-ui.mjs',
             'compat/i18n.cjs', 'compat/theme.cjs', 'compat/launch-config.mjs',
             'compat/launch_config.py', 'sidecars/panel/main.mjs',
-            'sidecars/panel/metrics.mjs', 'sidecars/panel/history.mjs', 'assets/logo.svg')
+            'sidecars/panel/metrics.mjs', 'sidecars/panel/history.mjs', 'assets/logo.svg',
+            'skills/agy-handoff/SKILL.md')
 MAX_ZIP = 64 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 CHECK_BUDGET = 60
@@ -714,7 +715,7 @@ def file_inventory(value):
                 '\\' in name or ':' in name or any(p in ('.', '..') or p.lower() in PRIVATE or
                 p.rstrip(' .') != p or p.split('.')[0].upper() in reserved or
                 re.search(r'[\x00-\x1f<>"|?*]', p) for p in parts) or
-                not (name == 'plugin.json' or len(parts) > 1 and parts[0] in RUNTIME[:3])):
+                not (name == 'plugin.json' or len(parts) > 1 and parts[0] in RUNTIME[:-1])):
             raise ValueError('Invalid update file path')
         key = name.casefold()
         if key in seen:
@@ -978,7 +979,7 @@ def install_staged(stage, target, backup, current, expected, fault=None, progres
         return
     # Preserve old sidecar-local preferences/statistics if an older installer
     # stored them inside its runtime instead of the current external data root.
-    for name in RUNTIME[:3]:
+    for name in RUNTIME[:-1]:
         old = target / name
         if old.is_dir():
             for directory, dirs, _ in os.walk(old):
