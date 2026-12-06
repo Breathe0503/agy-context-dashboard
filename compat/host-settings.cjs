@@ -24,7 +24,6 @@ module.exports = function createHostSettings({
   quotaForecast,
   thinkingStatus,
   thinkingLoader,
-  thinkingMessages,
   activityMiniGame,
   panelUrl = '',
   version = '',
@@ -320,12 +319,6 @@ module.exports = function createHostSettings({
       '.hs-switch[aria-checked="true"]::after{transform:translateX(15px);}',
       '.hs-switch:disabled{opacity:.5;cursor:not-allowed;}',
       '.hs-subblock{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--pulse-background,#1c1d1f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
-      '.hs-textarea{width:100%;min-height:66px;resize:vertical;padding:7px 9px;border-radius:7px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-card,#2a2c2f);color:var(--pulse-foreground,#e1e3e7);font:inherit;font-size:12px;line-height:1.45;}',
-      '.hs-textarea:focus{outline:1.5px solid var(--pulse-accent,#85a8ff);outline-offset:0;}',
-      '.hs-actions-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}',
-      '.hs-mini-btns{display:inline-flex;gap:6px;flex:none;}',
-      '.hs-mini-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-control,#383b3f);color:var(--pulse-foreground,#e1e3e7);font-size:11.5px;}',
-      '.hs-mini-btn:hover{background:var(--pulse-hover,#292b2e);border-color:var(--pulse-accent,#85a8ff);}',
       '.hs-footnote{margin:0;min-height:16px;font-size:12px;color:var(--pulse-danger,#e99b9b);}',
     ].join('');
   }
@@ -350,7 +343,6 @@ module.exports = function createHostSettings({
     if (quotaForecast?.error) return t('quotaForecastSaveFailed');
     if (thinkingStatus?.error) return t('thinkingStatusSaveFailed');
     if (thinkingLoader?.error) return t('thinkingLoaderSaveFailed');
-    if (thinkingMessages?.error) return t('thinkingMessagesSaveFailed');
     if (activityMiniGame?.error) return t('activityMiniGameSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
@@ -408,7 +400,6 @@ module.exports = function createHostSettings({
     void quotaForecast?.choose?.(false);
     void thinkingStatus?.choose?.(false);
     void thinkingLoader?.choose?.('matrix');
-    void thinkingMessages?.reset?.();
     void activityMiniGame?.choose?.('off');
   }
 
@@ -627,7 +618,6 @@ module.exports = function createHostSettings({
       quotaForecast?.enabled,
       thinkingStatus?.enabled,
       thinkingLoader?.variant,
-      thinkingMessages?.messages,
       activityMiniGame?.mode,
       err,
     ]);
@@ -1182,38 +1172,6 @@ module.exports = function createHostSettings({
           { label: t('thinkingLoaderDots'), attrs: { 'data-thinking-loader-choice': 'dots' }, active: thinkingLoader?.variant === 'dots', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'dots'), onClick: () => void thinkingLoader?.choose?.('dots') },
         ])
       );
-      const msgKey = language?.language === 'en' ? 'en' : 'zh';
-      const curMsgs = thinkingMessages?.messages?.[msgKey] || [];
-      sub.appendChild(el('span', 'hs-row-title', t('thinkingMessagesLabel')));
-      const ta = el('textarea', 'hs-textarea');
-      ta.setAttribute('data-thinking-messages-input', msgKey);
-      ta.rows = 3;
-      ta.placeholder = (thinkingMessages?.listFor?.(language?.language) || []).join('\n');
-      ta.value = curMsgs.join('\n');
-      sub.appendChild(ta);
-      const actRow = el('div', 'hs-actions-row');
-      actRow.appendChild(el('span', 'hs-row-hint', t('thinkingMessagesHint')));
-      const btns = el('div', 'hs-mini-btns');
-      const resetMsgBtn = el('button', 'hs-mini-btn', t('thinkingMessagesReset'));
-      resetMsgBtn.type = 'button';
-      resetMsgBtn.addEventListener('click', () => {
-        const next = { ...(thinkingMessages?.messages || {}) };
-        delete next[msgKey];
-        void thinkingMessages?.save?.(next);
-      });
-      const saveMsgBtn = el('button', 'hs-mini-btn', t('thinkingMessagesSave'));
-      saveMsgBtn.type = 'button';
-      saveMsgBtn.addEventListener('click', () => {
-        const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 10);
-        const next = { ...(thinkingMessages?.messages || {}) };
-        if (lines.length) next[msgKey] = lines;
-        else delete next[msgKey];
-        void thinkingMessages?.save?.(next);
-      });
-      btns.appendChild(resetMsgBtn);
-      btns.appendChild(saveMsgBtn);
-      actRow.appendChild(btns);
-      sub.appendChild(actRow);
       secBar.appendChild(sub);
     }
     addRow(

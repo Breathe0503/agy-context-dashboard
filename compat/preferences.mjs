@@ -177,7 +177,6 @@ function storedQuotaForecast(value) {
 }
 export const THINKING_LOADERS=['matrix','music','bird','fish','ascii','dots'];
 export const ACTIVITY_MINI_GAMES=['off','snake','blocks','random'];
-const UNSAFE_MSG_CHARS=/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
 export function validateThinkingStatus(value) {
   if(typeof value!=='boolean')throw new Error('Invalid thinking status preference');
   return value;
@@ -191,26 +190,6 @@ export function validateThinkingLoader(value) {
 }
 function storedThinkingLoader(value) {
   return THINKING_LOADERS.includes(value)?value:undefined;
-}
-export function validateThinkingMessages(value) {
-  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid thinking messages preference');
-  const out={};
-  for(const [lang,list] of Object.entries(value)){
-    if(lang!=='zh'&&lang!=='en')throw new Error('Invalid thinking messages preference');
-    if(!Array.isArray(list)||list.length>10)throw new Error('Invalid thinking messages preference');
-    const clean=[];
-    for(const item of list){
-      if(typeof item!=='string'||UNSAFE_MSG_CHARS.test(item))throw new Error('Invalid thinking messages preference');
-      const trimmed=item.trim();
-      if(trimmed.length>64)throw new Error('Invalid thinking messages preference');
-      if(trimmed)clean.push(trimmed);
-    }
-    if(clean.length)out[lang]=clean;
-  }
-  return out;
-}
-function storedThinkingMessages(value) {
-  try{return value!==undefined?validateThinkingMessages(value):undefined;}catch{return undefined;}
 }
 export function validateActivityMiniGame(value) {
   if(!ACTIVITY_MINI_GAMES.includes(value))throw new Error('Invalid activity mini-game preference');
@@ -241,11 +220,6 @@ function clonePrefs(v) {
   if (v.barColors) out.barColors = { ...v.barColors };
   if (v.barOrder) out.barOrder = [...v.barOrder];
   if (v.barHidden) out.barHidden = [...v.barHidden];
-  if (v.thinkingMessages) {
-    out.thinkingMessages = {};
-    if (Array.isArray(v.thinkingMessages.zh)) out.thinkingMessages.zh = [...v.thinkingMessages.zh];
-    if (Array.isArray(v.thinkingMessages.en)) out.thinkingMessages.en = [...v.thinkingMessages.en];
-  }
   return out;
 }
 
@@ -283,9 +257,8 @@ export class PreferencesStore {
       const quotaForecast=storedQuotaForecast(value.quotaForecast);
       const thinkingStatus=storedThinkingStatus(value.thinkingStatus);
       const thinkingLoader=storedThinkingLoader(value.thinkingLoader);
-      const thinkingMessages=storedThinkingMessages(value.thinkingMessages);
       const activityMiniGame=storedActivityMiniGame(value.activityMiniGame);
-      const parsed={language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof quotaForecast==='boolean'?{quotaForecast}:{}),...(typeof thinkingStatus==='boolean'?{thinkingStatus}:{}),...(thinkingLoader?{thinkingLoader}:{}),...(thinkingMessages?{thinkingMessages}:{}),...(activityMiniGame?{activityMiniGame}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
+      const parsed={language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof quotaForecast==='boolean'?{quotaForecast}:{}),...(typeof thinkingStatus==='boolean'?{thinkingStatus}:{}),...(thinkingLoader?{thinkingLoader}:{}),...(activityMiniGame?{activityMiniGame}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
       this._cache={stamp,value:parsed};
       return clonePrefs(parsed);
     } catch(error) {
@@ -295,7 +268,7 @@ export class PreferencesStore {
     }
   }
   async set(input) {
-    if(!input||typeof input!=='object'||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','thinkingStatus','thinkingLoader','thinkingMessages','activityMiniGame'].includes(key)))throw new Error('Invalid preferences request');
+    if(!input||typeof input!=='object'||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','thinkingStatus','thinkingLoader','activityMiniGame'].includes(key)))throw new Error('Invalid preferences request');
     if(Object.hasOwn(input,'language'))validateLanguage(input.language);
     if(Object.hasOwn(input,'speedStyle'))validateSpeedStyle(input.speedStyle);
     if(Object.hasOwn(input,'quotaDisplay'))validateQuotaDisplay(input.quotaDisplay);
@@ -321,14 +294,13 @@ export class PreferencesStore {
     if(Object.hasOwn(input,'quotaForecast'))validateQuotaForecast(input.quotaForecast);
     if(Object.hasOwn(input,'thinkingStatus'))validateThinkingStatus(input.thinkingStatus);
     if(Object.hasOwn(input,'thinkingLoader'))validateThinkingLoader(input.thinkingLoader);
-    if(Object.hasOwn(input,'thinkingMessages'))input={...input,thinkingMessages:validateThinkingMessages(input.thinkingMessages)};
     if(Object.hasOwn(input,'activityMiniGame'))validateActivityMiniGame(input.activityMiniGame);
     if(Object.hasOwn(input,'languageGuideDismissed')&&input.languageGuideDismissed!==true)throw new Error('Invalid guide preference');
     if(Object.hasOwn(input,'usageGuideDismissed')&&input.usageGuideDismissed!==true)throw new Error('Invalid usage guide preference');
     const operation=this.queue.then(async()=>{
       await mkdir(dirname(this.file),{recursive:true});
-      let prior=0,previous={language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,usageScope:undefined,autoRelaunchDebug:undefined,hostUiLocalization:undefined,inlineCacheHit:undefined,cacheChipMode:undefined,barColors:undefined,themeMode:undefined,cacheHitTone:undefined,cacheHitTiers:undefined,barOrder:undefined,barHidden:undefined,contextChipMode:undefined,stripMode:undefined,barPlacement:undefined,barVisualStyle:undefined,turnFooter:undefined,sidebarDashboard:undefined,quotaFetch:undefined,liveSessions:undefined,quotaForecast:undefined,thinkingStatus:undefined,thinkingLoader:undefined,thinkingMessages:undefined,activityMiniGame:undefined};
-      try {const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));if(Number.isSafeInteger(value.revision))prior=value.revision;previous={language:['en','zh-CN','zh-TW'].includes(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:storedBarHidden(value.barHidden),contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),quotaForecast:storedQuotaForecast(value.quotaForecast),thinkingStatus:storedThinkingStatus(value.thinkingStatus),thinkingLoader:storedThinkingLoader(value.thinkingLoader),thinkingMessages:storedThinkingMessages(value.thinkingMessages),activityMiniGame:storedActivityMiniGame(value.activityMiniGame)};}catch{}
+      let prior=0,previous={language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,usageScope:undefined,autoRelaunchDebug:undefined,hostUiLocalization:undefined,inlineCacheHit:undefined,cacheChipMode:undefined,barColors:undefined,themeMode:undefined,cacheHitTone:undefined,cacheHitTiers:undefined,barOrder:undefined,barHidden:undefined,contextChipMode:undefined,stripMode:undefined,barPlacement:undefined,barVisualStyle:undefined,turnFooter:undefined,sidebarDashboard:undefined,quotaFetch:undefined,liveSessions:undefined,quotaForecast:undefined,thinkingStatus:undefined,thinkingLoader:undefined,activityMiniGame:undefined};
+      try {const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));if(Number.isSafeInteger(value.revision))prior=value.revision;previous={language:['en','zh-CN','zh-TW'].includes(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:storedBarHidden(value.barHidden),contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),quotaForecast:storedQuotaForecast(value.quotaForecast),thinkingStatus:storedThinkingStatus(value.thinkingStatus),thinkingLoader:storedThinkingLoader(value.thinkingLoader),activityMiniGame:storedActivityMiniGame(value.activityMiniGame)};}catch{}
       const language=Object.hasOwn(input,'language')?input.language:previous.language;
       const languageGuideDismissed=previous.languageGuideDismissed||Object.hasOwn(input,'language')||input.languageGuideDismissed===true;
       const usageGuideDismissed=previous.usageGuideDismissed||input.usageGuideDismissed===true;
@@ -356,10 +328,9 @@ export class PreferencesStore {
       const quotaForecast=Object.hasOwn(input,'quotaForecast')?input.quotaForecast:previous.quotaForecast;
       const thinkingStatus=Object.hasOwn(input,'thinkingStatus')?input.thinkingStatus:previous.thinkingStatus;
       const thinkingLoader=Object.hasOwn(input,'thinkingLoader')?input.thinkingLoader:previous.thinkingLoader;
-      const thinkingMessages=Object.hasOwn(input,'thinkingMessages')?input.thinkingMessages:previous.thinkingMessages;
       const activityMiniGame=Object.hasOwn(input,'activityMiniGame')?input.activityMiniGame:previous.activityMiniGame;
       const revision=Math.max(Date.now(),prior+1);
-      const extra={...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof quotaForecast==='boolean'?{quotaForecast}:{}),...(typeof thinkingStatus==='boolean'?{thinkingStatus}:{}),...(thinkingLoader?{thinkingLoader}:{}),...(thinkingMessages?{thinkingMessages}:{}),...(activityMiniGame?{activityMiniGame}:{})};
+      const extra={...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof quotaForecast==='boolean'?{quotaForecast}:{}),...(typeof thinkingStatus==='boolean'?{thinkingStatus}:{}),...(thinkingLoader?{thinkingLoader}:{}),...(activityMiniGame?{activityMiniGame}:{})};
       const temporary=this.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
       try {
         const handle=await open(temporary,'wx',0o600);
