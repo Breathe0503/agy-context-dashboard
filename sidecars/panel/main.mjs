@@ -467,7 +467,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       if(req.method==='GET'){res.end(JSON.stringify(await preferences.snapshot()));return;}
       if(req.method==='POST'&&sameOrigin&&String(req.headers['content-type']).startsWith('application/json')){
         let body='';
-        try {for await(const chunk of req){body+=chunk;if(body.length>1024)throw new Error('Preference payload too large');}
+        try {for await(const chunk of req){body+=chunk;if(body.length>4096)throw new Error('Preference payload too large');}
           const saved=await preferences.set(JSON.parse(body));void integration.pushPreferences?.(saved);res.end(JSON.stringify(saved));
         }catch{res.writeHead(400);res.end(JSON.stringify({error:'Language preference could not be saved'}));}
         return;

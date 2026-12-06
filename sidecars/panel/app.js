@@ -52,11 +52,13 @@ const host = window.sidecar;
 if (!host) document.body.classList.add('standalone');
 const transportFetch=(url,init)=>(host?.fetch?host.fetch.bind(host):fetch)(url,init);
 let usageDashboard=null;
+let activityMiniGame=null;
 const syncUsageGuide=value=>{
   if(value?.usageGuideDismissed===true){
     usageGuideDismissed=true;
     usageDashboard?.syncGuideDismissed();
   }
+  if(value&&typeof value==='object')activityMiniGame?.sync(value);
 };
 const preferenceRequest=async(input)=>{
   const response=await transportFetch('/api/preferences',input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:{cache:'no-store'});
@@ -82,6 +84,8 @@ themeController?.setThemeMode?.(themeModePref.value);
 themeController?.setBarColors?.(barColorsPref.colors);
 const usageScope=language.connectUsageScope({initial:localGet('ag-pulse-usage-scope'),cache:value=>localSet('ag-pulse-usage-scope',value),write:preferenceRequest,
   changed:()=>{usageDashboard?.renderIfVisible?.();}});
+activityMiniGame=language.connectActivityMiniGame({initial:localGet('ag-pulse-activity-mini-game'),cache:value=>localSet('ag-pulse-activity-mini-game',value),write:preferenceRequest,
+  changed:()=>{usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}});
 const usageFactory=typeof createUsageDashboard==='function'?createUsageDashboard:window.__agPulseUsageFactory;
 const usagePanelRoot=$('usage-panel-view');
 if(usageFactory&&usagePanelRoot){
@@ -93,6 +97,7 @@ if(usageFactory&&usagePanelRoot){
     showHeaderTabs:true,
     themeHost:document.documentElement,
     guideDismissed:usageGuideDismissed,
+    miniGameMode:activityMiniGame.mode,
     onDismissGuide:async()=>{
       const saved=await preferenceRequest({usageGuideDismissed:true});
       if(saved?.usageGuideDismissed!==true)throw new Error('Usage guide could not be saved');
@@ -2853,7 +2858,7 @@ function refresh(force = false, {usageSync=false}={}) {
     const preservedUsage = reqScopeEpoch !== scopeRequestEpoch && snapshot?.usage ? snapshot.usage : value.usage;
     snapshot = preservedUsage === value.usage ? value : {...value, usage: preservedUsage};
     if(Object.hasOwn(value,'theme'))themeController.setHostTheme(value.theme);
-    if(value.preferences){didSyncUsageScope=true;syncUsageGuide(value.preferences);preferences.sync(value.preferences);speedStyle.sync(value.preferences);hostUiLocalization.sync(value.preferences);barColorsPref.sync(value.preferences);themeModePref.sync(value.preferences);usageScope.sync(value.preferences);}
+    if(value.preferences){didSyncUsageScope=true;syncUsageGuide(value.preferences);preferences.sync(value.preferences);speedStyle.sync(value.preferences);hostUiLocalization.sync(value.preferences);barColorsPref.sync(value.preferences);themeModePref.sync(value.preferences);usageScope.sync(value.preferences);activityMiniGame?.sync(value.preferences);}
     serverOffset = Date.parse(value.serverTime) - Date.now();
     if (!Number.isFinite(serverOffset)) serverOffset = 0;
     render();

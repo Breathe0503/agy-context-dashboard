@@ -2,7 +2,7 @@ import {budgetError} from './collection-state.mjs';
 // Incremental JSON projection for trajectory RPCs. Large prompts, tool results,
 // images and executor payloads are validated and skipped, never buffered.
 import {normalizeConversationId} from './delegation.mjs';
-const scalar='scalar',nonempty='nonempty',presence='presence',calls='calls',guid='conversationId',tokenSize='tokenSize',phaseTool='phaseTool',stepMarker='stepMarker';
+const scalar='scalar',nonempty='nonempty',presence='presence',calls='calls',guid='conversationId',tokenSize='tokenSize',phaseTool='phaseTool',stepMarker='stepMarker',snippet='snippet';
 function countNonAscii(text){
  let n=0;
  for(let i=0;i<text.length;i++)if(text.charCodeAt(i)>0x7f)n++;
@@ -134,6 +134,7 @@ export class TrajectoryJson {
   }
   // IDs are bounded independently of arbitrary prompt-sized strings. Invalid
   // values are still validated as JSON but never retained as relation metadata.
+  if(t.node===snippet){if(!t.overflow){const room=2048-t.buffer.length;if(room>0)t.buffer+=text.slice(0,room);if(t.buffer.length>=2048)t.overflow=true;}return;}
   if(t.node===guid){if(!t.overflow){if(t.buffer.length+text.length>36){t.buffer='';t.overflow=true;}else t.buffer+=text;}return;}
   if(t.key||stringAllowed(t.node)){
    if(t.overflow)return;t.buffer+=text;
@@ -163,6 +164,7 @@ export class TrajectoryJson {
   else if(t.node==='textEstimate')value={tokens:Math.ceil(t.ascii/4+t.other/1.5),prefix:detachString(t.buffer)};
   else if(t.node==='tokenSize'){if(t.sizeAcc)t.sizeAcc.ascii+=2;else value=Math.ceil(t.ascii/4+t.other/1.5);}
   else if(t.node===presence)value=t.any;
+  else if(t.node===snippet){value=detachString(t.buffer);this.charge(value.length*2);}
   else if(t.node===guid){const id=!t.overflow&&normalizeConversationId(t.buffer);if(id){value=detachString(id);this.charge(value.length*2);}}
   else if(stringAllowed(t.node)){value=detachString(t.buffer);this.charge(value.length*2);}
   this.finishValue(value);
@@ -177,7 +179,7 @@ export class TrajectoryJson {
   }
   const value=JSON.parse(t.buffer);
   if(t.node===presence){this.finishValue(value===true?true:DROP);return;}
-  if(t.node===phaseTool||t.node===stepMarker){this.finishValue(DROP);return;}
+  if(t.node===phaseTool||t.node===stepMarker||t.node===snippet){this.finishValue(DROP);return;}
   this.finishValue(t.node&&t.node!==guid&&!structured(t.node)?value:DROP);
  }
  write(text,{stopAfterRecord=false}={}){
