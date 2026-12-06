@@ -1219,16 +1219,21 @@ module.exports = function installAgPulseInlineWidget() {
   let cardSide=null;
   let ignoreLeaveUntil=0,ignoreHoverUntil=0;
   let livePinned=false;
-  let liveThinkTimer=null,liveThinkTick=0;
+  let liveThinkTimer=null,liveThinkTick=0,barThinkActive=false;
   const liveExpandedSubs=new Set();
   function stopLiveThinkingTimer(){if(liveThinkTimer){clearInterval(liveThinkTimer);liveThinkTimer=null;}}
-  function syncLiveThinkingTimer(active){
-    if(!active||disposed||instDisposed){stopLiveThinkingTimer();return;}
+  function shouldRunAsciiTimer(){
+    if(disposed||instDisposed||!thinkingStatus.enabled||thinkingLoader.variant!=='ascii')return false;
+    const hasLive=liveSessions.enabled&&Array.isArray(data?.runningSessions)&&data.runningSessions.length>0;
+    return Boolean((hasLive&&cardName==='live')||barThinkActive||settingsOpen);
+  }
+  function syncLiveThinkingTimer(){
+    if(!shouldRunAsciiTimer()){stopLiveThinkingTimer();return;}
     if(liveThinkTimer)return;
     const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(reduced)return;
     liveThinkTimer=setInterval(()=>{
-      if(disposed||instDisposed||!root||cardName!=='live'||!thinkingStatus.enabled||thinkingLoader.variant!=='ascii'){stopLiveThinkingTimer();return;}
+      if(!shouldRunAsciiTimer()||!root){stopLiveThinkingTimer();return;}
       liveThinkTick++;
       const frame=THINKING_ASCII_FRAMES[liveThinkTick%THINKING_ASCII_FRAMES.length];
       for(const g of root.querySelectorAll('.live-ascii-glyph'))if(g.textContent!==frame)g.textContent=frame;
@@ -1270,7 +1275,7 @@ module.exports = function installAgPulseInlineWidget() {
     changingCards=true;
     try{cardName=null;cardSide=null;for(const e of root?.querySelectorAll('[data-card],[data-live-chip]')||[])e.setAttribute('aria-expanded','false');for(const e of root?.querySelectorAll('.card')||[])cardVisibility(e,false);}
     finally{changingCards=false;}
-    stopLiveThinkingTimer();
+    syncLiveThinkingTimer();
     updateGuide();
   }
   function show(name){
@@ -1289,7 +1294,7 @@ module.exports = function installAgPulseInlineWidget() {
     updateGuide();
     position();
     if(name==='live')renderLiveSessions();
-    else stopLiveThinkingTimer();
+    else syncLiveThinkingTimer();
     if(name==='quota')void hoverQuotaRefresh();
     if(name==='context')contextDetailRefresh();
   }
@@ -1682,7 +1687,7 @@ module.exports = function installAgPulseInlineWidget() {
       .settings-tone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px;font-size:11px;color:var(--pulse-muted)}
       .settings-hint{margin:0;font-size:10px;line-height:1.4;color:var(--pulse-muted)}
       .settings-kv-list{display:grid;gap:7px}.settings-kv{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--pulse-muted);border-radius:7px;transition:background-color 300ms ease,box-shadow 300ms ease,color 200ms ease}.settings-kv>span{white-space:nowrap;flex-shrink:0}.settings-kv .language-options{flex:none}.settings-kv.is-highlight{padding:4px 6px;margin:-4px -6px;background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pulse-accent) 70%,transparent);color:var(--pulse-foreground)}
-      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}
+      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);flex:none}.bar-think-pill[hidden]{display:none!important}
       .bar-customize-reset{border:0;background:none;padding:0;color:var(--pulse-muted);font:inherit;font-size:10.5px;cursor:pointer}.bar-customize-reset:hover{color:var(--pulse-foreground);text-decoration:underline}
       .bar-customize-section{display:grid;gap:4px}.bar-customize-label{font-size:10.5px;color:var(--pulse-muted)}
       .bar-ctx-modes{display:grid;grid-template-columns:repeat(3,1fr)}.bar-ctx-modes .segmented-button{text-align:center;font-size:10.5px;padding:2px 4px}
@@ -1744,6 +1749,7 @@ module.exports = function installAgPulseInlineWidget() {
     </style><div class="bar" data-i18n-aria="strip" aria-label="Dashboard statistics">
       <button type="button" class="strip-toggle" id="strip-toggle" aria-expanded="true" aria-label="Collapse to minimal bar" title="Collapse to minimal bar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button>
       <span class="dot" id="dot" title="Connecting"></span>
+      <span class="bar-think-pill" id="bar-thinking-indicator" aria-hidden="true" hidden></span>
       <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" aria-hidden="true"></span><span id="live-sessions-label">0</span></button>
       <button class="chip" data-card="speed" data-i18n-aria="session" aria-controls="speed-card" aria-expanded="false"><svg class="cat-badge" id="strip-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span class="rounds dim" id="rounds"></span><strong id="tps">—</strong><span>tok/s</span></button>
       <button class="chip" data-card="cache" data-i18n-aria="panelCache" aria-controls="cache-card" aria-expanded="false">${svg('cache')}<svg class="collection-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6v4m0 2v.1"/></svg><svg class="collection-processing" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M8 1v3m3-2v3"/></svg><span class="collection-label"></span><span class="cache-total" id="cache-total"><span id="cache-total-num">—</span><span class="cache-unit"> tok</span></span><span class="cache-hit" id="cache-hit" hidden></span></button>
@@ -1986,6 +1992,7 @@ module.exports = function installAgPulseInlineWidget() {
       attribute(settingsDialog,'data-open',null);
       cardVisibility(settingsDialog,false);
     }
+    syncLiveThinkingTimer();
     if(!disposed&&!instDisposed){
       scheduleLayout();
       if(restoreFocus&&opener?.isConnected)try{opener.focus({preventScroll:true});}catch{}
@@ -2189,7 +2196,12 @@ module.exports = function installAgPulseInlineWidget() {
     ]),null,'thinkingStatus');
     if(thinkingStatus.enabled){
       const sub=mk('div','settings-subblock');
-      sub.append(mk('span','bar-customize-label',t('thinkingLoaderLabel')),segGroup('thinkingLoaderLabel',[
+      const headRow=mk('div','settings-think-head');
+      const preview=mk('span','settings-think-preview');
+      preview.dataset.thinkingPreview=thinkingLoader.variant;
+      preview.append(buildThinkingLoaderNode(thinkingLoader.variant,liveThinkTick),mk('span','',`${t('liveActThinking')}…`));
+      headRow.append(mk('span','bar-customize-label',t('thinkingLoaderLabel')),preview);
+      sub.append(headRow,segGroup('thinkingLoaderLabel',[
         {label:t('thinkingLoaderMatrix'),attrs:{'data-thinking-loader-choice':'matrix'},active:thinkingLoader.variant==='matrix',onClick:()=>void thinkingLoader.choose('matrix')},
         {label:t('thinkingLoaderMusic'),attrs:{'data-thinking-loader-choice':'music'},active:thinkingLoader.variant==='music',onClick:()=>void thinkingLoader.choose('music')},
         {label:t('thinkingLoaderBird'),attrs:{'data-thinking-loader-choice':'bird'},active:thinkingLoader.variant==='bird',onClick:()=>void thinkingLoader.choose('bird')},
@@ -2199,6 +2211,7 @@ module.exports = function installAgPulseInlineWidget() {
       ]));
       kv.append(sub);
     }
+    syncLiveThinkingTimer();
     addKv(t('activityMiniGameLabel'),segGroup('activityMiniGameLabel',[
       {label:t('activityMiniGameOff'),attrs:{'data-mini-game-choice':'off'},active:activityMiniGame.mode==='off',onClick:()=>void activityMiniGame.choose('off')},
       {label:t('activityMiniGameSnake'),attrs:{'data-mini-game-choice':'snake'},active:activityMiniGame.mode==='snake',onClick:()=>void activityMiniGame.choose('snake')},
@@ -2248,7 +2261,7 @@ module.exports = function installAgPulseInlineWidget() {
       const baseCount=t('liveSessionsCount',{n:list.length});
       text('live-card-count',blockerCount>0?`${baseCount} · ${t('liveSessionsBlocked',{n:blockerCount})}`:baseCount);
     }
-    syncLiveThinkingTimer(hasLive&&thinkingStatus.enabled&&thinkingLoader.variant==='ascii'&&cardName==='live');
+    syncLiveThinkingTimer();
     if(!listEl)return;
     const curCid=(conversationId()||lastConversation||'').toLowerCase();
     const thinkOn=thinkingStatus.enabled;
@@ -2622,6 +2635,24 @@ module.exports = function installAgPulseInlineWidget() {
     const statusRate=legacyRate||shortRate||bufferedRate||unreliableRate;
     const stripRate=!speed||legacyRate?null:!statusRate&&isFiniteRate(speed.latestTps)?speed.latestTps:isFiniteRate(speed.tps)?speed.tps:null;
     const isRunning=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
+    const barThinkEl=$('bar-thinking-indicator');
+    barThinkActive=Boolean(thinkingStatus.enabled&&isRunning);
+    if(barThinkEl){
+      hidden(barThinkEl,!barThinkActive);
+      if(barThinkActive){
+        const v=thinkingLoader.variant;
+        if(barThinkEl.dataset.loader!==v||!barThinkEl.firstElementChild){
+          barThinkEl.dataset.loader=v;
+          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick));
+        }
+        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')}`;
+        attribute(barThinkEl,'title',loaderTitle);
+      }else if(barThinkEl.dataset.loader){
+        delete barThinkEl.dataset.loader;
+        barThinkEl.replaceChildren();
+      }
+    }
+    syncLiveThinkingTimer();
     const trailSamples=speed&&!legacyRate?(Array.isArray(speed.recentTps)&&speed.recentTps.length?speed.recentTps.filter(v=>isFiniteRate(v)&&v>0):stripRate>0?[Math.round(stripRate*10)/10]:[]):[];
     const relSpeed=trailSamples.length>=2?(()=>{const mean=trailSamples.reduce((a,b)=>a+b,0)/trailSamples.length;return mean>0?trailSamples[trailSamples.length-1]/mean:1;})():1;
     const catStride=Number.isFinite(relSpeed)&&relSpeed>0?Math.min(0.7,Math.max(0.14,0.36/(relSpeed*relSpeed))):0.36;
@@ -3621,7 +3652,7 @@ module.exports = function installAgPulseInlineWidget() {
     onQuotaFetchChanged(){this.onBarPrefsChanged();if(quotaFetch.enabled)refresh(true,false,true);else refresh(false,false,false);},
     onLiveSessionsChanged(){if(!liveSessions.enabled){livePinned=false;if(cardName==='live')hide({force:true});}if(settingsOpen)renderSettingsModal();renderLiveSessions();fit();if(liveSessions.enabled)refresh(false,false,false);},
     onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
-    onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();}},
+    onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();render();fit();}},
     onActivityMiniGameChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}},
     onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
