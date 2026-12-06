@@ -37,10 +37,16 @@ const snapshot = () => ({
 });
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-body{margin:0;background:#ffffff;color:#202631;font:13px sans-serif;padding:40px}
-.rounded-composer{max-width:960px;margin:280px auto 0;background:#f6f7f9;padding:12px;border-radius:18px}
+body{margin:0;background:#ffffff;color:#202631;font:13px sans-serif}
+.desktop-shell{display:flex;width:100vw;height:100vh}
+.conv-pane{flex:1;min-width:0;display:flex;flex-direction:column}
+.pane-titlebar{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 8px;border-bottom:1px solid #e5e7eb;-webkit-app-region:drag}
+.pane-breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#596575}
+[data-testid="pane-titlebar-toolbar"]{display:flex;align-items:center;justify-content:flex-end;flex:none;gap:4px;width:72px;height:28px}
+.right-sidebar{width:200px;flex:none;border-left:1px solid #e5e7eb;background:#f9fafb}
+.rounded-composer{max-width:860px;width:calc(100% - 40px);margin:260px auto 0;background:#f6f7f9;padding:12px;border-radius:18px;box-sizing:border-box}
 .editor{height:40px}.actions{display:flex;align-items:center;gap:6px}.left{display:flex;flex:1;min-width:0;gap:6px}.right{display:flex;gap:5px}button{background:transparent;border:0;color:inherit;height:28px}
-</style></head><body><div class="rounded-composer"><div class="editor" contenteditable="true" role="combobox" aria-label="Message input"></div><div class="actions"><div class="left"><button aria-label="Add context">＋</button><button data-testid="model-selector-trigger">Gemini 4 Hydrogen (High)</button></div><div class="right"><button aria-label="Record voice memo">♩</button><button aria-label="Send message">➜</button></div></div></div><script>
+</style></head><body><div class="desktop-shell"><div class="conv-pane"><div class="pane-titlebar"><div class="pane-breadcrumb">Workspace / Current Conversation</div><div data-testid="pane-titlebar-toolbar"><button aria-label="Pane action">⋮</button></div></div><div class="rounded-composer"><div class="editor" contenteditable="true" role="combobox" aria-label="Message input"></div><div class="actions"><div class="left"><button aria-label="Add context">＋</button><button data-testid="model-selector-trigger">Gemini 4 Hydrogen (High)</button></div><div class="right"><button aria-label="Record voice memo">♩</button><button aria-label="Send message">➜</button></div></div></div></div><aside class="right-sidebar"></aside></div><script>
 history.replaceState({}, '', '/c/${cid}');
 window.agPulseHost = {
   getMetrics: async () => await (await fetch('/api/metrics')).json(),
@@ -218,8 +224,46 @@ try {
   assert.equal(await s.locator('#cache-hit').isVisible(), true);
   assert.equal(await s.locator('#cache-card-hit-on').getAttribute('aria-pressed'), 'true');
 
+  // Verify switching barPlacement to topbar anchors cleanly inside .pane-titlebar before [data-testid="pane-titlebar-toolbar"]
+  await s.locator('#pulse-settings-dialog [data-bar-placement-choice=topbar]').click();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.getAttribute('data-placement') === 'topbar');
+  const topbarCheck = await page.evaluate(() => {
+    const bar = document.getElementById('ag-pulse-status-bar');
+    const titlebar = document.querySelector('.pane-titlebar');
+    const toolbar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
+    const br = bar.getBoundingClientRect(), tr = toolbar.getBoundingClientRect(), pr = titlebar.getBoundingClientRect();
+    const innerBar = bar.shadowRoot.querySelector('.bar');
+    return {
+      topbarMode: bar.dataset.topbarMode,
+      inTitlebar: bar.parentElement === titlebar,
+      beforeToolbar: bar.nextElementSibling === toolbar,
+      barRight: br.right,
+      toolbarLeft: tr.left,
+      titlebarRight: pr.right,
+      noDrag: bar.style.cssText.includes('no-drag'),
+      clipped: innerBar.scrollWidth > innerBar.clientWidth + 1,
+    };
+  });
+  assert.equal(topbarCheck.topbarMode, 'titlebar');
+  assert.equal(topbarCheck.inTitlebar, true);
+  assert.equal(topbarCheck.beforeToolbar, true);
+  assert.equal(topbarCheck.noDrag, true);
+  assert.equal(topbarCheck.clipped, false, 'topbar pill must never clip text');
+  assert.ok(topbarCheck.barRight <= topbarCheck.toolbarLeft + 1, `topbar pill (${topbarCheck.barRight}) must sit left of native toolbar (${topbarCheck.toolbarLeft})`);
+  assert.ok(topbarCheck.barRight <= topbarCheck.titlebarRight + 1, 'topbar pill must stay inside conversation pane titlebar');
+  await s.locator('#pulse-settings-close').click();
+  await s.locator('[data-card=context]').click();
+  await s.locator('#context-card').waitFor({ state: 'visible' });
+  const dropBox = await s.locator('#context-card').boundingBox();
+  const topBarBox = await s.locator('.bar').boundingBox();
+  assert.ok(dropBox && topBarBox && dropBox.y >= topBarBox.y + topBarBox.height, `topbar popover (${dropBox?.y}) must open below titlebar (${topBarBox?.y}+${topBarBox?.height})`);
+  await s.locator('#pulse-settings-toggle').click();
+  await s.locator('#pulse-settings-dialog [data-bar-placement-choice=inline]').click();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.getAttribute('data-placement') === 'inline');
+  assert.equal(await page.evaluate(() => document.getElementById('ag-pulse-status-bar')?.parentElement?.className), 'actions');
+
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ barCustomizeUi: true, reorder: true, labelModes: true, keepOneGuard: true, footerMigration: true, reset: true, cacheHitQuickSync: true, pageErrors: [] }));
+  console.log(JSON.stringify({ barCustomizeUi: true, reorder: true, labelModes: true, keepOneGuard: true, footerMigration: true, reset: true, cacheHitQuickSync: true, nativeTopbarMount: true, pageErrors: [] }));
 } finally {
   await browser.close();
   server.closeAllConnections?.();

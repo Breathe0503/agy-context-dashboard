@@ -216,3 +216,90 @@ test('trajectoryMetrics excludes short-window (<1s) bursts from turn.tps while k
   assert.equal(data.turns[0].outputTokens, 600);
   assert.equal(data.turns[0].tps, 200);
 });
+
+test('trajectoryMetrics computes per-turn duration, queued USER_INPUT start, clamped tool overlap, and token splits', () => {
+  const data = trajectoryMetrics({
+    status: 'CASCADE_RUN_STATUS_IDLE',
+    trajectory: {
+      cascadeId: '11111111-1111-1111-1111-111111111111',
+      steps: [
+        // Turn 1 (idle submit): 00:00 -> 00:49 (49s)
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T04:00:00.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T04:00:01.000Z', completedAt: '2026-12-06T04:00:21.000Z' } },
+        // Two overlapping tools (00:21..00:29 and 00:24..00:31 => 10s union) + a background tool extending past turn end (00:30..00:59 => clamped to 00:30..00:49)
+        { type: 'CORTEX_STEP_TYPE_VIEW_FILE', metadata: { startedAt: '2026-12-06T04:00:21.000Z', completedAt: '2026-12-06T04:00:29.000Z', toolCall: { name: 'read_file' } } },
+        { type: 'CORTEX_STEP_TYPE_RUN_COMMAND', metadata: { startedAt: '2026-12-06T04:00:24.000Z', completedAt: '2026-12-06T04:00:31.000Z', toolCall: { name: 'run_command' } } },
+        { type: 'CORTEX_STEP_TYPE_RUN_COMMAND', metadata: { startedAt: '2026-12-06T04:00:30.000Z', completedAt: '2026-12-06T04:00:59.000Z', toolCall: { name: 'bg_cmd' } } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T04:00:31.000Z', completedAt: '2026-12-06T04:00:49.000Z' }, plannerResponse: { response: 'Done 1' } },
+        // Turn 2 (queued submit): user typed at 04:00:10 while Turn 1 ran, dequeued at 04:01:00 -> ended at 04:01:15 (15s, not 65s)
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T04:00:10.000Z', startedAt: '2026-12-06T04:01:00.000Z', completedAt: '2026-12-06T04:01:00.002Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_CANCELLED', metadata: { createdAt: '2026-12-06T04:01:00.500Z', completedAt: '2026-12-06T04:01:15.000Z' }, plannerResponse: { response: 'Stopped' } },
+      ],
+      generatorMetadata: [
+        { stepIndices: [1, 2, 3, 4], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', timeToFirstToken: '15s', streamingDuration: '5s', usage: { messageId: 'd1', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '3000', cacheReadTokens: '40000', cacheWriteTokens: '2000', outputTokens: '600', responseOutputTokens: '200', thinkingOutputTokens: '400' } } },
+        { stepIndices: [5], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', timeToFirstToken: '10s', streamingDuration: '8s', usage: { messageId: 'd2', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '1000', cacheReadTokens: '44000', outputTokens: '800', responseOutputTokens: '500', thinkingOutputTokens: '300' } } },
+        { stepIndices: [7], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', timeToFirstToken: '4s', streamingDuration: '10.5s', usage: { messageId: 'd3', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '500', cacheReadTokens: '19500', outputTokens: '300', responseOutputTokens: '100', thinkingOutputTokens: '200' } } },
+      ],
+    },
+  });
+  assert.equal(data.turns.length, 2);
+  const [t1, t2] = data.turns;
+  assert.equal(t1.turnIndex, 1);
+  assert.equal(t1.durationSeconds, 49);
+  assert.equal(t1.modelSeconds, 38);
+  assert.equal(t1.toolSeconds, 28); // 00:21..00:49 clamped to turnEndMs (never 00:59)
+  assert.equal(t1.otherSeconds, 1); // 49 - union([1..21, 31..49, 21..49]) = 49 - 48 = 1 (never negative despite bg overlap)
+  assert.equal(t1.requests, 2);
+  assert.equal(t1.toolCalls, 3);
+  assert.equal(t1.inputTokens, 90000);
+  assert.equal(t1.uncachedTokens, 4000);
+  assert.equal(t1.cachedTokens, 84000);
+  assert.equal(t1.cacheWriteTokens, 2000);
+  assert.equal(t1.uncachedTokens + t1.cachedTokens + t1.cacheWriteTokens, t1.inputTokens);
+  assert.equal(t1.outputTokens, 1400);
+  assert.equal(t1.responseTokens, 700);
+  assert.equal(t1.thinkingTokens, 700);
+  assert.equal(t1.completedAt, '2026-12-06T04:00:49.000Z');
+  assert.equal(t1.status, 'DONE');
+
+  assert.equal(t2.turnIndex, 2);
+  assert.equal(t2.durationSeconds, 15);
+  assert.equal(t2.toolCalls, 0);
+  assert.equal(t2.toolSeconds, 0);
+  assert.equal(t2.status, 'CANCELLED');
+});
+
+test('trajectoryMetrics keeps mid-turn narration with toolCalls inside one turn and guards clock skew', () => {
+  const data = trajectoryMetrics({
+    status: 'CASCADE_RUN_STATUS_IDLE',
+    trajectory: {
+      cascadeId: '11111111-1111-1111-1111-111111111111',
+      steps: [
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T05:00:00.000Z' } },
+        // Progress narration alongside a toolCall must NOT split the turn on the subsequent hook SYSTEM_MESSAGE
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T05:00:01.000Z', completedAt: '2026-12-06T05:00:10.000Z' }, plannerResponse: { response: 'Checking files...', toolCalls: [{ name: 'run_command' }] } },
+        { type: 'CORTEX_STEP_TYPE_RUN_COMMAND', metadata: { startedAt: '2026-12-06T05:00:10.000Z', completedAt: '2026-12-06T05:00:25.000Z', toolCall: { name: 'run_command' } } },
+        { type: 'CORTEX_STEP_TYPE_SYSTEM_MESSAGE', metadata: { startedAt: '2026-12-06T05:00:25.100Z', completedAt: '2026-12-06T05:00:25.200Z' } },
+        // 40s checkpoint pause
+        { type: 'CORTEX_STEP_TYPE_CHECKPOINT', metadata: { startedAt: '2026-12-06T05:00:25.200Z', completedAt: '2026-12-06T05:01:05.200Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T05:01:05.200Z', completedAt: '2026-12-06T05:01:15.000Z' }, plannerResponse: { response: 'Final answer' } },
+        // Turn 2 with negative clock skew -> null durationSeconds
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T05:05:00.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T05:04:50.000Z', completedAt: '2026-12-06T05:04:55.000Z' }, plannerResponse: { response: 'Skewed' } },
+      ],
+      generatorMetadata: [
+        { stepIndices: [1, 2], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', timeToFirstToken: '4s', streamingDuration: '5s', usage: { messageId: 'n1', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '1000', cacheReadTokens: '9000', outputTokens: '200' } } },
+        { stepIndices: [5], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', timeToFirstToken: '5s', streamingDuration: '4.8s', usage: { messageId: 'n2', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '1000', cacheReadTokens: '19000', outputTokens: '400' } } },
+        { stepIndices: [7], chatModel: { modelDisplayName: 'Gemini 4 Neon (High)', streamingDuration: '2s', usage: { messageId: 'n3', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '500', cacheReadTokens: '4500', outputTokens: '100' } } },
+      ],
+    },
+  });
+  assert.equal(data.totalCompletedTurns, 2);
+  assert.equal(data.turns.length, 2);
+  assert.equal(data.turns[0].requests, 2);
+  assert.equal(data.turns[0].toolCalls, 1);
+  assert.equal(data.turns[0].durationSeconds, 75);
+  assert.ok(data.turns[0].otherSeconds >= 40 && data.turns[0].otherSeconds <= 42, `expected ~41.2s other gap, got ${data.turns[0].otherSeconds}`);
+  assert.equal(data.turns[1].durationSeconds, null);
+  assert.equal(data.turns[1].otherSeconds, null);
+});

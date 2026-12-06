@@ -82,15 +82,16 @@ try{
   assert.ok((await view.locator('#context-tab').getAttribute('title')||'').includes('1 turns'));
   assert.equal(await view.locator('#context-provider-limit,#context-compaction-limit,#context-host-limit,#context-note,#transcript-details').count(),0,'Compact context omits duplicate capacities and diagnostic prose');
   await view.locator('#strip-tps').filter({hasText:'38.7'}).waitFor();
-  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['Speed','Token · Cache','Quota','Context']);
+  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['Speed','Session Token','Quota','Context']);
   assert.ok(await view.locator('#strip-tps').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))>=18);
-  assert.equal(await view.locator('#strip-cache').textContent(),'75.0%');assert.equal(await view.locator('#strip-quota').textContent(),'80.0%');assert.equal(await view.locator('#strip-quota-unit').textContent(),'5h');assert.match(await view.locator('#strip-quota-sub').textContent()||'',/^Wk 75% · (?:1h0m|59m)$/);assert.equal(await view.locator('#strip-context').textContent(),'20%');
+  assert.equal(await view.locator('#strip-cache').textContent(),'75.0%');assert.equal(await view.locator('#strip-cache').getAttribute('data-has-rate'),'true');assert.equal(await view.locator('#strip-quota').textContent(),'80.0%');assert.equal(await view.locator('#strip-quota-unit').textContent(),'5h');assert.match(await view.locator('#strip-quota-sub').textContent()||'',/^Wk 75% · (?:1h0m|59m)$/);assert.equal(await view.locator('#strip-context').textContent(),'20%');
   assert.equal(await view.locator('#cache-rate').textContent(),'75.0%');
-  assert.equal(await view.locator('#cache-card .hero-label').textContent(),'Token · Cache');
+  assert.equal(await view.locator('#cache-card .hero-label').textContent(),'Session Token · Cache');
   assert.equal(await view.locator('#cache-card .rate-pill').textContent(),'Cache hit rate:75.0%');
   assert.equal(await view.locator('#five-balance').textContent(),'80.0%');assert.equal(await view.locator('#week-balance').textContent(),'75.0%');
   assert.equal(await view.locator('#context-card #five-details,#context-card #week-details,#context-card #panel-active-group,#context-card #panel-quota-siblings,#host-i18n-row').count(),0,'Context card must exclude quota and duplicate host-i18n controls');
    assert.equal(await view.locator('#speed-card').isVisible(),true,'Default view shows statistics, not an empty hover prompt');
+   for(const name of ['speed','cache','quota','context'])assert.equal(await view.locator(`#${name}-card`).isVisible(),true,`${mode}: narrow panel keeps ${name} card visible without dragging wider`);
   for(const name of ['cache','quota','context','speed']){
    await view.locator(`[data-card=${name}]`).click();assert.equal(await view.locator(`#${name}-card`).isVisible(),true);
    if(name==='context')assert.equal(await view.locator('#context-rounds-pill .rounds-pill-chevron').isVisible(),true);
@@ -120,10 +121,14 @@ try{
    const scrollAfterSelection=await view.locator('html').evaluate(()=>{
     const doc=document.scrollingElement;
     document.getElementById('quota-tab').click();const afterSame=doc.scrollTop;
-    document.getElementById('context-tab').click();return {afterSame,afterSwitch:doc.scrollTop};
+    document.getElementById('context-tab').click();
+    const contextTop=document.getElementById('context-card').getBoundingClientRect().top;
+    const stickyBottom=document.querySelector('.panel-sticky-head').getBoundingClientRect().bottom;
+    document.getElementById('speed-tab').click();return {afterSame,contextTop,stickyBottom,afterSpeed:doc.scrollTop};
    });
    assert.ok(scrollAfterSelection.afterSame>0,`${mode}: selecting the active card preserves document scroll`);
-   assert.equal(scrollAfterSelection.afterSwitch,0,`${mode}: switching cards resets document scroll`);
+   assert.ok(scrollAfterSelection.contextTop>=scrollAfterSelection.stickyBottom-2&&scrollAfterSelection.contextTop<340,`${mode}: switching to context card brings it into view below sticky head`);
+   assert.equal(scrollAfterSelection.afterSpeed,0,`${mode}: switching to speed card resets document scroll`);
    await assertCardFlow(view.locator('#context-card'));
    if(mode==='opaque-iframe')await iframe.evaluate(e=>{e.style.width='400px';e.style.height='640px';});
    else await page.setViewportSize(viewport);
@@ -136,13 +141,13 @@ try{
   assert.equal(await view.locator('#context-rounds-pill').textContent(),'1 轮 · 1 步');
   assert.match(await view.locator('#context-rounds-pill').getAttribute('title'),/1 轮用户输入 · 1 个轨迹步骤/);
   assert.equal(await view.locator('#strip-context').textContent(),'20%');
-  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['速度','Token · 缓存','额度','上下文']);
-  assert.equal(await view.locator('#cache-card .hero-label').textContent(),'Token · 缓存');
+  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['速度','本会话 Token','额度','上下文']);
+  assert.equal(await view.locator('#cache-card .hero-label').textContent(),'本会话 Token · 缓存');
   assert.equal(await view.locator('#cache-card .rate-pill').textContent(),'缓存命中率：75.0%');
    await assertPanelWidth(view);
   await view.locator('#language-toggle').click();await page.keyboard.press('End');await page.keyboard.press('Enter');
   await view.locator('#language-toggle').filter({hasText:'繁'}).waitFor();
-  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['速率','Token · 快取','配額','上下文']);
+  assert.deepEqual(await view.locator('.metric-label span').allTextContents(),['速率','本對話 Token','配額','上下文']);
    await assertPanelWidth(view);assert.equal(await view.locator('#context-tokens').textContent(),'20K / 100K toks');
   assert.equal(await view.locator('#context-rounds-pill').textContent(),'1 輪 · 1 步');
   assert.match(await view.locator('#context-rounds-pill').getAttribute('title'),/1 輪使用者輸入 · 1 個軌跡步驟/);

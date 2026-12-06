@@ -153,18 +153,24 @@ export class AntigravityClient {
     return this.server;
   }
 
-  async call(method, body = {}, retry = true) {
+  async call(method, body = {}, retry = true, options = null) {
     const server = await this.discover();
     try {
       return await new Promise((resolve, reject) => {
         const data = JSON.stringify(body);
-        const projection=['GetCascadeTrajectory','GetCascadeTrajectorySteps','GetCascadeTrajectoryGeneratorMetadata','GetAllCascadeTrajectories'].includes(method);
+        const customProjection = options?.projection || null;
+        const projection = Boolean(customProjection) || ['GetCascadeTrajectory','GetCascadeTrajectorySteps','GetCascadeTrajectoryGeneratorMetadata','GetAllCascadeTrajectories'].includes(method);
         const started=this.now();
         // A rejected stream destroys its socket. Do not leave that socket in
         // the shared agent where an immediate quota refresh could reuse it.
         const req = request({ hostname: '127.0.0.1', port: server.port, method: 'POST', path: SERVICE + method, ...(projection?{agent:false}:{}),
           headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', 'x-codeium-csrf-token': server.csrf, 'Content-Length': Buffer.byteLength(data) } }, res => {
-          const projected=projection?new TrajectoryJson():null;
+          const projected = projection
+            ? new TrajectoryJson({
+                ...(customProjection ? { projection: customProjection } : {}),
+                ...(Number.isSafeInteger(options?.maxRetainedBytes) ? { maxRetainedBytes: options.maxRetainedBytes } : {}),
+              })
+            : null;
           let text = '',bytes=0,failed=false;
           // Parsing can fail after the request has finished sending. Destroying
           // that request does not always emit another request error, and the
@@ -210,7 +216,7 @@ export class AntigravityClient {
         this.server=null;this.discoveryError=error;
         this.retryAt=Math.max(this.retryAt,this.lastScanAt+3000);
       }
-      if(retry){await this.discover();return this.call(method,body,false);}
+      if(retry){await this.discover();return this.call(method,body,false,options);}
       throw error;
     }
   }

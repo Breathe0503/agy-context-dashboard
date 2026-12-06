@@ -21,7 +21,11 @@ const cidB = '22222222-2222-2222-2222-222222222222';
 const tokenBase = tokenBaseMetrics({
   customizationTokenBase: {
     totalTokens: 16500,
-    groups: [{ name: 'Rules', numTokens: 6600 }, { name: 'Skills', numTokens: 9300 }, { name: 'Mcp Tools', numTokens: 600 }],
+    groups: [
+      { name: 'Rules', numTokens: 6600, children: [{ name: '/repo/.rules/global.md', numTokens: 4600 }, { name: '/repo/.rules/style.md', numTokens: 2000 }] },
+      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 9300 }] },
+      { name: 'Mcp Tools', numTokens: 600 },
+    ],
   },
   customizationBudget: 20000,
   remainingBudget: 3500,
@@ -81,7 +85,7 @@ const attach=(comp)=>{
   for(const [id,val] of comp.parts)if(val>0)segs.push({id,tokens:val,fraction:(val*scale)/max});
   const filled=segs.reduce((n,s)=>n+s.fraction,0);
   segs.push({id:'remaining',tokens:Math.max(0,max-used),fraction:Math.max(0,1-filled)});
-  return {...comp,customization:{available:true,tokens:custom,budget:tokenBase.budget,remainingBudget:tokenBase.remainingBudget,groups:tokenBase.groups},segments:segs};
+  return {...comp,customization:{available:true,tokens:custom,budget:tokenBase.budget,remainingBudget:tokenBase.remainingBudget,groups:tokenBase.groups,drilldown:tokenBase.drilldown},segments:segs};
 };
 const windows={'5h':{remaining:0.874,available:true,resetAt:new Date(Date.now()+3600000).toISOString()},weekly:{remaining:0.399,available:true,resetAt:new Date(Date.now()+86400000).toISOString()}};
 window.agPulseHost={
@@ -140,12 +144,17 @@ try {
   const degraded = await page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const rows = [...sr.querySelectorAll('#composition-list .composition-row')];
-    const pcts = rows.map(r => parseFloat(r.querySelector('.composition-row-pct').textContent));
+    const pcts = rows.map(r => {
+      const m = r.querySelector('.composition-row-pct').textContent.match(/(\d+(?:\.\d+)?)%$/);
+      return m ? parseFloat(m[1]) : 0;
+    });
+    const viewOrder = [...sr.querySelectorAll('[data-composition-view]')].map(b => b.dataset.compositionView);
     return {
       source: sr.getElementById('composition-source').textContent,
       trackHidden: sr.getElementById('context-track').hidden,
       listHidden: sr.getElementById('composition-list').hidden,
       legendHidden: sr.getElementById('composition-legend').hidden,
+      viewOrder,
       rowLabels: rows.map(r => r.querySelector('.composition-row-label').textContent),
       descending: pcts.every((v, i) => i === 0 || pcts[i - 1] >= v),
       compactionPillText: sr.getElementById('context-compaction-pill').textContent,
@@ -159,8 +168,9 @@ try {
   });
   assert.equal(degraded.source, 'Config — · steps + logged text');
   assert.equal(degraded.trackHidden, true, 'Plain track is hidden when composition meter is active');
-  assert.equal(degraded.listHidden, false, 'List mode is active by default');
-  assert.equal(degraded.legendHidden, true);
+  assert.deepEqual(degraded.viewOrder, ['bar', 'list'], 'Bar button must appear before List button');
+  assert.equal(degraded.listHidden, true, 'List mode is hidden when Bar mode is active by default');
+  assert.equal(degraded.legendHidden, false, 'Bar 2-col legend is active by default');
   assert.equal(degraded.descending, true, 'List rows must be sorted descending by share');
   assert.equal(degraded.compactionPillText, '1× compacted');
   assert.equal(degraded.compactionPillSvg, null, 'Compaction pill must be plain text with no SVG icon');
@@ -189,7 +199,10 @@ try {
   assert.match(enrichedList.skillsTitle, /^Skills: 9,300 toks .* · exact$/);
   assert.ok(enrichedList.meterClasses.includes('composition-seg-group-skills'));
 
-  // 4. Toggle List -> Bar -> List and verify persistence in localStorage
+  // 4. Toggle Bar -> List -> Bar and verify persistence in localStorage
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
   await page.waitForTimeout(250);
   const barState = await page.evaluate(() => {
@@ -211,7 +224,7 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
 
-  // 4b. Value segmented buttons switch percent / tokens / both directly with persistence
+  // 4b. Value segmented buttons default to both and switch percent / tokens / both with persistence
   const readValueMode = () => page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const group = sr.getElementById('composition-value-toggle');
@@ -225,12 +238,18 @@ try {
       values: [...sr.querySelectorAll('#composition-list .composition-row-pct')].map(n => n.textContent),
     };
   });
+  const defaultBothState = await readValueMode();
+  assert.equal(defaultBothState.mode, 'both');
+  assert.equal(defaultBothState.label, 'Both');
+  assert.equal(defaultBothState.stored, null, 'Value mode must default to both without a stored preference');
+  assert.ok(defaultBothState.title && defaultBothState.aria, 'Value toggle group must expose a tooltip and accessible label');
+  assert.ok(defaultBothState.values.length >= 6 && defaultBothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected by default, got ${JSON.stringify(defaultBothState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="pct"]').click();
   const pctState = await readValueMode();
   assert.equal(pctState.mode, 'pct');
   assert.equal(pctState.label, 'Percent');
-  assert.equal(pctState.stored, null, 'Value mode must default to percent without a stored preference');
-  assert.ok(pctState.title && pctState.aria, 'Value toggle group must expose a tooltip and accessible label');
-  assert.ok(pctState.values.length >= 6 && pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
+  assert.equal(pctState.stored, 'pct');
+  assert.ok(pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="tokens"]').click();
   const tokensState = await readValueMode();
   assert.equal(tokensState.mode, 'tokens');
@@ -242,7 +261,7 @@ try {
   assert.equal(bothState.mode, 'both');
   assert.equal(bothState.label, 'Both');
   assert.equal(bothState.stored, 'both');
-  assert.ok(bothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected, got ${JSON.stringify(bothState.values)}`);
+  assert.deepEqual(bothState.values, defaultBothState.values);
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
   await page.waitForTimeout(250);
   const barChips = await page.evaluate(() => {
@@ -317,6 +336,21 @@ try {
   });
   assert.equal(zhCompaction.text, '压缩 1 次');
   assert.equal(zhCompaction.hasSvg, false);
+
+  // 7b. Hovering a drilldown-capable category shows the scrollable item popover (#204)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  const inlineDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="rules"]');
+  assert.equal(await inlineDrillTarget.count(), 1, 'Rules legend item exposes hover drilldown');
+  assert.equal(await inlineDrillTarget.locator('.has-drilldown').count(), 1);
+  await inlineDrillTarget.hover();
+  const inlinePopover = page.locator('#ag-pulse-status-bar').locator('#composition-drilldown-popover');
+  await inlinePopover.waitFor({ state: 'visible' });
+  const inlinePopText = await inlinePopover.textContent();
+  assert.match(inlinePopText, /global\.md/);
+  assert.match(inlinePopText, /style\.md/);
+  await page.keyboard.press('Escape');
+  await inlinePopover.waitFor({ state: 'hidden' });
 
   // 8. Composition segment colors stay distinct per category in both themes (#196)
   const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };

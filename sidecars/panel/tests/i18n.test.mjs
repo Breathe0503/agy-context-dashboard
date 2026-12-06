@@ -68,7 +68,7 @@ test('Traditional Chinese (zh-TW) provides accurate localized terminology and to
   assert.equal(language.t('cacheRate'),'快取命中率');
   assert.equal(language.t('cacheMiss'),'未快取輸入');
   assert.equal(language.t('panelSpeed'),'速率');
-  assert.equal(language.t('panelCache'),'Token · 快取');
+  assert.equal(language.t('panelCache'),'本對話 Token · 快取');
   assert.equal(language.t('panelQuota'),'配額');
   assert.equal(language.t('tokenBaseDrilldown'),'規則與技能設定');
   assert.equal(language.t('tokenBaseCustomBudget'),'設定總預算');

@@ -41,7 +41,7 @@ module.exports = function installAgPulseInlineWidget() {
     initial:localGet('ag-pulse-quota-display'),cache:value=>localSet('ag-pulse-quota-display',value),
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onQuotaDisplayChanged();hostSettings?.sync();},
   });
-  let compositionView=localGet('ag-pulse-composition-view')==='bar'?'bar':'list';
+  let compositionView=localGet('ag-pulse-composition-view')==='list'?'list':'bar';
   let quotaBarMode=localGet('ag-pulse-quota-bar-mode')==='used'?'used':'remaining';
   let pillStyleTipDismissed=localGet('ag-pulse-pill-style-tip-dismissed')==='1';
   function dismissPillStyleTip(){
@@ -58,7 +58,7 @@ module.exports = function installAgPulseInlineWidget() {
   };
   let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   const setCompositionView=next=>{
-    const normalized=next==='bar'?'bar':'list';
+    const normalized=next==='list'?'list':'bar';
     if(compositionView===normalized)return;
     compositionView=normalized;localSet('ag-pulse-composition-view',normalized);
     for(const inst of instances)inst.onCompositionViewChanged();
@@ -66,9 +66,9 @@ module.exports = function installAgPulseInlineWidget() {
   // Value column of the composition list/legend: share percent, token count, or both.
   const COMPOSITION_VALUE_MODES=['pct','tokens','both'];
   const storedCompositionValueMode=localGet('ag-pulse-composition-value-mode');
-  let compositionValueMode=COMPOSITION_VALUE_MODES.includes(storedCompositionValueMode)?storedCompositionValueMode:'pct';
+  let compositionValueMode=COMPOSITION_VALUE_MODES.includes(storedCompositionValueMode)?storedCompositionValueMode:'both';
   const setCompositionValueMode=next=>{
-    const normalized=COMPOSITION_VALUE_MODES.includes(next)?next:'pct';
+    const normalized=COMPOSITION_VALUE_MODES.includes(next)?next:'both';
     if(compositionValueMode===normalized)return;
     compositionValueMode=normalized;localSet('ag-pulse-composition-value-mode',normalized);
     for(const inst of instances)inst.onCompositionValueModeChanged();
@@ -168,6 +168,22 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-quota-forecast',value?'true':'false'),
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onQuotaForecastChanged?.();hostSettings?.sync();},
   });
+  const storedThinkingStatus=localGet('ag-pulse-thinking-status');
+  const thinkingStatus=language.connectThinkingStatus({
+    initial:storedThinkingStatus==='false'?false:storedThinkingStatus==='true'?true:null,
+    cache:value=>localSet('ag-pulse-thinking-status',value?'true':'false'),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onThinkingStatusChanged?.();hostSettings?.sync();},
+  });
+  const thinkingLoader=language.connectThinkingLoader({
+    initial:localGet('ag-pulse-thinking-loader'),
+    cache:value=>localSet('ag-pulse-thinking-loader',value),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onThinkingStatusChanged?.();hostSettings?.sync();},
+  });
+  const activityMiniGame=language.connectActivityMiniGame({
+    initial:localGet('ag-pulse-activity-mini-game'),
+    cache:value=>localSet('ag-pulse-activity-mini-game',value),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onActivityMiniGameChanged?.();hostSettings?.sync();},
+  });
   async function syncHostUiLocalizationState(){
     if(disposed||!hostI18n)return;
     const epoch=++hostI18nEpoch;
@@ -183,7 +199,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(!disposed&&epoch===hostI18nEpoch&&hostUiLocalization.enabled)hostI18n.setEnabled(true);
   }
   if(hostUiLocalization.enabled)void syncHostUiLocalizationState();
-  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);quotaForecast.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
+  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);quotaForecast.sync(value);thinkingStatus.sync(value);thinkingLoader.sync(value);activityMiniGame.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
   window.__agPulseOnPreferences=value=>{if(!disposed&&value&&!value.error){syncGuide(value);preferences.sync(value);hostSettings?.sync();}};
   const preferences=language.connectPreferences({
     read:async()=>{const value=await window.agPulseHost.getPreferences();syncGuide(value);return value;},
@@ -191,7 +207,7 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-language',value),changed:()=>{for(const inst of instances)inst.onLocaleChanged();hostSettings?.sync();},
   });
   hostSettings=typeof window.__agPulseHostSettingsFactory==='function'?window.__agPulseHostSettingsFactory({
-    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,
+    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,thinkingStatus,thinkingLoader,activityMiniGame,
     panelUrl:typeof window.__agPulsePanelUrl==='string'?window.__agPulsePanelUrl:'',
     version:typeof window.__agPulseVersion==='string'?window.__agPulseVersion:'',
     allowNested:window.__agPulseAllowNested===true,
@@ -208,6 +224,54 @@ module.exports = function installAgPulseInlineWidget() {
   };
   // Minimal style: a neutral pulse glyph and a single-accent sparkline. Clearing
   // _catRoot makes the cat badge rebuild itself if the user switches back.
+  const THINKING_ASCII_FRAMES=['⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏'];
+  const THINKING_LOADER_KEYS={matrix:'thinkingLoaderMatrix',music:'thinkingLoaderMusic',bird:'thinkingLoaderBird',fish:'thinkingLoaderFish',ascii:'thinkingLoaderAscii',dots:'thinkingLoaderDots'};
+  function buildThinkingLoaderNode(variant,asciiIdx=0){
+    const kind=THINKING_LOADER_KEYS[variant]?variant:'matrix';
+    const wrap=document.createElement('span');
+    wrap.className='live-think-loader';
+    wrap.dataset.loader=kind;
+    wrap.setAttribute('aria-hidden','true');
+    if(kind==='ascii'){
+      const g=document.createElement('span');g.className='live-ascii-glyph';
+      g.textContent=THINKING_ASCII_FRAMES[asciiIdx%THINKING_ASCII_FRAMES.length];
+      wrap.append(g);
+      return wrap;
+    }
+    if(kind==='dots'){
+      for(let i=0;i<3;i++){const d=document.createElement('i');d.className='live-dot-bounce';d.style.animationDelay=`${i*0.16}s`;wrap.append(d);}
+      return wrap;
+    }
+    if(kind==='music'){
+      const bars=[[1.5,6,2.2,6,0],[5,3,2.2,9,0.14],[8.5,5,2.2,7,0.28],[12,2.5,2.2,9.5,0.42]];
+      wrap.append(svgEl('svg',{viewBox:'0 0 16 14',class:'live-think-svg'},bars.map(([x,y,w,h,d])=>{
+        const r=svgEl('rect',{class:'live-eq-bar',x,y,width:w,height:h,rx:1});
+        r.style.animationDelay=`${d}s`;return r;
+      })));
+      return wrap;
+    }
+    if(kind==='bird'){
+      wrap.append(svgEl('svg',{viewBox:'0 0 16 14',class:'live-think-svg'},[
+        svgEl('path',{class:'live-bird-wing',d:'M2 8.5Q5.5 3.2 8 7Q10.5 3.2 14 8.5'}),
+      ]));
+      return wrap;
+    }
+    if(kind==='fish'){
+      wrap.append(svgEl('svg',{viewBox:'0 0 16 14',class:'live-think-svg'},[
+        svgEl('path',{class:'live-fish-swim',d:'M3 7Q7 3.2 11.5 7Q7 10.8 3 7ZM11.5 7L14.2 4.6V9.4Z'}),
+        svgEl('circle',{class:'live-fish-eye',cx:5.6,cy:6.5,r:0.8}),
+      ]));
+      return wrap;
+    }
+    const cells=[];
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+      const cell=svgEl('rect',{class:'live-mtx-cell',x:1.5+c*4.4,y:1.2+r*4.1,width:3.1,height:3.1,rx:0.7});
+      cell.style.animationDelay=`${((r*3+c)%5)*0.14}s`;
+      cells.push(cell);
+    }
+    wrap.append(svgEl('svg',{viewBox:'0 0 15 14',class:'live-think-svg'},cells));
+    return wrap;
+  }
   function updateMinimalBadge(svgNode){
     if(!svgNode||svgNode._renderKey==='minimal')return;
     svgNode._renderKey='minimal';svgNode._catRoot=null;
@@ -463,16 +527,43 @@ module.exports = function installAgPulseInlineWidget() {
   };
   const isFooter=(found=composer)=>effectivePlacement(found)==='footer';
   const isTopbar=(found=composer)=>effectivePlacement(found)==='topbar';
-  function applyPlacementStyle(placement){
+  function findPaneTitlebarAnchor(found){
+    const start=found?.box||found?.row;
+    const validToolbar=tb=>{
+      if(!tb?.isConnected||isPulseBar(tb)||!visibleHostElement(tb))return null;
+      const parent=tb.parentElement;
+      if(!parent||parent===document.body||!visibleHostElement(parent))return null;
+      const pr=parent.getBoundingClientRect(),tr=tb.getBoundingClientRect();
+      if(pr.top>56||pr.height<24||pr.height>68||pr.width<240||tr.width<=0||tr.height<=0)return null;
+      if(!getComputedStyle(parent).display.includes('flex'))return null;
+      return {parent,anchor:tb,mode:'titlebar'};
+    };
+    for(let el=start,hops=0;el&&el!==document.body&&el!==document.documentElement&&hops<48;el=el.parentElement,hops++){
+      const list=el.querySelectorAll('[data-testid="pane-titlebar-toolbar"]');
+      if(list.length===1){const hit=validToolbar(list[0]);if(hit)return hit;}
+      else if(list.length>1)break;
+    }
+    return {parent:document.body,anchor:null,mode:'fixed'};
+  }
+  function applyPlacementStyle(placement,topbarMode='fixed'){
     if(!node)return;
     const mode=typeof placement==='boolean'?(placement?'footer':'inline'):placement;
     const prevRoom=mode==='inline'?node.style.getPropertyValue('--pulse-native-room'):'';
     if(node.dataset.placement!==mode)node.dataset.placement=mode;
     if(node.dataset.visualStyle!==barVisualStyle.style)node.dataset.visualStyle=barVisualStyle.style;
     if(mode==='topbar'){
-      node.style.cssText='position:fixed;top:9px;right:112px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:min(440px,calc(100vw - 260px));height:26px;margin:0;box-sizing:border-box;';
+      if(topbarMode==='titlebar'){
+        node.dataset.topbarMode='titlebar';
+        node.style.cssText='display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:calc(100% - 140px);height:28px;margin:0 8px 0 auto;position:relative;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;';
+      }else{
+        node.dataset.topbarMode='fixed';
+        const bounds=paneBounds();
+        const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
+        node.style.cssText=`position:fixed;top:6px;right:${rightInset}px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:calc(100vw - 260px);height:28px;margin:0;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;`;
+      }
       return;
     }
+    if(node.dataset.topbarMode)delete node.dataset.topbarMode;
     node.style.cssText=mode==='footer'
       ?'display:flex;align-items:center;justify-content:center;width:100%;min-width:0;max-width:100%;height:26px;margin:4px 0 0;position:relative;box-sizing:border-box;'
       :'display:flex;align-items:center;min-width:0;max-width:min(100%,var(--pulse-native-room,100%));height:28px;margin:0 3px;position:relative;';
@@ -564,8 +655,9 @@ module.exports = function installAgPulseInlineWidget() {
     for(const e of root.querySelectorAll('[data-i18n-aria]:not([data-card=cache]):not([data-card=quota])'))attribute(e,'aria-label',t(e.dataset.i18nAria));
     for(const e of root.querySelectorAll('[data-i18n-aria][title]:not([data-card])'))attribute(e,'title',t(e.dataset.i18nAria));
     for(const button of root.querySelectorAll('[data-language-choice]')){attribute(button,'aria-pressed',button.dataset.languageChoice===language.language);attribute(button,'data-save-failed',preferences.error);attribute(button,'title',preferences.error?t('languageSaveFailed'):(button.getAttribute('aria-label')||button.textContent));}
-    text('language-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):'');
-    text('settings-save-note',preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):'');
+    const saveErrorText=preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):thinkingStatus.error?t('thinkingStatusSaveFailed'):thinkingLoader.error?t('thinkingLoaderSaveFailed'):activityMiniGame.error?t('activityMiniGameSaveFailed'):'';
+    text('language-save-note',saveErrorText);
+    text('settings-save-note',saveErrorText);
     const toggleBtn=$('strip-toggle');
     if(toggleBtn){
       const minimal=stripMode.mode==='minimal',labelText=t(minimal?'stripExpand':'stripCollapse'),failed=stripMode.error;
@@ -759,10 +851,39 @@ module.exports = function installAgPulseInlineWidget() {
       const bar=root.querySelector('.bar');
       const DENSITY_CLASSES=['icons-only','compact-text','snug-rounds','mini-rounds','tight-text','trim-hit','dense-text','minimal','minimal-tight','minimal-icon','minimal-empty'];
       const kept=Array.from(node.classList).filter(cls=>!DENSITY_CLASSES.includes(cls));
-      const nextClass=stripMode.mode==='minimal'?[...kept,'minimal','icons-only'].join(' '):kept.join(' ');
-      if(node.className!==nextClass)node.className=nextClass;
-      const nextDensity=stripMode.mode==='minimal'?'minimal':'full';
-      if(node.dataset.density!==nextDensity)node.dataset.density=nextDensity;
+      const setClasses=(extra,density)=>{
+        const nextClass=[...kept,...extra].join(' ');
+        if(node.className!==nextClass)node.className=nextClass;
+        if(node.dataset.density!==density)node.dataset.density=density;
+      };
+      if(node.dataset.topbarMode==='fixed'){
+        const bounds=paneBounds();
+        const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
+        if(node.style.right!==`${rightInset}px`)node.style.right=`${rightInset}px`;
+      }
+      if(stripMode.mode==='minimal'){
+        setClasses(['minimal','icons-only'],'minimal');
+      }else if(bar){
+        const titlebarW=node.dataset.topbarMode==='titlebar'&&node.parentElement?node.parentElement.getBoundingClientRect().width:0;
+        const toolbarW=node.dataset.topbarMode==='titlebar'?(node.nextElementSibling?.getBoundingClientRect().width||80):0;
+        const maxAllowed=titlebarW>0?Math.max(120,titlebarW-toolbarW-140):Infinity;
+        const tiers=[
+          {name:'full',classes:[]},
+          {name:'compact-text',classes:['compact-text']},
+          {name:'tight-text',classes:['compact-text','snug-rounds','tight-text']},
+          {name:'trim-hit',classes:['compact-text','snug-rounds','tight-text','trim-hit']},
+          {name:'dense-text',classes:['compact-text','snug-rounds','tight-text','trim-hit','dense-text']},
+          {name:'icons',classes:['icons-only']},
+        ];
+        for(const tier of tiers){
+          setClasses(tier.classes,tier.name);
+          const br=bar.getBoundingClientRect();
+          const fitsBar=bar.scrollWidth<=bar.clientWidth+1&&br.width<=maxAllowed+1;
+          if(fitsBar||tier.name==='icons')break;
+        }
+      }else{
+        setClasses([],'full');
+      }
       if(node.dataset.layout!=='ready'){node.dataset.layout='ready';node.inert=false;}
       if(bar&&bar.style.visibility)bar.style.visibility='';
       return;
@@ -1072,12 +1193,13 @@ module.exports = function installAgPulseInlineWidget() {
   function observeComposer(){
     resizeObserver?.disconnect();
     resizeObserver??=new ResizeObserver(scheduleLayout);
-    for(const element of new Set([node,composer.row,composer.row.parentElement,composer.branch,composer.editor]))resizeObserver.observe(element);
+    for(const element of new Set([node,node?.parentElement,composer.row,composer.row.parentElement,composer.branch,composer.editor].filter(Boolean)))resizeObserver.observe(element);
     modelObserver?.disconnect();
     const targets=new Set([composer.row,composer.model].filter(Boolean));
     if(targets.size){
       modelObserver??=new MutationObserver(records=>{
         if(!records.some(r=>!isOwnNode(r.target)))return;
+        syncBarThinking();
         if(syncModelChoice({renderNow:true})&&!pending&&node?.isConnected)void refresh();
       });
       for(const target of targets)modelObserver.observe(target,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','data-testid']});
@@ -1098,7 +1220,93 @@ module.exports = function installAgPulseInlineWidget() {
   let cardSide=null;
   let ignoreLeaveUntil=0,ignoreHoverUntil=0;
   let livePinned=false;
+  let liveThinkTimer=null,liveThinkTick=0,barThinkActive=false,liveChipLoaderActive=false;
   const liveExpandedSubs=new Set();
+  function hasComposerStopButton(){
+    const scope=composer?.box||composer?.row;
+    if(!scope?.querySelectorAll)return false;
+    for(const b of scope.querySelectorAll('[data-testid="stop-button"],[data-testid="cancel-button"],[data-tooltip-id*="stop" i],[data-tooltip-id*="cancel" i],button[aria-label]')){
+      if(isOwnNode(b)||!b.getClientRects?.().length)continue;
+      const tid=b.getAttribute('data-testid')||'',tip=b.getAttribute('data-tooltip-id')||'',al=b.getAttribute('aria-label')||'';
+      if(/^(stop|cancel)-button$/i.test(tid)||/(stop|cancel)/i.test(tip)||/^(?:cancel|stop|取消|停止)(?:\b|\s|生成|任务|响应|$)/i.test(al))return true;
+    }
+    return false;
+  }
+  function isCurrentConversationRunning(){
+    const speed=data?.speed;
+    if(speed&&/RUNNING/i.test(String(speed.status||'')))return true;
+    const curCid=(conversationId()||lastConversation||'').toLowerCase();
+    if(curCid&&Array.isArray(data?.runningSessions)&&data.runningSessions.some(s=>String(s.id||'').toLowerCase()===curCid))return true;
+    return hasComposerStopButton();
+  }
+  function syncBarThinking(){
+    if(!root||disposed||instDisposed)return;
+    const barThinkEl=$('bar-thinking-indicator');
+    const prevBarThink=barThinkActive;
+    barThinkActive=Boolean(thinkingStatus.enabled&&isCurrentConversationRunning());
+    if(barThinkEl){
+      hidden(barThinkEl,!barThinkActive);
+      if(barThinkActive){
+        const v=thinkingLoader.variant,thinkKey=`${v}|${language.language}`;
+        if(barThinkEl.dataset.loaderKey!==thinkKey||!barThinkEl.firstElementChild){
+          barThinkEl.dataset.loader=v;
+          barThinkEl.dataset.loaderKey=thinkKey;
+          const lbl=document.createElement('span');lbl.className='bar-think-label';lbl.textContent=t('liveActThinking');
+          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick),lbl);
+        }
+        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')} · ${t('thinkingBarTip')}`;
+        attribute(barThinkEl,'title',loaderTitle);
+        attribute(barThinkEl,'aria-label',loaderTitle);
+      }else if(barThinkEl.dataset.loader){
+        delete barThinkEl.dataset.loader;
+        delete barThinkEl.dataset.loaderKey;
+        barThinkEl.replaceChildren();
+      }
+    }
+    if(prevBarThink!==barThinkActive){
+      syncLiveChipIndicator();
+      densityProbe=null;scheduleLayout();
+    }
+    syncLiveThinkingTimer();
+  }
+  function syncLiveChipIndicator(){
+    const dotEl=$('live-sessions-dot'),loaderEl=$('live-sessions-loader');
+    if(!dotEl||!loaderEl)return;
+    const list=liveSessions.enabled&&Array.isArray(data?.runningSessions)?data.runningSessions:[];
+    const hasLive=list.length>0,blockerCount=list.filter(s=>Boolean(s.waitingBlocker)).length;
+    const useLoader=Boolean(hasLive&&thinkingStatus.enabled&&blockerCount===0&&!barThinkActive);
+    liveChipLoaderActive=useLoader;
+    hidden(dotEl,useLoader);
+    hidden(loaderEl,!useLoader);
+    if(useLoader){
+      const v=thinkingLoader.variant;
+      if(loaderEl.dataset.loader!==v||!loaderEl.firstElementChild){
+        loaderEl.dataset.loader=v;
+        loaderEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick));
+      }
+    }else if(loaderEl.dataset.loader){
+      delete loaderEl.dataset.loader;
+      loaderEl.replaceChildren();
+    }
+  }
+  function stopLiveThinkingTimer(){if(liveThinkTimer){clearInterval(liveThinkTimer);liveThinkTimer=null;}}
+  function shouldRunAsciiTimer(){
+    if(disposed||instDisposed||!thinkingStatus.enabled||thinkingLoader.variant!=='ascii')return false;
+    const hasLive=liveSessions.enabled&&Array.isArray(data?.runningSessions)&&data.runningSessions.length>0;
+    return Boolean((hasLive&&cardName==='live')||barThinkActive||liveChipLoaderActive||settingsOpen);
+  }
+  function syncLiveThinkingTimer(){
+    if(!shouldRunAsciiTimer()){stopLiveThinkingTimer();return;}
+    if(liveThinkTimer)return;
+    const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced)return;
+    liveThinkTimer=setInterval(()=>{
+      if(!shouldRunAsciiTimer()||!root){stopLiveThinkingTimer();return;}
+      liveThinkTick++;
+      const frame=THINKING_ASCII_FRAMES[liveThinkTick%THINKING_ASCII_FRAMES.length];
+      for(const g of root.querySelectorAll('.live-ascii-glyph'))if(g.textContent!==frame)g.textContent=frame;
+    },180);
+  }
   const formatLiveDuration=sec=>{
     if(typeof sec!=='number'||!Number.isFinite(sec)||sec<0)return '';
     if(sec<60)return '<1m';
@@ -1107,7 +1315,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(h>0)return `${h}h ${m%60}m`;
     return `${m}m`;
   };
-  const liveActivityLabel=kind=>t(kind==='command'?'liveActCommand':kind==='thinking'?'liveActThinking':kind==='status'?'liveActStatus':kind==='tool'?'liveActTool':'liveActRunning');
+  const liveActivityLabel=kind=>t(kind==='waiting'?'liveActWaiting':kind==='command'?'liveActCommand':kind==='thinking'?'liveActThinking':kind==='status'?'liveActStatus':kind==='tool'?'liveActTool':'liveActRunning');
   function navigateToConversation(cid){
     if(!cid)return false;
     const lower=String(cid).toLowerCase();
@@ -1128,18 +1336,23 @@ module.exports = function installAgPulseInlineWidget() {
   const cardIdFor=name=>`${name}-card`;
   function hide({keepWarm=false,force=false}={}){
     if(!force&&cardName==='live'&&livePinned)return;
+    if(force)hideTurnPopover();
+    hideCompDrilldownPopover();
     clearTimeout(openTimer);openTimer=null;
     clearTimeout(hoverTimer);hoverTimer=null;
     if(!keepWarm)warmUntil=0;
     changingCards=true;
     try{cardName=null;cardSide=null;for(const e of root?.querySelectorAll('[data-card],[data-live-chip]')||[])e.setAttribute('aria-expanded','false');for(const e of root?.querySelectorAll('.card')||[])cardVisibility(e,false);}
     finally{changingCards=false;}
+    syncLiveThinkingTimer();
     updateGuide();
   }
   function show(name){
     if(disposed||instDisposed||parked||!node?.isConnected||changingCards||usageDashboard?.isOpen||node.dataset.layout==='blocked')return;
     for(const other of instances){if(other.node!==node)other.hide();other.closeSettings?.({restoreFocus:false});}
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
+    hideTurnPopover();
+    hideCompDrilldownPopover();
     clearTimeout(hoverTimer);hoverTimer=null;
     clearTimeout(openTimer);openTimer=null;
     if(cardName!==name)cardSide=null;
@@ -1150,6 +1363,8 @@ module.exports = function installAgPulseInlineWidget() {
     finally{changingCards=false;}
     updateGuide();
     position();
+    if(name==='live')renderLiveSessions();
+    else syncLiveThinkingTimer();
     if(name==='quota')void hoverQuotaRefresh();
     if(name==='context')contextDetailRefresh();
   }
@@ -1238,6 +1453,7 @@ module.exports = function installAgPulseInlineWidget() {
   function position(){
     positionGuide();
     positionSettings();
+    positionTurnPopover();
     updateMenu?.position?.();
     usageDashboard?.position?.();
     if(!cardName)return;
@@ -1323,7 +1539,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function dispose(){
     instDisposed=true;requestEpoch++;pending=false;refreshRequest=null;manualRequest=null;hoverQuotaRequest=null;
-    clearTimeout(hoverTimer);clearTimeout(openTimer);stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
+    clearTimeout(hoverTimer);clearTimeout(openTimer);stopLiveThinkingTimer();hideTurnPopover();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
     resizeObserver?.disconnect();modelObserver?.disconnect();themeController?.dispose();hide();
     usageDashboard?.dispose();usageDashboard=null;updateMenu?.dispose();updateMenu=null;themeController=null;
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
@@ -1343,10 +1559,13 @@ module.exports = function installAgPulseInlineWidget() {
     if(node&&(convChanged||(modelChanged&&data)))render();
     const {row,branch}=found;
     const targetPlacement=effectivePlacement(found);
-    const targetParent=targetPlacement==='topbar'?document.body:(targetPlacement==='footer'?row.parentElement:row);
-    const targetAnchor=targetPlacement==='topbar'?null:(targetPlacement==='footer'?row:branch);
+    const tb=targetPlacement==='topbar'?findPaneTitlebarAnchor(found):null;
+    const targetParent=tb?tb.parent:(targetPlacement==='footer'?row.parentElement:row);
+    const targetAnchor=tb?tb.anchor:(targetPlacement==='footer'?row:branch);
     const sameMount=targetPlacement==='topbar'
-      ?(node?.isConnected&&node.parentElement===document.body&&node.dataset.placement==='topbar')
+      ?(tb.mode==='titlebar'
+        ?(node?.isConnected&&node.parentElement===targetParent&&node.nextElementSibling===targetAnchor&&node.dataset.placement==='topbar'&&node.dataset.topbarMode==='titlebar')
+        :(node?.isConnected&&node.parentElement===document.body&&node.dataset.placement==='topbar'&&node.dataset.topbarMode==='fixed'))
       :(node?.isConnected&&node.parentElement===targetParent&&node.previousElementSibling===targetAnchor&&node.dataset.placement===targetPlacement);
     if(node&&node.dataset.scope!==found.kind)node.dataset.scope=found.kind;
     if(sameMount){
@@ -1356,9 +1575,12 @@ module.exports = function installAgPulseInlineWidget() {
     }
     if(node){
       stopDensityMotion();densityFrame=null;densityProbe=null;hide();
-      if(targetPlacement==='topbar')targetParent.append(node);
+      if(targetPlacement==='topbar'){
+        if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
+        else targetParent.append(node);
+      }
       else targetParent.insertBefore(node,targetAnchor.nextSibling);
-      applyPlacementStyle(targetPlacement);observeComposer();
+      applyPlacementStyle(targetPlacement,tb?.mode);observeComposer();
       themeController?.dispose();themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
       if(data?.theme)themeController.setHostTheme(data.theme);
       themeController.setThemeMode?.(themeModePref.value);
@@ -1374,12 +1596,12 @@ module.exports = function installAgPulseInlineWidget() {
     node.dataset.agPulseBar='true';
     node.dataset.pulseWidget='true';
     node.dataset.scope=found.kind;
-    applyPlacementStyle(targetPlacement);
+    applyPlacementStyle(targetPlacement,tb?.mode);
     root=node.attachShadow({mode:'open'});
     setMarkup(root,`<style>${theme.shadowCss()}
       :host{flex:0 999 auto;color-scheme:var(--pulse-scheme);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground);font-size:11px}*{box-sizing:border-box}[hidden]{display:none!important}button,select{font:inherit}button{cursor:pointer}svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;flex:none}button:focus-visible,select:focus-visible{outline:2px solid var(--pulse-accent);outline-offset:2px}
       :host([data-placement=footer]){flex:0 0 auto;width:100%}:host([data-placement=footer]) .bar{justify-content:center;gap:6px;min-height:24px;padding:3px 6px 0;border-top:1px solid var(--pulse-separator)}:host([data-placement=footer].icons-only) .bar{gap:4px}
-      :host([data-placement=topbar]){flex:0 0 auto;width:auto}
+      :host([data-placement=topbar]){flex:0 1 auto;width:auto;-webkit-app-region:no-drag;app-region:no-drag}:host([data-placement=topbar]) .bar,:host([data-placement=topbar]) .chip{-webkit-app-region:no-drag;app-region:no-drag}
       :host([data-visual-style=pill]) .bar{width:auto;min-height:25px;height:25px;padding:0 7px;gap:0;border-radius:999px;border:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);background:color-mix(in srgb,var(--pulse-card) 80%,var(--pulse-control));box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 32%,transparent);transition:border-color 140ms ease,background-color 140ms ease}
       :host([data-visual-style=pill]) .bar:hover{border-color:color-mix(in srgb,var(--pulse-accent) 52%,var(--pulse-border))}
       :host([data-visual-style=pill]) .chip{padding:1px 6px;gap:3.5px;border-radius:999px;line-height:16px}
@@ -1388,6 +1610,9 @@ module.exports = function installAgPulseInlineWidget() {
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip{padding:1px 5px;gap:3px}
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:4px}
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2.5px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip{padding:1px 4.5px;gap:2.5px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:4px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2.5px}
       :host([data-visual-style=pill][data-placement=footer]) .bar{border-top:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);padding:0 9px;gap:0}
       :host([data-visual-style=pill].icons-only) .bar{min-height:26px;height:26px;padding:0 2px;gap:1px}
       .bar{display:flex;justify-content:flex-start;width:100%;align-items:center;gap:4px;min-height:28px;padding:0;border:0;background:none;overflow:clip;min-width:0;max-width:100%}.chip{display:flex;flex:0 0 auto;align-items:center;gap:3.5px;color:var(--pulse-chip);background:none;border:0;border-radius:6px;padding:2px 4px;font-size:11px;white-space:nowrap;line-height:18px;transition:background-color 140ms ease,color 140ms ease}.chip:hover,.chip[aria-expanded=true]{background:var(--pulse-hover);color:var(--pulse-hover-text)}.chip strong{font-weight:550;font-variant-numeric:tabular-nums}.dim{color:var(--pulse-muted)}.countdown{font-size:11px;font-variant-numeric:tabular-nums}.dot{width:4px;height:4px;background:var(--pulse-dot);border-radius:50%;flex:none}.dot.live{background:var(--pulse-success)}.dot.stale{background:var(--pulse-warning)}.group{color:var(--pulse-muted);font-size:11px;margin-right:1px}
@@ -1499,9 +1724,14 @@ module.exports = function installAgPulseInlineWidget() {
       .composition-head-actions{display:inline-flex;align-items:center;gap:6px;flex:none}.composition-value-row{display:flex;align-items:center;justify-content:flex-end;margin-top:5px}
       .composition-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:6px;background:var(--pulse-control);flex:none}.composition-toggle-btn{border:0;background:none;font:inherit;font-size:10px;padding:2px 6px;margin:0;border-radius:4px;color:var(--pulse-muted);line-height:14px;cursor:pointer;transition:background-color 140ms ease,color 140ms ease}.composition-toggle-btn:hover{color:var(--pulse-hover-text);background:var(--pulse-hover)}.composition-toggle-btn[aria-pressed=true]{color:var(--pulse-foreground);background:var(--pulse-hover);box-shadow:0 1px 2px var(--pulse-shadow)}
       .composition-meter{display:flex;gap:2.5px;height:7px;border-radius:999px;overflow:hidden;margin-top:10px;background:var(--pulse-track)}.composition-meter i{display:block;height:100%;min-width:3px;border-radius:3px}.composition-meter i.composition-seg-remaining{min-width:0;flex:1 1 auto;background:transparent}
-      .composition-seg-user,.composition-seg-chatMessages{background:var(--pulse-seg-chat)}.composition-seg-tool,.composition-seg-tools{background:var(--pulse-seg-tool)}.composition-seg-system,.composition-seg-systemPrompt{background:var(--pulse-seg-system)}.composition-seg-customization,.composition-seg-group-rules,.composition-seg-rules{background:var(--pulse-seg-rules)}.composition-seg-group-skills,.composition-seg-skills{background:var(--pulse-seg-skills)}.composition-seg-group-subagents,.composition-seg-subagents{background:var(--pulse-seg-subagents)}.composition-seg-plugins{background:var(--pulse-seg-plugins)}.composition-seg-group-mcp,.composition-seg-mcpTools{background:var(--pulse-seg-mcp)}.composition-seg-thinking{background:var(--pulse-seg-thinking)}.composition-seg-reply{background:var(--pulse-seg-reply)}.composition-seg-assistant{background:var(--pulse-seg-assistant)}.composition-seg-other{background:var(--pulse-seg-other)}.composition-seg-remaining{background:var(--pulse-track)}
-      .composition-list{display:flex;flex-direction:column;gap:5px;margin-top:8px}.composition-list[hidden]{display:none}.composition-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35}.composition-row-label{display:inline-flex;align-items:center;gap:7px;color:var(--pulse-label);min-width:0}.composition-row-dot{width:7px;height:7px;border-radius:50%;flex:none}.composition-row-pct{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:500;white-space:nowrap}
-      .composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 20px;margin-top:12px;font-size:12px;line-height:1.4;color:var(--pulse-label);font-variant-numeric:tabular-nums}.composition-legend[hidden]{display:none}.composition-legend-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.composition-legend-left{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden}.composition-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composition-legend-val{font-size:12.5px;color:var(--pulse-foreground);font-weight:600;white-space:nowrap;flex:none}.composition-legend-dot{width:8px;height:8px;border-radius:2.5px;flex:none}
+      .composition-seg-user,.composition-seg-chatMessages{background:var(--pulse-seg-chat)}.composition-seg-tool,.composition-seg-tools,.composition-seg-systemTools{background:var(--pulse-seg-tool)}.composition-seg-system,.composition-seg-systemPrompt,.composition-seg-compactionSummary{background:var(--pulse-seg-system)}.composition-seg-customization,.composition-seg-group-rules,.composition-seg-rules{background:var(--pulse-seg-rules)}.composition-seg-group-skills,.composition-seg-skills{background:var(--pulse-seg-skills)}.composition-seg-group-subagents,.composition-seg-subagents,.composition-seg-subagentNotifications{background:var(--pulse-seg-subagents)}.composition-seg-plugins{background:var(--pulse-seg-plugins)}.composition-seg-group-mcp,.composition-seg-mcpTools{background:var(--pulse-seg-mcp)}.composition-seg-thinking{background:var(--pulse-seg-thinking)}.composition-seg-reply{background:var(--pulse-seg-reply)}.composition-seg-assistant{background:var(--pulse-seg-assistant)}.composition-seg-other{background:var(--pulse-seg-other)}.composition-seg-remaining{background:var(--pulse-track)}
+      .composition-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}.composition-list[hidden]{display:none}.composition-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35}.composition-row-label{display:inline-flex;align-items:center;gap:7px;color:var(--pulse-label);min-width:0}.composition-row-dot{width:7px;height:7px;border-radius:50%;flex:none}.composition-row-pct{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:500;white-space:nowrap}
+      .composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:9px;font-size:12px;line-height:1.35;color:var(--pulse-label);font-variant-numeric:tabular-nums}.composition-legend[hidden]{display:none}.composition-legend-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.composition-legend-left{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden}.composition-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.has-drilldown{border-bottom:1px dotted color-mix(in srgb,currentColor 55%,transparent);cursor:help}.composition-legend-item[data-drilldown-id]:focus-visible,.composition-row[data-drilldown-id]:focus-visible{outline:1.5px solid var(--pulse-accent);outline-offset:2px;border-radius:4px}.composition-legend-val{font-size:12.5px;color:var(--pulse-foreground);font-weight:600;white-space:nowrap;flex:none}.composition-legend-dot{width:8px;height:8px;border-radius:2.5px;flex:none}
+      .comp-drilldown-popover{position:fixed;inset:auto;margin:0;z-index:2147483050;width:min(280px,calc(100vw - 16px));max-height:220px;display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:9px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 8px 24px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}.comp-drilldown-popover[hidden]{display:none}
+      .comp-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:5px;border-bottom:1px solid var(--pulse-separator);flex:none}.comp-pop-title{display:inline-flex;align-items:center;gap:5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.comp-pop-meta{color:var(--pulse-muted);font-size:10px;white-space:nowrap;flex:none}
+      .comp-pop-list{display:grid;gap:3px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}
+      .comp-pop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
+      .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
       .context-cache-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator);font-size:11px;color:var(--pulse-muted)}.context-cache-row[hidden]{display:none}.context-cache-row strong{font-size:11px;font-weight:600;color:var(--pulse-foreground);font-variant-numeric:tabular-nums}
       .context-trend-section{margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator)}.context-trend-section[hidden]{display:none}.context-trend-section .composition-head{margin-top:0}
       #context-trend-svg{display:block;width:100%;height:36px;margin-top:6px}.trend-line{fill:none;stroke:var(--pulse-accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.trend-marker{stroke:var(--pulse-warning);stroke-width:1;stroke-dasharray:2 2}.trend-marker-hit{stroke:transparent;stroke-width:6}
@@ -1532,6 +1762,7 @@ module.exports = function installAgPulseInlineWidget() {
       .settings-tone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px;font-size:11px;color:var(--pulse-muted)}
       .settings-hint{margin:0;font-size:10px;line-height:1.4;color:var(--pulse-muted)}
       .settings-kv-list{display:grid;gap:7px}.settings-kv{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--pulse-muted);border-radius:7px;transition:background-color 300ms ease,box-shadow 300ms ease,color 200ms ease}.settings-kv>span{white-space:nowrap;flex-shrink:0}.settings-kv .language-options{flex:none}.settings-kv.is-highlight{padding:4px 6px;margin:-4px -6px;background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pulse-accent) 70%,transparent);color:var(--pulse-foreground)}
+      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:18px;padding:0 7px 0 5px;border:0;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);font:inherit;font-size:10.5px;font-weight:550;line-height:16px;white-space:nowrap;flex:none;cursor:pointer;transition:background-color 120ms ease}.bar-think-pill:hover{background:color-mix(in srgb,var(--pulse-accent) 22%,transparent)}.bar-think-pill[hidden]{display:none!important}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-pill{padding:0 5px}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-label{display:none}
       .bar-customize-reset{border:0;background:none;padding:0;color:var(--pulse-muted);font:inherit;font-size:10.5px;cursor:pointer}.bar-customize-reset:hover{color:var(--pulse-foreground);text-decoration:underline}
       .bar-customize-section{display:grid;gap:4px}.bar-customize-label{font-size:10.5px;color:var(--pulse-muted)}
       .bar-ctx-modes{display:grid;grid-template-columns:repeat(3,1fr)}.bar-ctx-modes .segmented-button{text-align:center;font-size:10.5px;padding:2px 4px}
@@ -1573,21 +1804,28 @@ module.exports = function installAgPulseInlineWidget() {
       :host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #latest-rate{font-size:28px;font-weight:500;letter-spacing:-.03em}:host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #latest-rate[data-status=true]{font-size:15px;letter-spacing:0}:host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #latest-unit{font-size:12px}
       :host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #speed-card dl.stats-grid dd{font-size:13px}:host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #speed-card dl.stats-grid strong{font-weight:500}
       @media(prefers-reduced-motion:no-preference){#speed-card:not([hidden]) .speed-min-dot.is-live{animation:speed-dot-breathe 1.8s ease-in-out infinite}.speed-bolt-icon.is-live,#speed-card:not([hidden]) .speed-bolt-tip.is-live{filter:drop-shadow(0 0 3px var(--pulse-bolt-glow));animation:speed-bolt-pulse 1.5s ease-in-out infinite}}
-      .live-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;padding:2px 9px;margin-right:2px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);color:var(--pulse-accent);font-weight:600;font-size:11px;line-height:15px}.live-chip:hover{background:color-mix(in srgb,var(--pulse-accent) 24%,transparent);color:var(--pulse-accent)}.live-chip[aria-expanded=true]{box-shadow:0 0 0 1px color-mix(in srgb,var(--pulse-accent) 65%,transparent)}.live-chip[hidden]{display:none!important}
-      .live-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);flex:none;position:relative}@media(prefers-reduced-motion:no-preference){.live-dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--pulse-accent);opacity:.5;animation:live-ping 1.8s cubic-bezier(0,0,.2,1) infinite}}@keyframes live-ping{0%{transform:scale(.8);opacity:.7}80%,100%{transform:scale(1.9);opacity:0}}
+      .live-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:1px 5px;margin:0;border-radius:999px;background:transparent;color:var(--pulse-foreground);font-weight:550;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}.live-chip:hover,.live-chip[aria-expanded=true]{background:var(--pulse-hover);color:var(--pulse-accent)}.live-chip[hidden]{display:none!important}
+      .live-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 20%,transparent);flex:none}.live-dot[hidden],.live-chip-loader[hidden]{display:none!important}.live-chip-loader{display:inline-flex;align-items:center;justify-content:center;flex:none}.live-chip[data-has-blocker=true] .live-dot{background:var(--pulse-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-warning) 28%,transparent)}@media(prefers-reduced-motion:no-preference){.live-dot{animation:live-dot-breathe 2s ease-in-out infinite}}@keyframes live-dot-breathe{0%,100%{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 22%,transparent)}50%{opacity:.55;box-shadow:0 0 0 1px color-mix(in srgb,var(--pulse-accent) 10%,transparent)}}
       .live-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;margin-bottom:6px;border-bottom:1px solid var(--pulse-separator)}.live-card-title{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--pulse-foreground)}.live-card-title svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.live-head-right{display:inline-flex;align-items:center;gap:8px;flex:none}.live-pin-btn,.live-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:2px 7px;border-radius:6px;cursor:pointer;transition:all 120ms ease}.live-settings-btn{color:var(--pulse-label)}.live-pin-btn:hover,.live-settings-btn:hover{color:var(--pulse-accent);background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}.live-pin-btn[aria-pressed=true]{background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);border-color:color-mix(in srgb,var(--pulse-accent) 42%,transparent);font-weight:500}.live-card-count{font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
       .pill-style-tip{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding:3px 7px;border-radius:7px;background:color-mix(in srgb,var(--pulse-accent) 10%,var(--pulse-background));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));font-size:10.5px;line-height:14px}.pill-style-tip[hidden]{display:none}.pill-style-tip-btn{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--pulse-accent);font:inherit;font-weight:500;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill-style-tip-btn:hover{text-decoration:underline}.pill-style-tip-close{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:4px;background:none;color:var(--pulse-muted);font:inherit;font-size:13px;line-height:1;display:grid;place-items:center;cursor:pointer}.pill-style-tip-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .live-list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}.live-empty{padding:14px 4px;text-align:center;color:var(--pulse-muted);font-size:11.5px}
-      .live-item{border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;cursor:pointer;border:1px solid transparent;transition:background-color 120ms ease,border-color 120ms ease}.live-item:hover{background:var(--pulse-hover);border-color:var(--pulse-border)}.live-item-top{display:flex;align-items:center;gap:7px;min-width:0}.live-item-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-accent) 18%,transparent);flex:none}.live-item-name{font-size:12.5px;font-weight:600;color:var(--pulse-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.live-item:hover .live-item-name{color:var(--pulse-accent)}.live-here-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);flex:none;white-space:nowrap}.live-item-dur{margin-left:auto;font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}
+      .live-item{border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;cursor:pointer;border:1px solid transparent;transition:background-color 120ms ease,border-color 120ms ease}.live-item:hover{background:var(--pulse-hover);border-color:var(--pulse-border)}.live-item-top{display:flex;align-items:center;gap:7px;min-width:0}.live-item-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-accent) 18%,transparent);flex:none}.live-item-dot.is-blocker{background:var(--pulse-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-warning) 24%,transparent)}.live-item-name{font-size:12.5px;font-weight:600;color:var(--pulse-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.live-item:hover .live-item-name{color:var(--pulse-accent)}.live-here-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);flex:none;white-space:nowrap}.live-item-dur{margin-left:auto;font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}
       .live-act-row{padding-left:13px;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--pulse-muted);min-width:0}.live-act-verb{color:var(--pulse-label);font-weight:500;flex:none;white-space:nowrap}.live-sub-btn{border:0;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);font:inherit;font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;cursor:pointer;flex:none;font-variant-numeric:tabular-nums}.live-sub-btn:hover{filter:brightness(1.15)}.live-act-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      .live-think-loader{display:inline-flex;align-items:center;justify-content:center;width:15px;height:14px;flex:none;color:var(--pulse-accent)}.live-think-svg{width:15px;height:14px;display:block;overflow:visible}.live-mtx-cell{fill:currentColor;opacity:.28}.live-eq-bar{fill:currentColor;transform-box:fill-box;transform-origin:center bottom}.live-bird-wing{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center}.live-fish-swim{fill:currentColor;transform-box:fill-box;transform-origin:center}.live-fish-eye{fill:var(--pulse-card)}.live-ascii-glyph{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1}.live-dot-bounce{width:3px;height:3px;border-radius:50%;background:currentColor;display:inline-block;margin:0 1px}
+      @media(prefers-reduced-motion:no-preference){.live-mtx-cell{animation:live-mtx-pulse 1.1s ease-in-out infinite}.live-eq-bar{animation:live-eq-bounce .9s ease-in-out infinite}.live-bird-wing{animation:live-bird-flap .9s ease-in-out infinite}.live-fish-swim{animation:live-fish-glide 1.3s ease-in-out infinite}.live-dot-bounce{animation:live-dots-hop .9s ease-in-out infinite}}
+      @keyframes live-mtx-pulse{0%,100%{opacity:.22}50%{opacity:1}}@keyframes live-eq-bounce{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}@keyframes live-bird-flap{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-1.2px) scaleY(.65)}}@keyframes live-fish-glide{0%,100%{transform:translateX(-1.2px)}50%{transform:translateX(1.2px)}}@keyframes live-dots-hop{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-2.5px);opacity:1}}
+      .live-blocker-row{margin-left:13px;display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:color-mix(in srgb,var(--pulse-warning) 14%,var(--pulse-control));border:1px solid color-mix(in srgb,var(--pulse-warning) 35%,transparent);font-size:11px;color:var(--pulse-foreground);min-width:0}.live-blocker-tag{font-size:10px;font-weight:600;color:var(--pulse-warning);flex:none;white-space:nowrap}.live-blocker-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:var(--pulse-label)}
+      .live-bg-row{margin-left:13px;display:flex;flex-wrap:wrap;gap:4px;min-width:0}.live-bg-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 6px;border-radius:5px;background:var(--pulse-control);border:1px solid var(--pulse-separator);font-size:10px;color:var(--pulse-muted)}.live-bg-kind{font-weight:600;color:var(--pulse-label);flex:none}.live-bg-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
       .live-step-bar{margin-left:13px;display:flex;align-items:center;gap:7px;padding:3px 7px;border-radius:6px;background:var(--pulse-control);font-size:11px;color:var(--pulse-label);min-width:0}.live-step-tag{font-size:10px;font-weight:600;color:var(--pulse-foreground);flex:none;white-space:nowrap}.live-step-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
       .live-sub-list{margin-left:13px;padding:5px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator);display:flex;flex-direction:column;gap:4px;font-size:11px}.live-sub-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.live-sub-name{color:var(--pulse-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-sub-state{font-size:10px;color:var(--pulse-muted);flex:none}.live-sub-state.is-run{color:var(--pulse-success)}
       .live-foot{padding-left:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums}.live-metrics{display:inline-flex;align-items:center;gap:6px}.live-mini-ctx{width:40px;height:4px;border-radius:999px;background:var(--pulse-track);overflow:hidden;display:inline-block}.live-mini-ctx i{display:block;height:100%;border-radius:999px;background:var(--pulse-success)}.live-detail-btn{border:1px solid var(--pulse-border);background:transparent;color:var(--pulse-label);font:inherit;font-size:10.5px;line-height:14px;padding:2px 7px;border-radius:6px;cursor:pointer;flex:none;transition:all 120ms ease}.live-detail-btn:hover{background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);color:var(--pulse-accent);border-color:color-mix(in srgb,var(--pulse-accent) 40%,transparent)}
+      .turn-popover{position:fixed;inset:auto;margin:0;z-index:2147483000;width:244px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:11px;background:var(--pulse-card);box-shadow:0 8px 24px var(--pulse-shadow);border:1px solid var(--pulse-border);color:var(--pulse-foreground);font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums;box-sizing:border-box}.turn-popover[hidden]{display:none!important}.turn-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:7px;border-bottom:1px solid var(--pulse-separator)}.turn-pop-title{font-weight:600;color:var(--pulse-foreground);white-space:nowrap}.turn-pop-head-right{display:inline-flex;align-items:center;gap:6px;min-width:0}.turn-pop-time{font-size:10.5px;color:var(--pulse-muted);white-space:nowrap}.turn-pop-status{flex:none;font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-danger) 16%,transparent);color:var(--pulse-danger)}.turn-pop-sections{display:flex;flex-direction:column;gap:8px}.turn-pop-section{display:flex;flex-direction:column;gap:4px}.turn-pop-section+.turn-pop-section{padding-top:8px;border-top:1px solid var(--pulse-separator)}.turn-pop-group{display:flex;flex-direction:column;gap:2px}.turn-pop-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.turn-pop-label{color:var(--pulse-muted);flex:none;white-space:nowrap}.turn-pop-val{font-weight:600;color:var(--pulse-foreground);text-align:right;white-space:nowrap}.turn-pop-val.is-regular{font-weight:500}.turn-pop-subrows{display:flex;flex-direction:column;gap:2px;margin:1px 0 2px 3px;padding-left:9px;border-left:1.5px solid var(--pulse-separator)}.turn-pop-subrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:10.5px;line-height:1.4;color:var(--pulse-muted)}.turn-pop-subval{color:var(--pulse-label,var(--pulse-muted));text-align:right;white-space:nowrap}
       @keyframes speed-dot-breathe{0%,100%{opacity:1}50%{opacity:.4}}@keyframes speed-bolt-pulse{0%,100%{opacity:1}50%{opacity:.58}}
     </style><div class="bar" data-i18n-aria="strip" aria-label="Dashboard statistics">
       <button type="button" class="strip-toggle" id="strip-toggle" aria-expanded="true" aria-label="Collapse to minimal bar" title="Collapse to minimal bar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button>
       <span class="dot" id="dot" title="Connecting"></span>
-      <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" aria-hidden="true"></span><span id="live-sessions-label">0</span></button>
+      <button type="button" class="bar-think-pill" id="bar-thinking-indicator" aria-haspopup="dialog" aria-controls="pulse-settings-dialog" hidden></button>
+      <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" id="live-sessions-dot" aria-hidden="true"></span><span class="live-chip-loader" id="live-sessions-loader" aria-hidden="true" hidden></span><span id="live-sessions-label">0</span></button>
       <button class="chip" data-card="speed" data-i18n-aria="session" aria-controls="speed-card" aria-expanded="false"><svg class="cat-badge" id="strip-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span class="rounds dim" id="rounds"></span><strong id="tps">—</strong><span>tok/s</span></button>
       <button class="chip" data-card="cache" data-i18n-aria="panelCache" aria-controls="cache-card" aria-expanded="false">${svg('cache')}<svg class="collection-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6v4m0 2v.1"/></svg><svg class="collection-processing" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M8 1v3m3-2v3"/></svg><span class="collection-label"></span><span class="cache-total" id="cache-total"><span id="cache-total-num">—</span><span class="cache-unit"> tok</span></span><span class="cache-hit" id="cache-hit" hidden></span></button>
       <button class="chip" data-card="quota" data-i18n-aria="quotaRingTitle" aria-controls="quota-card" aria-expanded="false"><svg class="quota-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-track" cx="10" cy="10" r="8"/><circle class="ring-arc" id="quota-ring-arc" cx="10" cy="10" r="8" transform="rotate(-90 10 10)"/></svg><span class="quota-text" id="quota-text">—</span></button>
@@ -1613,15 +1851,18 @@ module.exports = function installAgPulseInlineWidget() {
       <div class="context-submeta-row" id="context-submeta-row" hidden><button type="button" class="tag context-rounds-pill" id="context-rounds-pill" aria-expanded="false" aria-controls="context-steps-drawer" hidden><span id="context-rounds-pill-text"></span><svg class="rounds-pill-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button><button type="button" class="tag context-compact-btn" id="context-compact-btn" hidden><svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.75 6 5.25 8.5 2.75M3.5 9.25 6 6.75 8.5 9.25"/></svg><span id="context-compact-btn-text"></span></button><span class="tag context-compaction-pill" id="context-compaction-pill" hidden></span><span class="tag context-bloat-pill" id="context-bloat-pill" hidden></span></div>
       <div class="steps-drawer" id="context-steps-drawer" hidden></div>
       <div class="track" role="progressbar" data-i18n-aria="context" id="context-track"><i id="context-fill"></i></div>
-      <section class="context-composition" id="context-composition" hidden><div class="composition-head"><span class="composition-title-wrap"><span data-i18n="compositionTitle">Context composition</span><span class="tag" id="composition-source"></span></span><span class="composition-head-actions"><div class="composition-toggle" role="group" data-i18n-aria="compositionViewToggle"><button type="button" class="composition-toggle-btn" data-composition-view="list" data-i18n="compositionViewList">List</button><button type="button" class="composition-toggle-btn" data-composition-view="bar" data-i18n="compositionViewBar">Bar</button></div></span></div><div class="composition-value-row"><div class="composition-toggle" id="composition-value-toggle" role="group" data-i18n-aria="compositionValueToggle" title=""><button type="button" class="composition-toggle-btn" data-composition-value-mode="pct" data-i18n="compositionValuePct">Percent</button><button type="button" class="composition-toggle-btn" data-composition-value-mode="tokens" data-i18n="compositionValueTokens">Tokens</button><button type="button" class="composition-toggle-btn" data-composition-value-mode="both" data-i18n="compositionValueBoth">Both</button></div></div><div class="composition-meter" id="composition-meter" aria-hidden="true"></div><div class="composition-list" id="composition-list"></div><div class="composition-legend" id="composition-legend" hidden></div></section>
+      <section class="context-composition" id="context-composition" hidden><div class="composition-head"><span class="composition-title-wrap"><span data-i18n="compositionTitle">Context composition</span><span class="tag" id="composition-source"></span></span><span class="composition-head-actions"><div class="composition-toggle" role="group" data-i18n-aria="compositionViewToggle"><button type="button" class="composition-toggle-btn" data-composition-view="bar" data-i18n="compositionViewBar">Bar</button><button type="button" class="composition-toggle-btn" data-composition-view="list" data-i18n="compositionViewList">List</button></div></span></div><div class="composition-value-row"><div class="composition-toggle" id="composition-value-toggle" role="group" data-i18n-aria="compositionValueToggle" title=""><button type="button" class="composition-toggle-btn" data-composition-value-mode="pct" data-i18n="compositionValuePct">Percent</button><button type="button" class="composition-toggle-btn" data-composition-value-mode="tokens" data-i18n="compositionValueTokens">Tokens</button><button type="button" class="composition-toggle-btn" data-composition-value-mode="both" data-i18n="compositionValueBoth">Both</button></div></div><div class="composition-meter" id="composition-meter" aria-hidden="true"></div><div class="composition-list" id="composition-list" hidden></div><div class="composition-legend" id="composition-legend"></div></section>
       <div class="context-cache-row" id="context-cache-row" hidden><span data-i18n="avgCacheHitRate">Avg cache hit rate</span><strong id="context-cache-rate">—</strong></div>
       <section class="context-trend-section" id="context-trend-section" hidden><div class="composition-head"><span data-i18n="trendTitle">Context trend</span><span class="tag" id="trend-sample"></span></div><svg id="context-trend-svg" viewBox="0 0 280 36" preserveAspectRatio="none" aria-hidden="true"></svg></section>
       <details class="breakdown-details" id="context-breakdown" hidden><summary><span id="ctx-breakdown-label"></span><strong class="breakdown-meta" id="ctx-breakdown-meta"></strong></summary><div class="breakdown-body" id="ctx-breakdown-body"></div></details>
     </section><section class="card live-card" id="live-card" role="region" data-i18n-aria="liveSessionsTitle" aria-label="Live running sessions" hidden>
       <div class="live-card-head"><span class="live-card-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">${t('liveSessionsTitle')}</span><button type="button" class="live-pin-btn" id="live-pin-btn" aria-pressed="false">${t('liveSessionsPin')}</button></span><span class="live-head-right"><button type="button" class="live-settings-btn" id="live-settings-btn" data-i18n="liveSessionsHideBtn" title="${t('liveSessionsHideTip')}">${t('liveSessionsHideBtn')}</button><span class="live-card-count" id="live-card-count"></span></span></div>
       <div class="live-list" id="live-sessions-list"></div>
-    </section>`);
-    if(targetPlacement==='topbar')targetParent.append(node);
+    </section><div class="comp-drilldown-popover" id="composition-drilldown-popover" role="tooltip" hidden></div>`);
+    if(targetPlacement==='topbar'){
+      if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
+      else targetParent.append(node);
+    }
     else targetParent.insertBefore(node,targetAnchor.nextSibling);
     attribute(node,'data-speed-style',speedStyle.style);paintSpeed([],'idle',0.36,false);
     for(const cardId of ['speed-card','cache-card','context-card']){const card=$(cardId);if(!card)continue;const note=document.createElement('div');note.className='scope-note';note.dataset.i18n='subagentStats';card.querySelector('.heading').after(note);}
@@ -1670,16 +1911,24 @@ module.exports = function installAgPulseInlineWidget() {
       void speedStyle.choose('minimal');
       void barPlacement.choose('inline');
       void barVisualStyle.choose('pill');
+      void thinkingStatus.choose(true);
+      void thinkingLoader.choose('matrix');
+      void activityMiniGame.choose('off');
     });
     const guide=document.createElement('section');guide.className='language-guide';guide.id='language-guide';guide.hidden=true;guide.setAttribute('role','region');guide.setAttribute('aria-label','Language / 語言 / 语言');
     setMarkup(guide,'<div class="guide-heading"><strong>Language <span>/ 语言</span></strong><button type="button" id="guide-close" aria-label="Dismiss language tip / 关闭语言提示" title="Dismiss / 关闭">×</button></div><button type="button" id="guide-open"><span><span>Switch in context details</span><span lang="zh-CN">在上下文详情中切换语言</span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button><p class="footnote" id="guide-save-note"></p>');
     root.append(guide);
+    const turnPopover=document.createElement('section');turnPopover.className='turn-popover';turnPopover.id='turn-popover';turnPopover.hidden=true;turnPopover.setAttribute('role','dialog');turnPopover.setAttribute('aria-modal','false');
+    root.append(turnPopover);
+    turnPopover.addEventListener('pointerenter',()=>{clearTimeout(turnPopCloseTimer);turnPopCloseTimer=null;});
+    turnPopover.addEventListener('pointerleave',()=>scheduleCloseTurnPopover());
     $('guide-close').addEventListener('click',()=>void dismissGuide());
     $('guide-open').addEventListener('click',()=>{guideOpened=true;show('context');const btn=$(language.language==='zh-TW'?'card-language-zh-tw':'card-language-zh');scrollWithin($(cardIdFor('context')),btn,false);btn.focus({preventScroll:true});});
     // Escape ancestor stacking/paint contexts; ordinary z-index cannot do this.
     if(typeof HTMLElement.prototype.showPopover==='function')for(const card of root.querySelectorAll('.card'))card.setAttribute('popover','manual');
     if(typeof settingsDialog.showPopover==='function')settingsDialog.setAttribute('popover','manual');
     if(typeof guide.showPopover==='function')guide.setAttribute('popover','manual');
+    if(typeof turnPopover.showPopover==='function')turnPopover.setAttribute('popover','manual');
     themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
     themeController.setThemeMode?.(themeModePref.value);
     themeController.setBarColors?.(barColorsPref.colors);
@@ -1711,6 +1960,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('live-sessions-chip')?.addEventListener('click',()=>{if(cardName==='live')hide({force:true});else show('live');});
     $('live-pin-btn')?.addEventListener('click',()=>{livePinned=!livePinned;renderLiveSessions();});
     $('live-settings-btn')?.addEventListener('click',e=>openSettingsModal(e.currentTarget,{focusSetting:'liveSessions'}));
+    $('bar-thinking-indicator')?.addEventListener('click',e=>openSettingsModal(e.currentTarget,{focusSetting:'thinkingStatus'}));
     $('pill-style-tip-btn')?.addEventListener('click',e=>{dismissPillStyleTip();openSettingsModal(e.currentTarget,{focusSetting:'barVisualStyle'});});
     $('pill-style-tip-close')?.addEventListener('click',()=>{dismissPillStyleTip();position();});
     $('strip-toggle')?.addEventListener('click',()=>{hide({force:true});void stripMode.choose(stripMode.mode==='minimal'?'full':'minimal');});
@@ -1732,7 +1982,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(window.__agPulseUsageFactory){
       const section=document.createElement('div');section.id='usage-entry';section.hidden=true;
       setMarkup(section,'<div class="usage-summary"><div><div class="usage-label" id="usage-today-label"></div><div class="usage-val"><strong id="usage-today"></strong><span class="usage-unit" id="usage-today-unit">toks</span></div></div><div><div class="usage-label" id="usage-month-label"></div><div class="usage-val"><strong id="usage-month"></strong><span class="usage-unit" id="usage-month-unit">toks</span></div></div></div><button type="button" id="open-usage"><span id="usage-open-label"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>');$('cache-card').append(section);
-      usageDashboard=window.__agPulseUsageFactory({root,language,setMarkup,hostLabel:surface?.usageHostLabel||'Antigravity',guideDismissed:usageGuideDismissed,getBounds:()=>nativeSafeBounds(),onDismissGuide:async()=>{const saved=await window.agPulseHost.setPreferences({usageGuideDismissed:true});if(saved?.usageGuideDismissed!==true)throw Error('Usage guide could not be saved');syncGuide(saved);},onLanguage:next=>preferences.choose(next),onRefresh:()=>refreshManually(true),onScope:async next=>{
+      usageDashboard=window.__agPulseUsageFactory({root,language,setMarkup,hostLabel:surface?.usageHostLabel||'Antigravity',guideDismissed:usageGuideDismissed,miniGameMode:activityMiniGame.mode,getBounds:()=>nativeSafeBounds(),onDismissGuide:async()=>{const saved=await window.agPulseHost.setPreferences({usageGuideDismissed:true});if(saved?.usageGuideDismissed!==true)throw Error('Usage guide could not be saved');syncGuide(saved);},onLanguage:next=>preferences.choose(next),onRefresh:()=>refreshManually(true),onScope:async next=>{
         const ticket=++scopeRequestEpoch,save=usageScope.choose(next);
         try{
           const result=await window.agPulseHost.getMetrics({conversationId:null,force:false,usageOnly:true,usageScope:next});
@@ -1818,6 +2068,7 @@ module.exports = function installAgPulseInlineWidget() {
       attribute(settingsDialog,'data-open',null);
       cardVisibility(settingsDialog,false);
     }
+    syncLiveThinkingTimer();
     if(!disposed&&!instDisposed){
       scheduleLayout();
       if(restoreFocus&&opener?.isConnected)try{opener.focus({preventScroll:true});}catch{}
@@ -1855,7 +2106,7 @@ module.exports = function installAgPulseInlineWidget() {
     const order=barPrefs.order,hiddenSet=new Set(barPrefs.hidden),ctxMode=barPrefs.contextChipMode;
     const activeScheme=node?.dataset.pulseTheme==='light'?'light':'dark';
     const colors=barColorsPref.colors;
-    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
+    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,thinkingStatus.enabled,thinkingStatus.error,thinkingLoader.variant,thinkingLoader.error,activityMiniGame.mode,activityMiniGame.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
     if(lastSettingsSig===sig)return;
     lastSettingsSig=sig;
     const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
@@ -1976,9 +2227,9 @@ module.exports = function installAgPulseInlineWidget() {
     const addKv=(labelText,ctrlEl,labelId,settingKey)=>{const r=mk('div','settings-kv'),lbl=mk('span','',labelText);if(labelId)lbl.id=labelId;if(settingKey)r.setAttribute('data-setting-key',settingKey);r.append(lbl,ctrlEl);kv.append(r);};
     addKv(t('barPlacement'),segGroup('barPlacement',[
       {label:t('barPlacementInline'),attrs:{'data-bar-placement-choice':'inline'},active:barPlacement.placement==='inline',onClick:()=>void barPlacement.choose('inline')},
-      {label:t('barPlacementFooter'),attrs:{'data-bar-placement-choice':'footer'},active:barPlacement.placement==='footer',onClick:()=>void barPlacement.choose('footer')},
       {label:t('barPlacementTopbar'),attrs:{'data-bar-placement-choice':'topbar'},active:barPlacement.placement==='topbar',onClick:()=>void barPlacement.choose('topbar')},
-    ]));
+      {label:t('barPlacementFooter'),attrs:{'data-bar-placement-choice':'footer'},active:barPlacement.placement==='footer',onClick:()=>void barPlacement.choose('footer')},
+    ]),null,'barPlacement');
     addKv(t('barVisualStyle'),segGroup('barVisualStyle',[
       {label:t('barVisualStylePill'),attrs:{'data-bar-visual-style-choice':'pill'},active:barVisualStyle.style==='pill',onClick:()=>void barVisualStyle.choose('pill')},
       {label:t('barVisualStyleClassic'),attrs:{'data-bar-visual-style-choice':'classic'},active:barVisualStyle.style==='classic',onClick:()=>void barVisualStyle.choose('classic')},
@@ -2015,6 +2266,34 @@ module.exports = function installAgPulseInlineWidget() {
       {label:t('quotaForecastOff'),attrs:{'data-quota-forecast-choice':'false'},active:!quotaForecast.enabled,onClick:()=>void quotaForecast.choose(false)},
       {label:t('quotaForecastOn'),attrs:{'data-quota-forecast-choice':'true'},active:quotaForecast.enabled,onClick:()=>void quotaForecast.choose(true)},
     ]),null,'quotaForecast');
+    addKv(t('thinkingStatusToggle'),segGroup('thinkingStatusToggle',[
+      {label:t('thinkingStatusOff'),attrs:{'data-thinking-status-choice':'false'},active:!thinkingStatus.enabled,onClick:()=>void thinkingStatus.choose(false)},
+      {label:t('thinkingStatusOn'),attrs:{'data-thinking-status-choice':'true'},active:thinkingStatus.enabled,onClick:()=>void thinkingStatus.choose(true)},
+    ]),null,'thinkingStatus');
+    if(thinkingStatus.enabled){
+      const sub=mk('div','settings-subblock');
+      const headRow=mk('div','settings-think-head');
+      const preview=mk('span','settings-think-preview');
+      preview.dataset.thinkingPreview=thinkingLoader.variant;
+      preview.append(buildThinkingLoaderNode(thinkingLoader.variant,liveThinkTick),mk('span','',`${t('liveActThinking')}…`));
+      headRow.append(mk('span','bar-customize-label',t('thinkingLoaderLabel')),preview);
+      sub.append(headRow,segGroup('thinkingLoaderLabel',[
+        {label:t('thinkingLoaderMatrix'),attrs:{'data-thinking-loader-choice':'matrix'},active:thinkingLoader.variant==='matrix',onClick:()=>void thinkingLoader.choose('matrix')},
+        {label:t('thinkingLoaderMusic'),attrs:{'data-thinking-loader-choice':'music'},active:thinkingLoader.variant==='music',onClick:()=>void thinkingLoader.choose('music')},
+        {label:t('thinkingLoaderBird'),attrs:{'data-thinking-loader-choice':'bird'},active:thinkingLoader.variant==='bird',onClick:()=>void thinkingLoader.choose('bird')},
+        {label:t('thinkingLoaderFish'),attrs:{'data-thinking-loader-choice':'fish'},active:thinkingLoader.variant==='fish',onClick:()=>void thinkingLoader.choose('fish')},
+        {label:t('thinkingLoaderAscii'),attrs:{'data-thinking-loader-choice':'ascii'},active:thinkingLoader.variant==='ascii',onClick:()=>void thinkingLoader.choose('ascii')},
+        {label:t('thinkingLoaderDots'),attrs:{'data-thinking-loader-choice':'dots'},active:thinkingLoader.variant==='dots',onClick:()=>void thinkingLoader.choose('dots')},
+      ]));
+      kv.append(sub);
+    }
+    syncLiveThinkingTimer();
+    addKv(t('activityMiniGameLabel'),segGroup('activityMiniGameLabel',[
+      {label:t('activityMiniGameOff'),attrs:{'data-mini-game-choice':'off'},active:activityMiniGame.mode==='off',onClick:()=>void activityMiniGame.choose('off')},
+      {label:t('activityMiniGameSnake'),attrs:{'data-mini-game-choice':'snake'},active:activityMiniGame.mode==='snake',onClick:()=>void activityMiniGame.choose('snake')},
+      {label:t('activityMiniGameBlocks'),attrs:{'data-mini-game-choice':'blocks'},active:activityMiniGame.mode==='blocks',onClick:()=>void activityMiniGame.choose('blocks')},
+      {label:t('activityMiniGameRandom'),attrs:{'data-mini-game-choice':'random'},active:activityMiniGame.mode==='random',onClick:()=>void activityMiniGame.choose('random')},
+    ]),null,'activityMiniGame');
     addKv(t('speedStyle'),segGroup('speedStyle',[
       {label:t('styleMinimal'),attrs:{'data-speed-style-choice':'minimal'},active:speedStyle.style==='minimal',onClick:()=>void speedStyle.choose('minimal')},
       {label:t('styleBolt'),attrs:{'data-speed-style-choice':'bolt'},active:speedStyle.style==='bolt',onClick:()=>void speedStyle.choose('bolt')},
@@ -2039,7 +2318,10 @@ module.exports = function installAgPulseInlineWidget() {
     if(!chip)return;
     const list=liveSessions.enabled&&Array.isArray(data?.runningSessions)?data.runningSessions:[];
     const hasLive=list.length>0;
+    const blockerCount=list.filter(s=>Boolean(s.waitingBlocker)).length;
     hidden(chip,!hasLive);
+    attribute(chip,'data-has-blocker',blockerCount>0?'true':null);
+    syncLiveChipIndicator();
     if(hasLive){
       const labelText=effectivePlacement()==='topbar'?t('liveSessionsBadge',{n:list.length}):String(list.length);
       text('live-sessions-label',labelText);
@@ -2052,10 +2334,16 @@ module.exports = function installAgPulseInlineWidget() {
       const pinText=t(livePinned?'liveSessionsPinned':'liveSessionsPin');
       if(pinBtn.textContent!==pinText)pinBtn.textContent=pinText;
     }
-    if(countEl)text('live-card-count',t('liveSessionsCount',{n:list.length}));
+    if(countEl){
+      const baseCount=t('liveSessionsCount',{n:list.length});
+      text('live-card-count',blockerCount>0?`${baseCount} · ${t('liveSessionsBlocked',{n:blockerCount})}`:baseCount);
+    }
+    syncLiveThinkingTimer();
     if(!listEl)return;
     const curCid=(conversationId()||lastConversation||'').toLowerCase();
-    const sig=JSON.stringify([list,curCid,language.language,[...liveExpandedSubs]]);
+    const thinkOn=thinkingStatus.enabled;
+    const thinkVariant=thinkingLoader.variant;
+    const sig=JSON.stringify([list,curCid,language.language,[...liveExpandedSubs],thinkOn,thinkVariant]);
     if(listEl.dataset.signature===sig)return;
     listEl.dataset.signature=sig;
     if(!hasLive){
@@ -2065,7 +2353,7 @@ module.exports = function installAgPulseInlineWidget() {
     listEl.replaceChildren(...list.map(s=>{
       const item=document.createElement('div');item.className='live-item';item.dataset.liveSessionId=s.id;
       const top=document.createElement('div');top.className='live-item-top';
-      const dot=document.createElement('span');dot.className='live-item-dot';dot.setAttribute('aria-hidden','true');
+      const dot=document.createElement('span');dot.className=s.waitingBlocker?'live-item-dot is-blocker':'live-item-dot';dot.setAttribute('aria-hidden','true');
       const name=document.createElement('span');name.className='live-item-name';name.textContent=s.title;
       top.append(dot,name);
       if(curCid&&String(s.id||'').toLowerCase()===curCid){
@@ -2075,6 +2363,9 @@ module.exports = function installAgPulseInlineWidget() {
       if(durText){const dur=document.createElement('span');dur.className='live-item-dur';dur.textContent=durText;top.append(dur);}
       item.append(top);
       const actRow=document.createElement('div');actRow.className='live-act-row';
+      if(thinkOn&&!s.waitingBlocker){
+        actRow.append(buildThinkingLoaderNode(thinkVariant,liveThinkTick));
+      }
       const verb=document.createElement('span');verb.className='live-act-verb';verb.textContent=liveActivityLabel(s.activity?.kind);
       actRow.append(verb);
       if(s.subagentTotal>0){
@@ -2087,11 +2378,32 @@ module.exports = function installAgPulseInlineWidget() {
         const det=document.createElement('span');det.className='live-act-detail';det.textContent=`· ${s.activity.detail}`;actRow.append(det);
       }
       item.append(actRow);
+      if(s.waitingBlocker){
+        const blk=document.createElement('div');blk.className='live-blocker-row';blk.dataset.blockerKind=s.waitingBlocker.kind||'question';
+        const btag=document.createElement('span');btag.className='live-blocker-tag';
+        btag.textContent=t(s.waitingBlocker.kind==='approval'?'liveBlockerApproval':'liveBlockerQuestion');
+        blk.append(btag);
+        if(s.waitingBlocker.detail){
+          const btxt=document.createElement('span');btxt.className='live-blocker-text';btxt.textContent=s.waitingBlocker.detail;blk.append(btxt);
+        }
+        item.append(blk);
+      }
       if(s.stepProgress&&s.stepProgress.total>0){
         const bar=document.createElement('div');bar.className='live-step-bar';
         const tag=document.createElement('span');tag.className='live-step-tag';tag.textContent=t('liveSessionsStep',{done:s.stepProgress.done,total:s.stepProgress.total});
         const txt=document.createElement('span');txt.className='live-step-text';txt.textContent=s.stepProgress.current||'';
         bar.append(tag,txt);item.append(bar);
+      }
+      if(Array.isArray(s.backgroundProcesses)&&s.backgroundProcesses.length){
+        const bgRow=document.createElement('div');bgRow.className='live-bg-row';
+        for(const bp of s.backgroundProcesses){
+          const pill=document.createElement('span');pill.className='live-bg-pill';pill.dataset.bgKind=bp.kind||'command';
+          const bk=document.createElement('span');bk.className='live-bg-kind';
+          bk.textContent=t(bp.kind==='daemon'?'liveBgDaemon':bp.kind==='schedule'?'liveBgSchedule':'liveBgCommand');
+          const bl=document.createElement('span');bl.className='live-bg-label';bl.textContent=bp.label||'';
+          pill.append(bk,bl);bgRow.append(pill);
+        }
+        item.append(bgRow);
       }
       if(s.subagents?.length&&liveExpandedSubs.has(s.id)){
         const subList=document.createElement('div');subList.className='live-sub-list';
@@ -2399,7 +2711,8 @@ module.exports = function installAgPulseInlineWidget() {
     const legacyRate=rateStatus==='legacy',shortRate=rateStatus==='short',bufferedRate=rateStatus==='buffered',unreliableRate=rateStatus==='unreliable';
     const statusRate=legacyRate||shortRate||bufferedRate||unreliableRate;
     const stripRate=!speed||legacyRate?null:!statusRate&&isFiniteRate(speed.latestTps)?speed.latestTps:isFiniteRate(speed.tps)?speed.tps:null;
-    const isRunning=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
+    const isRunning=isCurrentConversationRunning();
+    syncBarThinking();
     const trailSamples=speed&&!legacyRate?(Array.isArray(speed.recentTps)&&speed.recentTps.length?speed.recentTps.filter(v=>isFiniteRate(v)&&v>0):stripRate>0?[Math.round(stripRate*10)/10]:[]):[];
     const relSpeed=trailSamples.length>=2?(()=>{const mean=trailSamples.reduce((a,b)=>a+b,0)/trailSamples.length;return mean>0?trailSamples[trailSamples.length-1]/mean:1;})():1;
     const catStride=Number.isFinite(relSpeed)&&relSpeed>0?Math.min(0.7,Math.max(0.14,0.36/(relSpeed*relSpeed))):0.36;
@@ -2874,7 +3187,165 @@ module.exports = function installAgPulseInlineWidget() {
     attribute($('dot'),'class',`dot ${data.connection}`);attribute($('dot'),'title',t(data.connection==='live'?'live':data.connection==='stale'?'stale':'offline'));tick();fit();position();syncTurnFooters();
   }
   const TURN_FOOTER_STYLE_ID='ag-pulse-turn-footer-style';
+  let turnPopAnchor=null,turnPopPinned=false,turnPopOpenTimer=null,turnPopCloseTimer=null;
+  function formatTurnDuration(sec){
+    if(typeof sec!=='number'||!Number.isFinite(sec)||sec<0)return '';
+    if(sec===0)return '0s';
+    if(sec<1)return `${Math.max(0.1,Math.round(sec*10)/10).toFixed(1)}s`;
+    const whole=Math.round(sec);
+    if(whole<60)return `${whole}s`;
+    const h=Math.floor(whole/3600),m=Math.floor((whole%3600)/60),s=whole%60;
+    if(h>0)return m>0?`${h}h ${m}m`:`${h}h`;
+    return s>0?`${m}m ${s}s`:`${m}m`;
+  }
+  function formatTurnCompletedAt(iso){
+    if(typeof iso!=='string'||!iso)return '';
+    const d=new Date(iso);
+    if(!Number.isFinite(d.getTime()))return '';
+    const pad=n=>String(n).padStart(2,'0');
+    const sameYear=d.getFullYear()===new Date().getFullYear();
+    const datePart=sameYear?`${pad(d.getMonth()+1)}-${pad(d.getDate())}`:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    return `${datePart} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  function hideTurnPopover(){
+    clearTimeout(turnPopOpenTimer);turnPopOpenTimer=null;
+    clearTimeout(turnPopCloseTimer);turnPopCloseTimer=null;
+    turnPopAnchor=null;turnPopPinned=false;
+    const pop=$('turn-popover');
+    if(pop)cardVisibility(pop,false);
+  }
+  function scheduleCloseTurnPopover(){
+    clearTimeout(turnPopOpenTimer);turnPopOpenTimer=null;
+    if(turnPopPinned)return;
+    clearTimeout(turnPopCloseTimer);
+    turnPopCloseTimer=setTimeout(()=>{
+      turnPopCloseTimer=null;
+      const pop=$('turn-popover');
+      if(turnPopPinned||pop?.matches?.(':hover')||turnPopAnchor?.matches?.(':hover'))return;
+      hideTurnPopover();
+    },140);
+  }
+  function positionTurnPopover(){
+    const pop=$('turn-popover');
+    if(!pop||pop.hidden||!turnPopAnchor)return;
+    if(!turnPopAnchor.isConnected||!turnPopAnchor.getClientRects().length){hideTurnPopover();return;}
+    const rect=turnPopAnchor.getBoundingClientRect();
+    if(rect.bottom<0||rect.top>window.innerHeight){hideTurnPopover();return;}
+    const bounds=paneBounds(turnPopAnchor),availW=Math.max(0,bounds.right-bounds.left);
+    const width=Math.min(248,Math.max(200,availW-24));
+    style(pop,'width',`${width}px`);
+    const left=Math.max(bounds.left+12,Math.min(bounds.right-width-12,rect.left));
+    style(pop,'left',`${left}px`);
+    const height=pop.offsetHeight||160;
+    const roomAbove=rect.top-18,roomBelow=window.innerHeight-rect.bottom-18;
+    const useAbove=height<=roomAbove||roomAbove>=roomBelow;
+    style(pop,'max-height',`${Math.max(96,useAbove?roomAbove:roomBelow)}px`);
+    style(pop,'overflow-y','auto');
+    style(pop,'top',`${Math.max(12,useAbove?rect.top-Math.min(height,roomAbove)-8:rect.bottom+8)}px`);
+  }
+  function renderTurnPopover(turn){
+    const pop=$('turn-popover');
+    if(!pop||!turn||typeof turn!=='object')return false;
+    const makeRow=(label,value,regular=false)=>{
+      const row=document.createElement('div');row.className='turn-pop-row';
+      const l=document.createElement('span');l.className='turn-pop-label';l.textContent=label;
+      const v=document.createElement('span');v.className=regular?'turn-pop-val is-regular':'turn-pop-val';v.textContent=value;
+      row.append(l,v);return row;
+    };
+    const makeGroup=(label,value,subs)=>{
+      if(!subs.length)return makeRow(label,value);
+      const group=document.createElement('div');group.className='turn-pop-group';
+      group.append(makeRow(label,value));
+      const box=document.createElement('div');box.className='turn-pop-subrows';
+      for(const [sl,sv]of subs){
+        const r=document.createElement('div');r.className='turn-pop-subrow';
+        const l=document.createElement('span');l.textContent=sl;
+        const v=document.createElement('span');v.className='turn-pop-subval';v.textContent=sv;
+        r.append(l,v);box.append(r);
+      }
+      group.append(box);return group;
+    };
+    const execItems=[];
+    const durText=formatTurnDuration(turn.durationSeconds);
+    const durSubs=[];
+    if(typeof turn.modelSeconds==='number'&&Number.isFinite(turn.modelSeconds)&&turn.modelSeconds>0)durSubs.push([t('turnPopModel'),formatTurnDuration(turn.modelSeconds)]);
+    if(typeof turn.toolSeconds==='number'&&Number.isFinite(turn.toolSeconds)&&turn.toolSeconds>=0.05)durSubs.push([t('turnPopTool'),formatTurnDuration(turn.toolSeconds)]);
+    if(typeof turn.otherSeconds==='number'&&Number.isFinite(turn.otherSeconds)&&typeof turn.durationSeconds==='number'&&turn.durationSeconds>0&&turn.otherSeconds>=10&&turn.otherSeconds>=turn.durationSeconds*0.15){
+      durSubs.push([t('turnPopOther'),formatTurnDuration(turn.otherSeconds)]);
+    }
+    if(durText||durSubs.length)execItems.push(makeGroup(t('turnPopDuration'),durText||'—',durSubs));
+    if(Number.isSafeInteger(turn.requests)&&turn.requests>0)execItems.push(makeRow(t('turnPopModelCallsLabel'),t('turnPopCountUnit',{n:turn.requests}),true));
+    if(Number.isSafeInteger(turn.toolCalls)&&turn.toolCalls>0)execItems.push(makeRow(t('turnPopToolCallsLabel'),t('turnPopCountUnit',{n:turn.toolCalls}),true));
+    const tokenItems=[];
+    if(Number.isSafeInteger(turn.inputTokens)){
+      const inSubs=[];
+      if(turn.inputTokens>0&&Number.isSafeInteger(turn.uncachedTokens)&&Number.isSafeInteger(turn.cachedTokens)){
+        inSubs.push([t('turnPopNewLabel'),compact(turn.uncachedTokens)]);
+        if(Number.isSafeInteger(turn.cacheWriteTokens)&&turn.cacheWriteTokens>0)inSubs.push([t('turnPopCacheWriteLabel'),compact(turn.cacheWriteTokens)]);
+        inSubs.push([t('turnPopCacheHitLabel'),`${compact(turn.cachedTokens)} (${pct(turn.hitRate)})`]);
+      }
+      tokenItems.push(makeGroup(t('turnPopInput'),compact(turn.inputTokens),inSubs));
+    }
+    if(Number.isSafeInteger(turn.outputTokens)){
+      const outSubs=[];
+      if(Number.isSafeInteger(turn.thinkingTokens)&&turn.thinkingTokens>0&&Number.isSafeInteger(turn.responseTokens)&&turn.responseTokens+turn.thinkingTokens===turn.outputTokens){
+        outSubs.push([t('turnPopReplyLabel'),compact(turn.responseTokens)],[t('turnPopThinkingLabel'),compact(turn.thinkingTokens)]);
+      }
+      tokenItems.push(makeGroup(t('turnPopOutput'),compact(turn.outputTokens),outSubs));
+    }
+    if(!execItems.length&&!tokenItems.length)return false;
+    pop.replaceChildren();
+    const titleText=Number.isSafeInteger(turn.turnIndex)&&turn.turnIndex>0?t('turnPopTitle',{n:turn.turnIndex}):'';
+    const completedText=formatTurnCompletedAt(turn.completedAt);
+    const normStatus=typeof turn.status==='string'?turn.status.toUpperCase():'';
+    const statusLabel=/ERROR|FAILED/.test(normStatus)?t('turnPopStatusError'):(/CANCELLED|CANCELED/.test(normStatus)?t('turnPopStatusCancelled'):'');
+    if(titleText||completedText||statusLabel){
+      const head=document.createElement('div');head.className='turn-pop-head';
+      const title=document.createElement('span');title.className='turn-pop-title';title.textContent=titleText||completedText;
+      head.append(title);
+      const right=document.createElement('span');right.className='turn-pop-head-right';
+      if(titleText&&completedText){const time=document.createElement('span');time.className='turn-pop-time';time.textContent=completedText;right.append(time);}
+      if(statusLabel){const badge=document.createElement('span');badge.className='turn-pop-status';badge.textContent=statusLabel;right.append(badge);}
+      if(right.childNodes.length)head.append(right);
+      pop.append(head);
+    }
+    const sections=document.createElement('div');sections.className='turn-pop-sections';
+    for(const items of [execItems,tokenItems]){
+      if(!items.length)continue;
+      const sec=document.createElement('div');sec.className='turn-pop-section';
+      for(const item of items)sec.append(item);
+      sections.append(sec);
+    }
+    pop.append(sections);
+    return true;
+  }
+  function openTurnPopover(footerEl,pin=false){
+    if(disposed||instDisposed||parked||!root||!footerEl?.isConnected)return;
+    const turn=footerEl._agPulseTurn;
+    if(!turn)return;
+    clearTimeout(turnPopCloseTimer);turnPopCloseTimer=null;
+    clearTimeout(turnPopOpenTimer);turnPopOpenTimer=null;
+    const pop=$('turn-popover');
+    if(!pop)return;
+    const reveal=()=>{
+      if(disposed||instDisposed||parked||!footerEl.isConnected)return;
+      if(!renderTurnPopover(footerEl._agPulseTurn))return;
+      turnPopAnchor=footerEl;
+      if(pin)turnPopPinned=true;
+      cardVisibility(pop,true);
+      positionTurnPopover();
+    };
+    if(pin||!pop.hidden)reveal();
+    else turnPopOpenTimer=setTimeout(()=>{turnPopOpenTimer=null;if(footerEl.matches(':hover'))reveal();},140);
+  }
+  function toggleTurnPopoverPin(footerEl){
+    const pop=$('turn-popover');
+    if(turnPopPinned&&turnPopAnchor===footerEl&&pop&&!pop.hidden){hideTurnPopover();return;}
+    turnPopPinned=true;
+    openTurnPopover(footerEl,true);
+  }
   function clearTurnFooters(){
+    hideTurnPopover();
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
   }
   function formatTurnFooter(turn){
@@ -2885,9 +3356,11 @@ module.exports = function installAgPulseInlineWidget() {
     if(Number.isSafeInteger(turn.outputTokens))parts.push(`${t('turnFooterOut')} ${compact(turn.outputTokens)}`);
     if(typeof turn.hitRate==='number'&&Number.isFinite(turn.hitRate))parts.push(`${t('turnFooterCache')} ${pct(turn.hitRate)}`);
     if(typeof turn.tps==='number'&&Number.isFinite(turn.tps))parts.push(`${t('turnFooterSpeed')} ${Math.round(turn.tps)} tok/s`);
+    const dur=formatTurnDuration(turn.durationSeconds);
+    if(dur)parts.push(`${t('turnFooterDuration')} ${dur}`);
     return parts.join(' · ');
   }
-  function upsertTurnFooter(toolbar,textValue){
+  function upsertTurnFooter(toolbar,textValue,turn){
     if(!toolbar||!textValue)return;
     let el=toolbar.querySelector(':scope > [data-ag-pulse-turn-footer]');
     let textEl,btn;
@@ -2897,6 +3370,9 @@ module.exports = function installAgPulseInlineWidget() {
       el.setAttribute('data-ag-pulse-turn-footer','true');
       textEl=document.createElement('span');
       textEl.className='ag-pulse-turn-footer-text';
+      textEl.addEventListener('pointerenter',()=>openTurnPopover(el,false));
+      textEl.addEventListener('pointerleave',()=>scheduleCloseTurnPopover());
+      textEl.addEventListener('click',e=>{e.stopPropagation();toggleTurnPopoverPin(el);});
       btn=document.createElement('button');
       btn.type='button';
       btn.className='ag-pulse-turn-footer-settings';
@@ -2905,19 +3381,22 @@ module.exports = function installAgPulseInlineWidget() {
         svgEl('circle',{cx:8,cy:8,r:2.3}),
         svgEl('path',{d:'M13.3 8a5.3 5.3 0 0 0-.1-.9l1.4-1.1-1.3-2.2-1.7.6a5.4 5.4 0 0 0-1.5-.9L9.7 2H6.3l-.4 1.5a5.4 5.4 0 0 0-1.5.9l-1.7-.6L1.4 6l1.4 1.1a5.3 5.3 0 0 0 0 1.8L1.4 10l1.3 2.2 1.7-.6c.5.4 1 .7 1.5.9l.4 1.5h3.4l.4-1.5c.5-.2 1-.5 1.5-.9l1.7.6 1.3-2.2-1.4-1.1c.1-.3.1-.6.1-.9Z'}),
       ]));
-      btn.addEventListener('click',e=>{e.stopPropagation();openSettingsModal(btn,{focusSetting:'turnFooter'});});
+      btn.addEventListener('click',e=>{e.stopPropagation();hideTurnPopover();openSettingsModal(btn,{focusSetting:'turnFooter'});});
       el.append(textEl,btn);
       toolbar.prepend(el);
     }else{
       textEl=el.querySelector(':scope > .ag-pulse-turn-footer-text');
       btn=el.querySelector(':scope > [data-ag-pulse-turn-footer-settings]');
     }
+    el._agPulseTurn=turn||null;
     if(textEl&&textEl.textContent!==textValue)textEl.textContent=textValue;
     if(btn){
       const label=t('turnFooter');
       if(btn.getAttribute('aria-label')!==label)btn.setAttribute('aria-label',label);
       if(btn.getAttribute('title')!==label)btn.setAttribute('title',label);
     }
+    const pop=$('turn-popover');
+    if(turnPopAnchor===el&&pop&&!pop.hidden){renderTurnPopover(el._agPulseTurn);positionTurnPopover();}
   }
   function syncTurnFooters(){
     const turns=data?.speed?.turns;
@@ -2928,18 +3407,19 @@ module.exports = function installAgPulseInlineWidget() {
     if(!document.getElementById(TURN_FOOTER_STYLE_ID)){
       const st=document.createElement('style');
       st.id=TURN_FOOTER_STYLE_ID;
-      st.textContent='.ag-pulse-turn-footer{display:flex;align-items:center;gap:4px;font-size:11px;line-height:16px;color:var(--pulse-muted,#6b7280);font-variant-numeric:tabular-nums;padding:6px 0 8px;opacity:.85;user-select:none;min-width:0}.ag-pulse-turn-footer-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-pulse-turn-footer-settings{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 120ms ease,background-color 120ms ease}.ag-pulse-turn-footer:hover .ag-pulse-turn-footer-settings,.ag-pulse-turn-footer:focus-within .ag-pulse-turn-footer-settings{opacity:.72;pointer-events:auto}.ag-pulse-turn-footer-settings:hover,.ag-pulse-turn-footer-settings:focus-visible{opacity:1;background:rgba(128,128,128,.14)}';
+      st.textContent='.ag-pulse-turn-footer{display:flex;align-items:center;gap:4px;font-size:11px;line-height:16px;color:var(--pulse-muted,#6b7280);font-variant-numeric:tabular-nums;padding:6px 0 8px;opacity:.85;user-select:none;min-width:0}.ag-pulse-turn-footer:hover{opacity:1}.ag-pulse-turn-footer-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.ag-pulse-turn-footer-settings{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 120ms ease,background-color 120ms ease}.ag-pulse-turn-footer:hover .ag-pulse-turn-footer-settings,.ag-pulse-turn-footer:focus-within .ag-pulse-turn-footer-settings{opacity:.72;pointer-events:auto}.ag-pulse-turn-footer-settings:hover,.ag-pulse-turn-footer-settings:focus-visible{opacity:1;background:rgba(128,128,128,.14)}';
       (document.head||document.documentElement).append(st);
     }
     const toolbars=Array.from(document.querySelectorAll('[data-testid="cascade-system-message-toolbar"]'));
-    if(!toolbars.length)return;
+    if(!toolbars.length){hideTurnPopover();return;}
     const total=Number.isSafeInteger(data.speed.totalCompletedTurns)?data.speed.totalCompletedTurns:turns.length;
     if(toolbars.length===total&&turns.length===total){
       for(let i=0;i<toolbars.length;i++){
         const labelText=formatTurnFooter(turns[i]);
-        if(labelText)upsertTurnFooter(toolbars[i],labelText);
+        if(labelText)upsertTurnFooter(toolbars[i],labelText,turns[i]);
         else toolbars[i].querySelector(':scope > [data-ag-pulse-turn-footer]')?.remove();
       }
+      if(turnPopAnchor&&!turnPopAnchor.isConnected)hideTurnPopover();
       return;
     }
     const running=/RUNNING/.test(String(data.speed.status||''));
@@ -2947,14 +3427,16 @@ module.exports = function installAgPulseInlineWidget() {
     for(const tb of toolbars){
       if(!running&&latestTurn&&tb.closest('[data-turn-content="latest"]')){
         const labelText=formatTurnFooter(latestTurn);
-        if(labelText)upsertTurnFooter(tb,labelText);
+        if(labelText)upsertTurnFooter(tb,labelText,latestTurn);
       }else{
         tb.querySelector(':scope > [data-ag-pulse-turn-footer]')?.remove();
       }
     }
+    if(turnPopAnchor&&!turnPopAnchor.isConnected)hideTurnPopover();
   }
   function tick(){
     if(!root)return;
+    syncBarThinking();
     for(const [window,name]of[['5h','five'],['weekly','week']]){const b=group?.windows?.[window];text(`${name}-timer`,timer(b?.resetAt,true));text(`${name}-countdown`,timer(b?.resetAt));if(b?.resetAt&&Date.parse(b.resetAt)<=Date.now()&&Date.now()-lastExpiredRefresh>30000){lastExpiredRefresh=Date.now();refresh(true);}}
   }
   function setQuotaBusy(busy){
@@ -2975,10 +3457,94 @@ module.exports = function installAgPulseInlineWidget() {
     })();
     return request.promise;
   }
-  const COMPOSITION_LABELS={customization:'compositionCustomization',user:'compositionUser',thinking:'compositionThinking',reply:'compositionReply',assistant:'compositionAssistant',tool:'compositionTool',system:'compositionSystem',other:'compositionOther',remaining:'compositionRemaining',systemPrompt:'compositionSystemPrompt',mcpTools:'compositionMcpTools',subagents:'compositionSubagents',skills:'compositionSkills',plugins:'compositionPlugins',rules:'compositionRules',tools:'compositionTools',chatMessages:'compositionChatMessages'};
+  const COMPOSITION_LABELS={customization:'compositionCustomization',user:'compositionUser',thinking:'compositionThinking',reply:'compositionReply',assistant:'compositionAssistant',tool:'compositionTool',system:'compositionSystem',other:'compositionOther',remaining:'compositionRemaining',systemPrompt:'compositionSystemPrompt',mcpTools:'compositionMcpTools',subagents:'compositionSubagents',subagentNotifications:'compositionSubagentNotifications',skills:'compositionSkills',plugins:'compositionPlugins',rules:'compositionRules',systemTools:'compositionSystemTools',tools:'compositionTools',chatMessages:'compositionChatMessages',compactionSummary:'compositionCompactionSummary'};
   const COMPOSITION_SOURCES={hybrid:'compositionSourceHybrid',transcript:'compositionSourceTranscript',steps:'compositionSourceSteps','host-token-groups':'compositionSourceHost'};
   const COMPOSITION_GROUPS={Rules:['compositionGroupRules','group-rules'],Skills:['compositionGroupSkills','group-skills'],Subagents:['compositionGroupSubagents','group-subagents'],'Mcp Tools':['compositionGroupMcpTools','group-mcp']};
-  const HOST_SEGMENTS=new Set(['systemPrompt','mcpTools','subagents','skills','plugins','rules','tools','chatMessages']);
+  const HOST_SEGMENTS=new Set(['systemPrompt','mcpTools','subagents','subagentNotifications','skills','plugins','rules','systemTools','tools','chatMessages','compactionSummary']);
+  const INLINE_DRILLDOWN_ALIAS={'group-rules':'rules','group-skills':'skills','group-subagents':'subagents','group-mcp':'mcpTools'};
+  let compDrilldownHideTimer=null,compDrilldownBound=false;
+  function hideCompDrilldownPopover(){
+    clearTimeout(compDrilldownHideTimer);compDrilldownHideTimer=null;
+    const pop=$('composition-drilldown-popover');
+    if(pop){pop.hidden=true;delete pop.dataset.activeId;}
+  }
+  function scheduleHideCompDrilldownPopover(){
+    clearTimeout(compDrilldownHideTimer);
+    compDrilldownHideTimer=setTimeout(hideCompDrilldownPopover,140);
+  }
+  function resolveInlineDrilldown(composition,categoryId){
+    if(!composition||!categoryId)return null;
+    const canonical=INLINE_DRILLDOWN_ALIAS[categoryId]||categoryId;
+    const drilldown=composition.customization?.drilldown;
+    if(Array.isArray(drilldown)){
+      const group=drilldown.find(g=>g&&g.id===canonical&&Array.isArray(g.children)&&g.children.length>0);
+      if(group){
+        const totalTokens=group.tokens>0?group.tokens:group.children.reduce((s,it)=>s+(it.tokens||0),0);
+        return {
+          kind:'items',id:canonical,totalTokens,
+          items:group.children.map(it=>{
+            const cleanName=typeof it?.name==='string'?it.name.trim().slice(0,200):'';
+            const parts=cleanName.split(/[\\/]/).filter(Boolean);
+            const childCount=Array.isArray(it?.children)?it.children.length:0;
+            const tokens=Number.isFinite(it?.tokens)?it.tokens:0;
+            return {name:cleanName,displayName:parts.length?parts.at(-1):cleanName,tokens,share:totalTokens>0?tokens/totalTokens:0,childCount};
+          }),
+        };
+      }
+    }
+    if(canonical==='chatMessages'&&Array.isArray(composition.chatBreakdown)&&composition.chatBreakdown.length>0){
+      const totalTokens=composition.chatBreakdown.reduce((s,b)=>s+(b.tokens||0),0);
+      return {kind:'breakdown',id:canonical,totalTokens,items:composition.chatBreakdown.map(b=>({id:b.id,tokens:b.tokens,share:b.share}))};
+    }
+    return null;
+  }
+  function showCompDrilldownPopover(anchorEl,composition,item){
+    const pop=$('composition-drilldown-popover');
+    if(!pop||!anchorEl)return;
+    const data=resolveInlineDrilldown(composition,item.cls);
+    if(!data||!data.items.length){hideCompDrilldownPopover();return;}
+    if(!compDrilldownBound){
+      compDrilldownBound=true;
+      pop.addEventListener('pointerenter',()=>{clearTimeout(compDrilldownHideTimer);});
+      pop.addEventListener('pointerleave',()=>scheduleHideCompDrilldownPopover());
+    }
+    clearTimeout(compDrilldownHideTimer);
+    const head=document.createElement('div');head.className='comp-pop-head';
+    const titleWrap=document.createElement('span');titleWrap.className='comp-pop-title';
+    const dot=document.createElement('i');dot.className=`composition-legend-dot composition-seg-${item.cls}`;dot.setAttribute('aria-hidden','true');
+    const titleSpan=document.createElement('span');titleSpan.textContent=item.label;
+    titleWrap.append(dot,titleSpan);
+    const meta=document.createElement('span');meta.className='comp-pop-meta';
+    meta.textContent=`${t('compositionDrilldownCount',{n:smallCount(data.items.length)})} · ${compact(data.totalTokens)}`;
+    head.append(titleWrap,meta);
+    const list=document.createElement('div');list.className='comp-pop-list';
+    for(const entry of data.items){
+      const row=document.createElement('div');row.className='comp-pop-row';
+      const fill=document.createElement('i');fill.className='comp-pop-fill';
+      fill.style.width=`${Math.min(100,Math.max(0,Math.round((entry.share||0)*100)))}%`;
+      const labelText=data.kind==='breakdown'
+        ?t(COMPOSITION_LABELS[entry.id]||'compositionTitle')
+        :(entry.childCount?`${entry.displayName} (${smallCount(entry.childCount)})`:entry.displayName);
+      const nameEl=document.createElement('span');nameEl.className='comp-pop-name';nameEl.textContent=labelText;
+      if(entry.name)attribute(row,'title',`${entry.name}: ${count(entry.tokens)} ${tokUnit(entry.tokens)}`);
+      const pctVal=Math.round((entry.share||0)*100);
+      const valEl=document.createElement('span');valEl.className='comp-pop-val';
+      valEl.textContent=`${compact(entry.tokens)} · ${pctVal===0?'<1':pctVal}%`;
+      row.append(fill,nameEl,valEl);
+      list.append(row);
+    }
+    pop.replaceChildren(head,list);
+    pop.dataset.activeId=data.id;
+    pop.hidden=false;
+    const rect=anchorEl.getBoundingClientRect();
+    const popRect=pop.getBoundingClientRect();
+    const vw=window.innerWidth||400,vh=window.innerHeight||600;
+    const left=Math.max(8,Math.min(rect.left,vw-popRect.width-8));
+    const preferBelow=rect.bottom+6+popRect.height<=vh-8||rect.top<popRect.height+14;
+    const top=preferBelow?Math.min(vh-popRect.height-8,rect.bottom+6):Math.max(8,rect.top-popRect.height-6);
+    pop.style.left=`${Math.round(left)}px`;
+    pop.style.top=`${Math.round(top)}px`;
+  }
   // The panel side computes every number (issue #34); the widget only maps
   // segment ids to labels, colors and titles. The composition bar matches the
   // host usage percent because dynamic estimates are scaled panel-side.
@@ -3004,9 +3570,10 @@ module.exports = function installAgPulseInlineWidget() {
       const meter=$('composition-meter'),listEl=$('composition-list'),legend=$('composition-legend');
       if(listEl)hidden(listEl,compositionView!=='list');
       if(legend)hidden(legend,compositionView!=='bar');
-      const sig=JSON.stringify([composition.segments,composition.source,composition.customization?.budget??null,composition.customization?.groups??null,compositionView,compositionValueMode,language.language]);
+      const sig=JSON.stringify([composition.segments,composition.source,composition.customization?.budget??null,composition.customization?.groups??null,composition.customization?.drilldown??null,composition.chatBreakdown??null,compositionView,compositionValueMode,language.language]);
       if(meter&&meter.dataset.signature!==sig){
         meter.dataset.signature=sig;
+        hideCompDrilldownPopover();
         const visible=composition.segments.filter(segment=>segment.fraction>0&&segment.tokens>0);
         const groups=Array.isArray(composition.customization?.groups)?composition.customization.groups:[];
         const groupSum=groups.reduce((n,g)=>n+(g.tokens>0?g.tokens:0),0);
@@ -3041,29 +3608,47 @@ module.exports = function installAgPulseInlineWidget() {
         if(listEl){
           listEl.replaceChildren(...sorted.map(item=>{
             const row=document.createElement('div');row.className='composition-row';
+            const drilldownData=resolveInlineDrilldown(composition,item.cls);
             const left=document.createElement('span');left.className='composition-row-label';
             const dot=document.createElement('i');dot.className=`composition-row-dot composition-seg-${item.cls}`;dot.setAttribute('aria-hidden','true');
-            const name=document.createElement('span');name.textContent=item.label;
+            const name=document.createElement('span');if(drilldownData)name.className='has-drilldown';name.textContent=item.label;
             left.append(dot,name);
             const sharePct=totalFilled>0?(item.fraction/totalFilled)*100:0;
             const pctText=sharePct<0.1?'<0.1%':`${Number(sharePct.toFixed(1))}%`;
             const val=document.createElement('span');val.className='composition-row-pct';val.textContent=compositionValueText(compact(item.tokens),pctText);
             attribute(row,'title',tipFor(item));
             row.append(left,val);
+            if(drilldownData){
+              row.dataset.drilldownId=drilldownData.id;
+              row.tabIndex=0;
+              row.addEventListener('pointerenter',()=>showCompDrilldownPopover(row,composition,item));
+              row.addEventListener('pointerleave',()=>scheduleHideCompDrilldownPopover());
+              row.addEventListener('focusin',()=>showCompDrilldownPopover(row,composition,item));
+              row.addEventListener('focusout',()=>scheduleHideCompDrilldownPopover());
+            }
             return row;
           }));
         }
         if(legend){
           legend.replaceChildren(...sorted.map(item=>{
             const chip=document.createElement('span');chip.className='composition-legend-item';
+            const drilldownData=resolveInlineDrilldown(composition,item.cls);
             const left=document.createElement('span');left.className='composition-legend-left';
             const dot=document.createElement('i');dot.className=`composition-legend-dot composition-seg-${item.cls}`;dot.setAttribute('aria-hidden','true');
-            const name=document.createElement('span');name.className='composition-legend-name';name.textContent=item.label;
+            const name=document.createElement('span');name.className=drilldownData?'composition-legend-name has-drilldown':'composition-legend-name';name.textContent=item.label;
             left.append(dot,name);
             const pctVal=Math.round(item.fraction*100),pctText=pctVal===0?'<1%':`${pctVal}%`;
             const val=document.createElement('span');val.className='composition-legend-val';val.textContent=compositionValueText(compact(item.tokens),pctText);
             attribute(chip,'title',tipFor(item));
             chip.append(left,' ',val);
+            if(drilldownData){
+              chip.dataset.drilldownId=drilldownData.id;
+              chip.tabIndex=0;
+              chip.addEventListener('pointerenter',()=>showCompDrilldownPopover(chip,composition,item));
+              chip.addEventListener('pointerleave',()=>scheduleHideCompDrilldownPopover());
+              chip.addEventListener('focusin',()=>showCompDrilldownPopover(chip,composition,item));
+              chip.addEventListener('focusout',()=>scheduleHideCompDrilldownPopover());
+            }
             return chip;
           }));
         }
@@ -3215,7 +3800,7 @@ module.exports = function installAgPulseInlineWidget() {
       const changed=isPrimary!==flag;
       isPrimary=flag;
       if(node&&node.id!==id)node.id=id;
-      if(changed)updateGuide();
+      if(changed){if(!flag)hideTurnPopover();updateGuide();}
     },
     onLocaleChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();render();tick();position();}},
     onSpeedStyleChanged(){if(root){attribute(node,'data-speed-style',speedStyle.style);localize();paintSpeed([],'idle',0.36,false);if(settingsOpen)renderSettingsModal();render();tick();position();}},
@@ -3231,13 +3816,15 @@ module.exports = function installAgPulseInlineWidget() {
     onQuotaFetchChanged(){this.onBarPrefsChanged();if(quotaFetch.enabled)refresh(true,false,true);else refresh(false,false,false);},
     onLiveSessionsChanged(){if(!liveSessions.enabled){livePinned=false;if(cardName==='live')hide({force:true});}if(settingsOpen)renderSettingsModal();renderLiveSessions();fit();if(liveSessions.enabled)refresh(false,false,false);},
     onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
+    onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();render();fit();}},
+    onActivityMiniGameChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}},
     onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
     onBarVisualStyleChanged(){if(!root)return;if(barVisualStyle.style!=='pill')dismissPillStyleTip();else syncPillStyleTip();stopDensityMotion();densityFrame=null;densityProbe=null;if(node)attribute(node,'data-visual-style',barVisualStyle.style);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
     syncPillStyleTip,
     onTurnFooterChanged(){if(root){if(settingsOpen)renderSettingsModal();syncTurnFooters();}},
-    syncTurnFooters,clearTurnFooters,
+    syncTurnFooters,clearTurnFooters,hideTurnPopover,
     get isPrimary(){return isPrimary;},
     onCompositionViewChanged(){if(root){clearTimeout(hoverTimer);hoverTimer=null;ignoreLeaveUntil=Date.now()+250;localize();render();position();}},
     onCompositionValueModeChanged(){if(root){clearTimeout(hoverTimer);hoverTimer=null;ignoreLeaveUntil=Date.now()+250;localize();render();position();}},
@@ -3306,7 +3893,7 @@ module.exports = function installAgPulseInlineWidget() {
   const scheduleTurnFooters=()=>{if(turnFooterTimer)return;turnFooterTimer=setTimeout(()=>{turnFooterTimer=0;if(!disposed)for(const inst of instances)if(inst.isPrimary)inst.syncTurnFooters?.();},200);};
   const isInsideActiveEditor=target=>target instanceof Node&&instances.some(inst=>!inst.parked&&inst.composer?.editor&&target!==inst.composer.editor&&inst.composer.editor.contains(target));
   const observer=new MutationObserver(records=>{if(records.some(record=>!isOwnNode(record.target)&&!isInsideActiveEditor(record.target))){scheduleLayout();if(turnFooter.enabled)scheduleTurnFooters();}});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','inert','data-cascade-id','data-testid','data-tooltip-id','aria-label','role','contenteditable']});
-  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer-settings]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.closeSettings?.({restoreFocus:false});}};
+  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.hideTurnPopover?.();inst.closeSettings?.({restoreFocus:false});}};
   const onFocus=e=>{if(!instances.length||!e.composedPath().some(isOwnNode))scheduleLayout();};
   const onMotionChange=()=>{for(const inst of instances)inst.stopDensityMotion();};
   document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPointer);document.addEventListener('focusin',onFocus);
@@ -3322,7 +3909,7 @@ module.exports = function installAgPulseInlineWidget() {
   const timerId=setInterval(()=>{mount();if(!instances.length)pollHostPrefs();for(const inst of instances)inst.poll();},1000);
   window.__agPulseDispose=()=>{
     disposed=true;hostI18nEpoch++;
-    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
+    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();thinkingStatus.dispose();thinkingLoader.dispose();activityMiniGame.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
     document.getElementById('ag-pulse-turn-footer-style')?.remove();
     for(const inst of instances.splice(0))inst.dispose();

@@ -79,14 +79,18 @@ const speed = () => ({
     trajectory: {
       cascadeId: id,
       steps: [
-        { type: 'CORTEX_STEP_TYPE_USER_INPUT' },
-        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', plannerResponse: { response: 'Reply 1' } },
-        { type: 'CORTEX_STEP_TYPE_USER_INPUT' },
-        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', plannerResponse: { response: 'Reply 2' } },
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T04:06:29.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T04:06:29.000Z', completedAt: '2026-12-06T04:06:50.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_RUN_COMMAND', metadata: { startedAt: '2026-12-06T04:06:50.000Z', completedAt: '2026-12-06T04:07:01.000Z', toolCall: { name: 'run_command' } } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T04:07:01.000Z', completedAt: '2026-12-06T04:07:18.000Z' }, plannerResponse: { response: 'Reply 1' } },
+        { type: 'CORTEX_STEP_TYPE_USER_INPUT', metadata: { createdAt: '2026-12-06T04:08:00.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_CHECKPOINT', metadata: { startedAt: '2026-12-06T04:08:10.000Z', completedAt: '2026-12-06T04:09:30.000Z' } },
+        { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-06T04:09:30.000Z', completedAt: '2026-12-06T04:11:11.000Z' }, plannerResponse: { response: 'Reply 2' } },
       ],
       generatorMetadata: [
-        { stepIndices: [1], chatModel: { modelDisplayName: 'Gemini 4 Hydrogen (Medium)', streamingDuration: '2s', chatStartMetadata: { contextWindowMetadata: { estimatedTokensUsed: 100000, maxContextTokens: 500000 } }, usage: { messageId: 'm1', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '5000', cacheReadTokens: '45000', outputTokens: '400' } } },
-        { stepIndices: [3], chatModel: { modelDisplayName: 'Gemini 4 Neon (Extra High)', streamingDuration: '1s', chatStartMetadata: { contextWindowMetadata: { estimatedTokensUsed: 200000, maxContextTokens: 500000 } }, usage: { messageId: 'm2', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '1000', cacheReadTokens: '99000', outputTokens: '250' } } },
+        { stepIndices: [1, 2], chatModel: { modelDisplayName: 'Gemini 4 Hydrogen (Medium)', timeToFirstToken: '20s', streamingDuration: '1s', chatStartMetadata: { contextWindowMetadata: { estimatedTokensUsed: 100000, maxContextTokens: 500000 } }, usage: { messageId: 'm1a', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '2500', cacheReadTokens: '22500', outputTokens: '200', responseOutputTokens: '120', thinkingOutputTokens: '80' } } },
+        { stepIndices: [3], chatModel: { modelDisplayName: 'Gemini 4 Hydrogen (Medium)', timeToFirstToken: '16s', streamingDuration: '1s', chatStartMetadata: { contextWindowMetadata: { estimatedTokensUsed: 100000, maxContextTokens: 500000 } }, usage: { messageId: 'm1b', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '2500', cacheReadTokens: '22500', outputTokens: '200', responseOutputTokens: '130', thinkingOutputTokens: '70' } } },
+        { stepIndices: [6], chatModel: { modelDisplayName: 'Gemini 4 Neon (Extra High)', timeToFirstToken: '20s', streamingDuration: '1s', chatStartMetadata: { contextWindowMetadata: { estimatedTokensUsed: 200000, maxContextTokens: 500000 } }, usage: { messageId: 'm2', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', inputTokens: '1000', cacheReadTokens: '99000', outputTokens: '250', responseOutputTokens: '150', thinkingOutputTokens: '100' } } },
       ],
     },
   }),
@@ -180,10 +184,37 @@ try {
   // 1. Exact count match renders both turn footers above Copy buttons
   await waitUntil(() => document.querySelectorAll('[data-ag-pulse-turn-footer]').length === 2, 'renders 2 turn footers');
   const initialTexts = await evalJs(() => Array.from(document.querySelectorAll('[data-ag-pulse-turn-footer]')).map(el => el.textContent));
-  assert.match(initialTexts[0], /Gemini 4 Hydrogen \(Medium\).*输入 .*输出 .*缓存 90(\.0)?%.*均速 200 tok\/s/);
-  assert.match(initialTexts[1], /Gemini 4 Neon \(XHigh\).*输入 .*输出 .*缓存 99(\.0)?%.*均速 250 tok\/s/);
+  assert.match(initialTexts[0], /Gemini 4 Hydrogen \(Medium\).*输入 .*输出 .*缓存 90(\.0)?%.*均速 200 tok\/s.*耗时 49s/);
+  assert.match(initialTexts[1], /Gemini 4 Neon \(XHigh\).*输入 .*输出 .*缓存 99(\.0)?%.*均速 250 tok\/s.*耗时 3m 11s/);
   const footerPadBottom = await evalJs(() => parseFloat(getComputedStyle(document.querySelector('[data-ag-pulse-turn-footer]')).paddingBottom));
   assert.ok(footerPadBottom >= 8, 'turn footer preserves >= 8px bottom breathing room');
+
+  // 1b. Clicking turn footer opens detail popover with duration breakdown, call counts, and token splits
+  await evalJs(() => document.querySelectorAll('[data-ag-pulse-turn-footer] .ag-pulse-turn-footer-text')[0].click());
+  await waitUntil(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('turn-popover')?.hidden === false, 'clicking turn footer opens detail popover');
+  const pop1 = await evalJs(() => {
+    const pop = document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('turn-popover');
+    return { text: pop.textContent, hasStatusBadge: Boolean(pop.querySelector('.turn-pop-status')) };
+  });
+  assert.match(pop1.text, /第 1 轮/);
+  assert.match(pop1.text, /总耗时49s/);
+  assert.match(pop1.text, /模型38s.*工具11s/);
+  assert.equal(pop1.text.includes('其他'), false, 'normal turn with no wait gap hides Other');
+  assert.match(pop1.text, /模型调用2 次.*工具调用1 次/);
+  assert.match(pop1.text, /新输入5K.*缓存命中45K \(90\.0%\)/);
+  assert.match(pop1.text, /正文250.*思考150/);
+  assert.equal(pop1.hasStatusBadge, false, 'normal DONE turn omits redundant status badge');
+
+  // Clicking Turn 2 switches popover and includes non-model/non-tool Other gap
+  await evalJs(() => document.querySelectorAll('[data-ag-pulse-turn-footer] .ag-pulse-turn-footer-text')[1].click());
+  await waitUntil(() => (document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('turn-popover')?.textContent || '').includes('第 2 轮'), 'switches popover to turn 2');
+  const pop2Text = await evalJs(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('turn-popover').textContent);
+  assert.match(pop2Text, /3m 11s/);
+  assert.match(pop2Text, /其他/);
+
+  // Escape closes turn popover
+  await evalJs(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await waitUntil(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('turn-popover')?.hidden === true, 'Escape closes turn popover');
 
   // 2. Mismatch Fail-Closed: inject an extra unbacked toolbar -> older turn footer removed, only latest kept
   await evalJs(() => {

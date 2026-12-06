@@ -638,16 +638,19 @@ try {
   assert.equal(calls.audit.length, 1);
   if (wasDeltaTrend) await page.locator('#trend-mode-delta').click();
 
-  // 3b. Token Usage entry inside Cache card + Daily/Weekly Activity & By Model embedded tabs
-  assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary').count(), 0);
-  await page.locator('#cache-tab').click();
-  await page.locator('#panel-usage-entry').waitFor({ state: 'visible' });
+  // 3b. Global Token Usage overview bar at top of Session tab + By Model tab (with inner Activity toggle)
+  assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary,#view-activity-tab').count(), 0);
+  await page.locator('#session-usage-overview').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#panel-usage-today').textContent(), '480K');
+  assert.equal(await page.locator('#panel-usage-week').textContent(), '960K');
   assert.equal(await page.locator('#panel-usage-month').textContent(), '1.9M');
-  await page.locator('#open-panel-activity').click();
+  assert.equal(await page.locator('#panel-usage-total').textContent(), '1.9M');
+  await page.locator('#open-panel-models').click();
   await page.locator('#usage-panel-view').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('#view-activity-tab').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#view-models-tab').getAttribute('aria-selected'), 'true');
   assert.equal(calls.metrics.some(c => c.usageSync), true);
+  // Switch to inner Activity overview tab inside By model view
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
   await page.waitForFunction(() => Boolean(document.querySelector('#usage-embed > div')?.shadowRoot?.querySelector('#heat button')));
   const activityCheck = await page.evaluate(() => {
     const sr = document.querySelector('#usage-embed > div').shadowRoot;
@@ -669,9 +672,9 @@ try {
   assert.ok(activityCheck.heatCount >= 84 && activityCheck.heatCount <= 140 && activityCheck.heatCount % 7 === 0, `Expected responsive 12-20 week window in embedded sidebar, got ${activityCheck.heatCount}`);
   assert.equal(activityCheck.heatOverflow, false, 'Embedded Token activity heatmap must not overflow horizontally');
   assert.ok(activityCheck.cellW >= 12 && activityCheck.cellDiff <= 1.5, `Expected crisp square cells, got ${JSON.stringify(activityCheck)}`);
-  assert.equal(activityCheck.tabsHidden, 'true');
+  assert.notEqual(activityCheck.tabsHidden, 'true');
 
-  // Clicking "View breakdown" inside embedded Activity switches top-level panel tab to By model
+  // Clicking "View breakdown" inside embedded Activity switches to Details and resets scroll
   await page.setViewportSize({ width: 460, height: 340 });
   const usageSwitch = await page.evaluate(() => {
     const doc = document.scrollingElement;
@@ -748,104 +751,41 @@ try {
   assert.equal(distEn.items, 6);
   assert.ok(distEn.barWidths.length === 6 && distEn.barWidths.every(w => w > 0), `Expected positive dist-bar widths in en: ${JSON.stringify(distEn.barWidths)}`);
 
-  await page.locator('#heatmap-metric-tokens').click();
-  assert.equal(await page.locator('#heatmap-metric-tokens').getAttribute('aria-pressed'), 'true');
-  const hmGeometry = await page.evaluate(() => {
-    const cells = [...document.querySelectorAll('#insights-heatmap-grid button.heatmap-cell')];
-    const rects = cells.map(c => c.getBoundingClientRect());
-    const maxDiff = Math.max(...rects.map(r => Math.abs(r.width - r.height)));
-    const minW = Math.min(...rects.map(r => r.width));
+  assert.equal(await page.locator('#insights-heatmap-section').count(), 0, 'Redundant activity heatmap removed from Insights tab');
+  const compLegendGeom = await page.locator('#insights-comp-legend .composition-legend-item').evaluateAll(items => items.map(el => {
+    const dot = el.querySelector('.composition-legend-dot')?.getBoundingClientRect();
+    const name = el.querySelector('.composition-legend-name')?.getBoundingClientRect();
+    const val = el.querySelector('.composition-legend-val')?.getBoundingClientRect();
     return {
-      count: cells.length,
-      maxDiff,
-      minW,
-      meta: document.getElementById('insights-heatmap-meta')?.textContent || '',
-      months: [...document.querySelectorAll('#insights-heatmap-months span')].map(s => [s.textContent, s.style.gridColumn]),
-      weekdays: [...document.querySelectorAll('#insights-heatmap-weekdays span')].map(s => s.textContent).filter(Boolean),
+      dotGap: dot && name ? Math.round(name.left - dot.right) : 999,
+      valGap: name && val ? Math.round(val.left - name.right) : 999,
+      text: el.textContent?.trim() || '',
     };
-  });
-  assert.equal(hmGeometry.count, 112);
-  assert.ok(hmGeometry.maxDiff <= 1.2, `Heatmap cells must be square, maxDiff=${hmGeometry.maxDiff}`);
-  assert.ok(hmGeometry.minW >= 10, `Heatmap cells must fit crisply, minW=${hmGeometry.minW}`);
-  assert.match(hmGeometry.meta, /Streak 3d/);
-  assert.match(hmGeometry.meta, /180K tok/);
-  assert.ok(hmGeometry.months.length >= 2);
-  assert.equal(hmGeometry.months.find(([m]) => m === 'Sep')?.[1], '5');
-  assert.deepEqual(hmGeometry.weekdays, ['M', 'W', 'F']);
+  }));
+  assert.ok(compLegendGeom.length >= 2, `Expected insights token composition legend items: ${JSON.stringify(compLegendGeom)}`);
+  assert.ok(compLegendGeom.every(g => g.dotGap >= 0 && g.dotGap <= 12 && g.valGap >= 0 && g.valGap <= 16), `Expected tight dot-label-value alignment in #insights-comp-legend: ${JSON.stringify(compLegendGeom)}`);
+  assert.equal(await page.locator('#insights-view #insights-sessions-list').count(), 0, 'Sessions list moved out of Insights tab into dedicated Sessions tab');
 
-  const targetCell = page.locator('#insights-heatmap-grid button.heatmap-cell[data-date="2026-11-22"]');
-  await targetCell.hover();
-  await page.locator('#insights-heatmap-tip').waitFor({ state: 'visible' });
-  assert.match(await page.locator('#insights-heatmap-tip').textContent(), /2026-11-22.*180K tok/);
-  await page.mouse.move(10, 10);
-  await targetCell.focus();
-  await page.locator('#insights-heatmap-tip').waitFor({ state: 'visible' });
-  await page.setViewportSize({ width: 280, height: 700 });
-  await page.waitForFunction(() => {
-    const tip = document.getElementById('insights-heatmap-tip');
-    if (!tip || tip.hidden) return true;
-    const r = tip.getBoundingClientRect();
-    return r.left >= 8 && r.right <= window.innerWidth;
-  }, undefined, { timeout: 2000 });
-  await page.evaluate(() => document.activeElement?.blur?.());
-  await targetCell.focus();
-  await page.locator('#insights-heatmap-tip').waitFor({ state: 'visible' });
-  const tipBoxNarrow = await page.locator('#insights-heatmap-tip').evaluate(e => {
-    const r = e.getBoundingClientRect();
-    return { hidden: e.hidden, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-      stickyBottom: document.getElementById('panel-sticky-head').getBoundingClientRect().bottom,
-      width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
-  });
-  assert.equal(tipBoxNarrow.hidden, false);
-  assert.ok(tipBoxNarrow.left >= 8 && tipBoxNarrow.right <= tipBoxNarrow.width && tipBoxNarrow.top >= tipBoxNarrow.stickyBottom && tipBoxNarrow.bottom <= tipBoxNarrow.height, JSON.stringify(tipBoxNarrow));
-  const scroll = await page.evaluate(() => {
-    const doc = document.scrollingElement, before = doc.scrollTop;
-    doc.scrollTop = before + 24 <= doc.scrollHeight - doc.clientHeight ? before + 24 : before - 24;
-    return { before, after: doc.scrollTop };
-  });
-  assert.notEqual(scroll.after, scroll.before, 'Insights fixture must scroll the document');
-  await page.locator('#insights-heatmap-tip').waitFor({ state: 'hidden' });
-  assert.equal(await targetCell.evaluate(el => document.activeElement === el), true, 'Scroll dismisses the tip while the cell keeps focus');
-  await page.setViewportSize({ width: 460, height: 700 });
-  await page.evaluate(() => document.activeElement?.blur?.());
-  await targetCell.click();
-  assert.equal(await targetCell.getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#insights-date-filter').isVisible(), true);
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 1);
-  assert.match(await page.locator('#insights-sessions-list .session-row').first().textContent(), /Session Alpha/);
-  await page.locator('#insights-date-filter').click();
-  assert.equal(await page.locator('#insights-date-filter').isVisible(), false);
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 2);
-
-  // Verify pre-truncation (>200) date filter re-queries server with date parameter
-  await page.locator('#insights-sort').selectOption('cost');
-  await page.locator('#insights-sessions-title').filter({ hasText: '201' }).waitFor();
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 1);
-  await page.locator('#insights-heatmap-grid button.heatmap-cell[data-date="2026-11-20"]').click();
-  await page.locator('#insights-sessions-list .session-row').filter({ hasText: 'Session Beta' }).waitFor();
-  assert.equal(calls.insights.at(-1)?.date, '2026-11-20');
-  await page.locator('#insights-date-filter').click();
-  await page.locator('#insights-sessions-title').filter({ hasText: '201' }).waitFor();
-  // Verify paginated sessions list: 6 initially, +6 per "Show more", collapsible via "Show less" with keyboard focus preserved
+  // 4b. Dedicated Sessions tab shares cached /api/insights payload & supports pagination/filter/sort
+  await page.locator('#view-sessions-tab').click();
+  await page.locator('#sessions-view').waitFor({ state: 'visible' });
+  assert.equal(calls.insights.length, 1, 'Switching from Insights to Sessions reuses cached insights payload');
+  // Verify paginated sessions list: 12 initially, +12 per "Show more", collapsible via "Show less" with keyboard focus preserved
   await page.locator('#insights-sort').selectOption('tokens');
   await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (15)' }).waitFor();
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
   assert.equal(await page.locator('#insights-sessions-more').textContent(), 'Show more');
   assert.equal(await page.locator('#insights-sessions-less').count(), 0);
-  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '6 / 15');
+  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '12 / 15');
   await page.locator('#insights-sessions-more').focus();
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
-  assert.equal(await page.locator('#insights-sessions-less').textContent(), 'Show less');
-  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '12 / 15');
-  await page.keyboard.press('Space');
   assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 15);
   assert.equal(await page.locator('#insights-sessions-more').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-less');
+  assert.equal(await page.locator('#insights-sessions-less').textContent(), 'Show less');
   assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '15 / 15');
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
   await page.locator('#insights-sort').selectOption('recent');
   await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (2)' }).waitFor();
@@ -861,20 +801,25 @@ try {
   await page.locator('#strip-session-reset').click();
   await page.locator('#context-model').filter({ hasText: 'Gemini 4 Neon (High)' }).waitFor();
 
-  // 5. Language switching + narrow viewport overflow check (all 4 top-level tabs)
+  // 5. Language switching + narrow viewport overflow check (all 6 top-level tabs)
   await page.locator('#language-toggle').click();
   await page.locator('[data-language-menu] [data-language="zh-CN"]').click();
   await page.locator('#view-insights-tab').filter({ hasText: '全局洞察' }).waitFor();
   assert.deepEqual(
-    await page.locator('.panel-view-tab').evaluateAll(els => els.map(el => ({ id: el.id, text: el.textContent, left: el.getBoundingClientRect().left }))).then(items => {
-      for (let i = 1; i < items.length; i++) assert.ok(items[i].left >= items[i - 1].left);
+    await page.locator('.panel-view-tab').evaluateAll(els => els.map(el => {
+      const r = el.getBoundingClientRect();
+      return { id: el.id, text: el.textContent, left: r.left, top: r.top };
+    })).then(items => {
+      for (let i = 1; i < items.length; i++) {
+        assert.ok(items[i].top > items[i - 1].top + 1 || items[i].left >= items[i - 1].left);
+      }
       return items.map(i => [i.id, i.text]);
     }),
     [
       ['view-session-tab', '当前会话'],
+      ['view-sessions-tab', '会话列表'],
       ['view-requests-tab', '请求日志'],
       ['view-insights-tab', '全局洞察'],
-      ['view-activity-tab', '每日/每周活动'],
       ['view-models-tab', '模型用量'],
     ],
   );
@@ -912,8 +857,10 @@ try {
   assert.ok(distZh.barWidths.length === 6 && distZh.barWidths.every(w => w > 0), `Expected positive dist-bar widths in zh-CN: ${JSON.stringify(distZh.barWidths)}`);
   assert.equal(distZh.insightsOverflow, false);
 
-  await page.locator('#view-activity-tab').click();
+  await page.locator('#view-models-tab').click();
   await page.locator('#usage-panel-view').waitFor({ state: 'visible' });
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
+  await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('overview')?.hidden === false);
   const activityZhOverflow = await page.evaluate(() => ({
     overflow: document.querySelector('.widget').scrollWidth > document.querySelector('.widget').clientWidth,
     title: document.querySelector('#usage-embed > div').shadowRoot.getElementById('activity-title').textContent,
@@ -921,7 +868,7 @@ try {
   assert.equal(activityZhOverflow.overflow, false);
   assert.equal(activityZhOverflow.title, 'Token 活动');
 
-  await page.locator('#view-models-tab').click();
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('details-tab').click());
   await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('details')?.hidden === false);
   const modelsZhOverflow = await page.evaluate(() => ({
     overflow: document.querySelector('.widget').scrollWidth > document.querySelector('.widget').clientWidth,
@@ -955,8 +902,8 @@ try {
   assert.match(await page.locator('#token-base-tree').textContent(), /技能与工具预算.*规则预算/);
   assert.equal(await page.locator('#context-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN drilldown tree must fit without horizontal overflow');
 
-  await page.locator('#view-insights-tab').click();
-  await page.locator('#insights-view').waitFor({ state: 'visible' });
+  await page.locator('#view-sessions-tab').click();
+  await page.locator('#sessions-view').waitFor({ state: 'visible' });
 
   // 6. Clicking an archived row must keep Audit toggle visible even when speed is null
   forceDegradedCidB = true;
@@ -1124,13 +1071,13 @@ try {
   const coldPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   coldPage.on('pageerror', err => errors.push(err.message));
   await coldPage.goto(base + '/');
-  await coldPage.locator('#view-activity-tab').click();
+  await coldPage.locator('#view-models-tab').click();
   await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('usage-waiting')?.hidden === false);
   omitUsage = false;
   await coldPage.locator('#refresh-button').click();
-  await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('year-label')?.textContent === '2026');
-  await coldPage.locator('#view-models-tab').click();
   await coldPage.waitForFunction(() => (document.querySelector('#usage-embed > div')?.shadowRoot?.querySelectorAll('#plot .bar-column')?.length || 0) > 0);
+  await coldPage.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
+  await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('year-label')?.textContent === '2026');
   await coldPage.close();
 
   // 9. Dual 20K pools: combined 24.2K/40K stays blue, single-pool >=90% turns red, and truncated entries alert clearly
@@ -1253,6 +1200,17 @@ try {
   await widePage.locator('#panel-composition-matrix .composition-matrix-cell').first().hover();
   assert.equal(await widePage.locator('#panel-context-composition').evaluate(el => el.classList.contains('has-hover')), true);
   assert.ok(await widePage.locator('#panel-composition-legend .composition-legend-item.is-seg-active').count() >= 1);
+
+  // Hovering a static-injection legend item opens the scrollable drilldown popover (#204)
+  const panelDrillTarget = widePage.locator('#panel-composition-legend .composition-legend-item[data-drilldown-id]').first();
+  assert.equal(await panelDrillTarget.count(), 1, 'Panel legend marks drilldown-capable categories');
+  assert.equal(await panelDrillTarget.locator('.has-drilldown').count(), 1);
+  await panelDrillTarget.hover();
+  const panelPopover = widePage.locator('#panel-composition-popover');
+  await panelPopover.waitFor({ state: 'visible' });
+  assert.ok(await panelPopover.locator('.comp-pop-row').count() >= 1, 'Drilldown popover lists concrete items');
+  await widePage.keyboard.press('Escape');
+  await panelPopover.waitFor({ state: 'hidden' });
 
   await widePage.locator('#panel-composition-top > summary').click();
   assert.equal(await widePage.locator('#panel-composition-top-list .composition-top-row').count(), 5, 'Top items section lists top 5 config entries');

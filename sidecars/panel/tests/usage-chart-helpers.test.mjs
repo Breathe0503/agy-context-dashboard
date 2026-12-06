@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../../../compat/usage-ui.cjs', import.meta.
 const markerStart = source.indexOf('// usage-chart-helpers:start');
 const markerEnd = source.indexOf('// usage-chart-helpers:end');
 assert.ok(markerStart > 0 && markerEnd > markerStart, 'usage-chart-helpers markers must exist in compat/usage-ui.cjs');
-const {thinXLabels, presetRange, clampRange, chartBuckets, addDays, weekStart, addMonths, summarizeTooltipModels, placeTooltip} =
+const {thinXLabels, presetRange, clampRange, chartBuckets, addDays, weekStart, addMonths, summarizeTooltipModels, placeTooltip, buildSmoothBezierPath} =
   new Function(source.slice(markerStart, markerEnd) + '; return usageChartHelpers;')();
 
 test('thinXLabels keeps every label when they fit the available width', () => {
@@ -151,4 +151,32 @@ test('placeTooltip places beside target in wide bounds and falls back above/belo
   const crampedPos = placeTooltip({left: 160, right: 220, top: 240, bottom: 390, width: 60, height: 150}, {width: 260, height: 245}, crampedBounds);
   assert.equal(crampedPos.fits, false);
   assert.equal(crampedPos.maxVertical, 182);
+});
+
+test('buildSmoothBezierPath generates monotonic cubic Bezier area paths and detects peak (#207)', () => {
+  assert.deepEqual(buildSmoothBezierPath([], 150), {linePath: '', areaPath: '', peak: null});
+  const single = buildSmoothBezierPath([{x: 50, y: 40, value: 1200, label: '12-01'}], 150);
+  assert.match(single.linePath, /^M /);
+  assert.match(single.areaPath, /Z$/);
+  assert.equal(single.peak.value, 1200);
+
+  const pts = [
+    {x: 10, y: 150, value: 0, label: '12-01'},
+    {x: 60, y: 30, value: 9000, label: '12-02'},
+    {x: 110, y: 150, value: 0, label: '12-03'},
+    {x: 160, y: 80, value: 4500, label: '12-04'},
+  ];
+  const res = buildSmoothBezierPath(pts, 150);
+  assert.match(res.linePath, /^M 10 150 C /);
+  assert.match(res.areaPath, /L 160 150 L 10 150 Z$/);
+  assert.equal(res.peak.index, 1);
+  assert.equal(res.peak.value, 9000);
+  assert.equal(res.peak.label, '12-02');
+  const cCoords = [...res.linePath.matchAll(/C ([\d.-]+) ([\d.-]+), ([\d.-]+) ([\d.-]+), ([\d.-]+) ([\d.-]+)/g)];
+  assert.equal(cCoords.length, 3);
+  for (const m of cCoords) {
+    const [, , y1, , y2] = m.map(Number);
+    assert.ok(y1 >= 30 && y1 <= 150, `cp1y out of monotonic bounds: ${y1}`);
+    assert.ok(y2 >= 30 && y2 <= 150, `cp2y out of monotonic bounds: ${y2}`);
+  }
 });

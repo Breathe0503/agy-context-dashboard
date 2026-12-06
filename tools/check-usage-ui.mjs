@@ -429,6 +429,32 @@ try{
   assert.match(tailCheck.otherText,/11/,`tail hover ${w}px keeps remaining count at 11`);
   await col.evaluate(e=>e.blur());
  }
+ // Issue #207: keyed DOM patching preserves nodes across sort/refresh, smooth Bezier curve mode renders SVG area & peak badge, and 3-color ratio bar updates.
+ const smoothCheck=await embedPage.evaluate(()=>{
+  const sr=window.__embedHost.querySelector('#usage-embed > div').shadowRoot;
+  const firstMetric=sr.querySelector('#totals .metric');
+  const firstRow=sr.querySelector('#table-body tr');
+  const firstLegend=sr.querySelector('#legend button');
+  sr.querySelector('[data-table-sort="output"]').click();
+  const sameMetric=sr.querySelector('#totals .metric')===firstMetric;
+  const sameLegend=sr.querySelector('#legend button')===firstLegend;
+  const preservedRow=[...sr.querySelectorAll('#table-body tr')].includes(firstRow);
+  const ratioVisible=!sr.getElementById('ratio-strip').hidden&&sr.querySelectorAll('#ratio-meta .ratio-item').length===3;
+  sr.querySelector('[data-chart-mode="curve"]').click();
+  const curveLine=sr.querySelector('.curve-line')?.getAttribute('d')||'';
+  const curveArea=sr.querySelector('.curve-area')?.getAttribute('d')||'';
+  const peakText=sr.querySelector('.curve-peak-badge')?.textContent||'';
+  const hitCount=sr.querySelectorAll('.curve-hit').length;
+  sr.querySelector('[data-chart-mode="bars"]').click();
+  return {sameMetric,sameLegend,preservedRow,ratioVisible,curveLine,curveArea,peakText,hitCount};
+ });
+ assert.equal(smoothCheck.sameMetric,true,'#totals metric DOM nodes must be reused in place');
+ assert.equal(smoothCheck.sameLegend,true,'#legend button DOM nodes must be reused in place');
+ assert.equal(smoothCheck.preservedRow,true,'#table-body tr DOM nodes must be reused in place across sort');
+ assert.equal(smoothCheck.ratioVisible,true,'3-color token ratio bar must render 3 breakdown items');
+ assert.match(smoothCheck.curveLine,/C /,'Curve mode must render cubic Bezier path');
+ assert.match(smoothCheck.curveArea,/Z$/,'Curve mode must render closed area path');
+ assert.ok(smoothCheck.peakText.length>0&&smoothCheck.hitCount>0,JSON.stringify(smoothCheck));
  await embedPage.close();
  assert.deepEqual(errors,[]);console.log(JSON.stringify({host:ide?'ide':'desktop',trustedTypes:ide,checks:'Usage entry and onboarding persistence/retry/local replay; hover dismissal and keyboard return; themed year menu; stable frame; heatmap and model chart/filter; polling; language/theme; narrow layout; account isolation; missing snapshots and composer replacement',passed:true}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}

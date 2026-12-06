@@ -121,6 +121,24 @@ function settledUsageTokens(usage) {
   return tokenCount(cached.inputTokens + out);
 }
 
+function parseIsoMs(value) {
+  if (typeof value !== 'string' || !value) return NaN;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+function clampIntervals(intervals, lo, hi) {
+  if (!intervals?.length) return [];
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return intervals;
+  const out = [];
+  for (const [a, b] of intervals) {
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) continue;
+    const ca = Math.max(a, lo), cb = Math.min(b, hi);
+    if (cb >= ca) out.push([ca, cb]);
+  }
+  return out;
+}
+
 function unionSeconds(intervals) {
   const sorted = intervals.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b >= a).sort((a, b) => a[0] - b[0]);
   let total = 0, start = null, end = null;
@@ -214,25 +232,40 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     measuredRequests:0, inputRequests:0, outputRequests:0, missingInputRequests:0, missingOutputRequests:0,
     uncachedRequests:0, cachedRequests:0, cacheWriteRequests:0 };
   const turnSegments = [];
-  let turnSeg = { start: 0, end: -1, hasVisible: false, completed: false };
+  let turnSeg = { start: 0, end: -1, hasVisible: false, completed: false, hasTerminalReply: false };
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
     const typeText = String(s?.type || '');
     const isUser = /USER_INPUT/.test(typeText);
     const isSystem = /SYSTEM_MESSAGE/.test(typeText);
-    if (isUser || (isSystem && turnSeg.hasVisible && turnSeg.completed)) {
+    if (isUser || (isSystem && turnSeg.hasTerminalReply && turnSeg.completed)) {
       if (turnSeg.hasVisible && turnSeg.completed) turnSegments.push({ start: turnSeg.start, end: i - 1 });
-      turnSeg = { start: i, end: i, hasVisible: false, completed: false };
+      turnSeg = { start: i, end: i, hasVisible: false, completed: false, hasTerminalReply: false };
     }
     turnSeg.end = i;
     if (/PLANNER_RESPONSE/.test(typeText) && String(s?.plannerResponse?.response || '').trim()) {
+      const done = !/RUNNING|PENDING|GENERATING/.test(String(s?.status || ''));
+      const hasTools = Array.isArray(s?.plannerResponse?.toolCalls) && s.plannerResponse.toolCalls.length > 0;
       turnSeg.hasVisible = true;
-      turnSeg.completed = !/RUNNING|PENDING|GENERATING/.test(String(s?.status || ''));
+      turnSeg.completed = done;
+      turnSeg.hasTerminalReply = done && !hasTools;
+    } else if (TOOL_STEP_RE.test(typeText) || Boolean(s?.metadata?.toolCall)) {
+      turnSeg.hasTerminalReply = false;
     }
   }
   if (turnSeg.hasVisible && turnSeg.completed) turnSegments.push({ start: turnSeg.start, end: turnSeg.end });
-  const turnAcc = turnSegments.map(() => ({
-    model: '', models: new Set(), requests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, streamTokens: 0, streamSeconds: 0,
+  const turnWindowStart = Math.max(0, turnSegments.length - 64);
+  const turnAcc = turnSegments.map((_, idx) => ({
+    turnIndex: idx + 1,
+    model: '', models: new Set(), requests: 0, toolCalls: 0,
+    inputTokens: 0, uncachedTokens: 0, cachedTokens: 0, cacheWriteTokens: 0,
+    outputTokens: 0, responseTokens: 0, thinkingTokens: 0,
+    streamTokens: 0, streamSeconds: 0,
+    modelSeconds: 0, timedRequests: 0,
+    startMs: NaN, firstStepMs: NaN, endMs: NaN, lastStepMs: NaN,
+    status: null,
+    toolIntervals: idx >= turnWindowStart ? [] : null,
+    plannerIntervals: idx >= turnWindowStart ? [] : null,
   }));
   let lastSettledContext = null, lastChatStepIdx = -1;
   for (const [index, generator] of generators.entries()) {
@@ -409,8 +442,16 @@ export function trajectoryMetrics(response, storage = null, options = null) {
         if (formattedModel) { acc.model = formattedModel; acc.models.add(formattedModel); }
         acc.requests++;
         acc.inputTokens += reqInput;
+        acc.uncachedTokens += reqUncached;
         acc.cachedTokens += reqRead;
+        acc.cacheWriteTokens += reqWrite;
         acc.outputTokens += reqOutput;
+        acc.responseTokens += responseTokens ?? 0;
+        acc.thinkingTokens += reqThinking;
+        if (ttft !== null || duration !== null) {
+          acc.modelSeconds += (ttft ?? 0) + (duration ?? 0);
+          acc.timedRequests++;
+        }
       }
     }
     const sample = { outputTokens: streamTokens, responseTokens, duration, ttft, reasons, toolOnly,
@@ -469,6 +510,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const stepBreakdown = { user: 0, planner: 0, tool: 0, compaction: 0, other: 0 };
   const toolIntervals = storage ? null : [];
   const toolMap = new Map();
+  let segCursor = 0;
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
     const typeText = String(s?.type || '');
@@ -481,9 +523,55 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     }
     const tc = s?.metadata?.toolCall;
     const isTool = TOOL_STEP_RE.test(typeText) || Boolean(tc);
+    const isPlanner = /PLANNER_RESPONSE/.test(typeText);
+    while (segCursor < turnSegments.length && i > turnSegments[segCursor].end) segCursor++;
+    const activeTurn = segCursor < turnSegments.length && i >= turnSegments[segCursor].start ? turnAcc[segCursor] : null;
+    if (activeTurn) {
+      const meta = s?.metadata;
+      const stepCreate = parseIsoMs(meta?.createdAt);
+      const stepStart = parseIsoMs(meta?.startedAt);
+      const stepEnd = parseIsoMs(meta?.completedAt);
+      if (i === turnSegments[segCursor].start) {
+        // Queued USER_INPUT records execution dequeue in startedAt/completedAt while idle USER_INPUT only sets createdAt.
+        activeTurn.startMs = Number.isFinite(stepStart) ? stepStart : (isUser && Number.isFinite(stepEnd) ? stepEnd : stepCreate);
+      }
+      const earliest = Number.isFinite(stepCreate) && Number.isFinite(stepStart)
+        ? Math.min(stepCreate, stepStart)
+        : (Number.isFinite(stepCreate) ? stepCreate : stepStart);
+      if (Number.isFinite(earliest) && (!Number.isFinite(activeTurn.firstStepMs) || earliest < activeTurn.firstStepMs)) {
+        activeTurn.firstStepMs = earliest;
+      }
+      const latestTs = Number.isFinite(stepEnd) ? stepEnd : stepCreate;
+      if (Number.isFinite(latestTs) && (!Number.isFinite(activeTurn.lastStepMs) || latestTs > activeTurn.lastStepMs)) {
+        activeTurn.lastStepMs = latestTs;
+      }
+      if (isPlanner) {
+        if (activeTurn.plannerIntervals) {
+          const pStart = Number.isFinite(stepCreate) ? stepCreate : stepStart;
+          if (Number.isFinite(pStart) && Number.isFinite(stepEnd) && stepEnd >= pStart) {
+            activeTurn.plannerIntervals.push([pStart, stepEnd]);
+          }
+        }
+        if (String(s?.plannerResponse?.response || '').trim()) {
+          const replyEnd = Number.isFinite(stepEnd) ? stepEnd : stepCreate;
+          if (Number.isFinite(replyEnd)) activeTurn.endMs = replyEnd;
+          const normStatus = String(s?.status || '').replace(/^CORTEX_STEP_STATUS_/, '').trim();
+          if (normStatus) activeTurn.status = normStatus;
+        }
+      }
+      if (isTool) {
+        activeTurn.toolCalls++;
+        if (activeTurn.toolIntervals) {
+          const tStart = Number.isFinite(stepStart) ? stepStart : stepCreate;
+          if (Number.isFinite(tStart) && Number.isFinite(stepEnd) && stepEnd >= tStart) {
+            activeTurn.toolIntervals.push([tStart, stepEnd]);
+          }
+        }
+      }
+    }
     if (isUser) stepBreakdown.user++;
     else if (isTool) stepBreakdown.tool++;
-    else if (/PLANNER_RESPONSE/.test(typeText)) stepBreakdown.planner++;
+    else if (isPlanner) stepBreakdown.planner++;
     else if (/COMPACTION|CHECKPOINT/.test(typeText)) stepBreakdown.compaction++;
     else stepBreakdown.other++;
     if (!isTool) continue;
@@ -600,16 +688,44 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     latestOutputTokens, latestDurationSeconds, latestE2eTps, prevQualifiedTps, prevQualifiedSameModel,
     model: latest?.model || null,
     context: contextValue,
-    turns: turnAcc.slice(-64).map(item => ({
-      model: item.model || null,
-      multiModel: item.models.size > 1,
-      requests: item.requests,
-      inputTokens: item.inputTokens,
-      cachedTokens: item.cachedTokens,
-      outputTokens: item.outputTokens,
-      hitRate: item.inputTokens > 0 ? item.cachedTokens / item.inputTokens : null,
-      tps: item.streamSeconds > 0 && item.streamTokens > 0 ? item.streamTokens / item.streamSeconds : null,
-    })),
+    turns: turnAcc.slice(-64).map(item => {
+      const startMs = Number.isFinite(item.startMs) ? item.startMs : item.firstStepMs;
+      const endMs = Number.isFinite(item.endMs) ? item.endMs : item.lastStepMs;
+      const durationSeconds = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+        ? (endMs - startMs) / 1000 : null;
+      const clampedTools = clampIntervals(item.toolIntervals, startMs, endMs);
+      const clampedPlanners = clampIntervals(item.plannerIntervals, startMs, endMs);
+      const toolSeconds = clampedTools.length ? unionSeconds(clampedTools) : 0;
+      const modelSeconds = item.timedRequests > 0 ? item.modelSeconds : null;
+      let otherSeconds = null;
+      if (durationSeconds !== null) {
+        const activeUnion = unionSeconds([...clampedPlanners, ...clampedTools]);
+        const activeEstimate = clampedPlanners.length ? activeUnion : Math.min(durationSeconds, (modelSeconds ?? 0) + toolSeconds);
+        otherSeconds = Math.max(0, durationSeconds - activeEstimate);
+      }
+      return {
+        turnIndex: item.turnIndex,
+        model: item.model || null,
+        multiModel: item.models.size > 1,
+        requests: item.requests,
+        toolCalls: item.toolCalls,
+        inputTokens: item.inputTokens,
+        uncachedTokens: item.uncachedTokens,
+        cachedTokens: item.cachedTokens,
+        cacheWriteTokens: item.cacheWriteTokens,
+        outputTokens: item.outputTokens,
+        responseTokens: item.responseTokens,
+        thinkingTokens: item.thinkingTokens,
+        hitRate: item.inputTokens > 0 ? item.cachedTokens / item.inputTokens : null,
+        tps: item.streamSeconds > 0 && item.streamTokens > 0 ? item.streamTokens / item.streamSeconds : null,
+        durationSeconds,
+        modelSeconds,
+        toolSeconds,
+        otherSeconds,
+        completedAt: Number.isFinite(endMs) ? new Date(endMs).toISOString() : null,
+        status: item.status,
+      };
+    }),
     totalCompletedTurns: turnSegments.length,
     complete: Number(response.numTotalGeneratorMetadata ?? generators.length) === generators.length,
   };

@@ -22,6 +22,9 @@ module.exports = function createHostSettings({
   quotaFetch,
   liveSessions,
   quotaForecast,
+  thinkingStatus,
+  thinkingLoader,
+  activityMiniGame,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -65,6 +68,8 @@ module.exports = function createHostSettings({
   let observer = null;
   let scanFrame = null;
   let lastSig = '';
+  let asciiPreviewTimer = null;
+  let asciiPreviewTick = 0;
   let draggingChipId = null;
 
   const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
@@ -256,6 +261,91 @@ module.exports = function createHostSettings({
     return node;
   }
 
+  const HS_ASCII_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  function hsSvgEl(tag, attrs = {}, children = []) {
+    const node = doc.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+    for (const c of children) if (c) node.appendChild(c);
+    return node;
+  }
+
+  function buildThinkingPreviewLoader(variant) {
+    const kind = ['matrix', 'music', 'bird', 'fish', 'ascii', 'dots'].includes(variant) ? variant : 'matrix';
+    const wrap = el('span', 'hs-think-loader');
+    wrap.setAttribute('data-loader', kind);
+    wrap.setAttribute('aria-hidden', 'true');
+    if (kind === 'ascii') {
+      const g = el('span', 'hs-ascii-glyph', HS_ASCII_FRAMES[asciiPreviewTick % HS_ASCII_FRAMES.length]);
+      wrap.appendChild(g);
+      return wrap;
+    }
+    if (kind === 'dots') {
+      for (let i = 0; i < 3; i++) {
+        const d = el('i', 'hs-dot-bounce');
+        d.style.animationDelay = `${i * 0.16}s`;
+        wrap.appendChild(d);
+      }
+      return wrap;
+    }
+    if (kind === 'music') {
+      const bars = [[1.5, 6, 2.2, 6, 0], [5, 3, 2.2, 9, 0.14], [8.5, 5, 2.2, 7, 0.28], [12, 2.5, 2.2, 9.5, 0.42]];
+      wrap.appendChild(hsSvgEl('svg', { viewBox: '0 0 16 14', class: 'hs-think-svg' }, bars.map(([x, y, w, h, d]) => {
+        const r = hsSvgEl('rect', { class: 'hs-eq-bar', x, y, width: w, height: h, rx: 1 });
+        r.style.animationDelay = `${d}s`;
+        return r;
+      })));
+      return wrap;
+    }
+    if (kind === 'bird') {
+      wrap.appendChild(hsSvgEl('svg', { viewBox: '0 0 16 14', class: 'hs-think-svg' }, [
+        hsSvgEl('path', { class: 'hs-bird-wing', d: 'M2 8.5Q5.5 3.2 8 7Q10.5 3.2 14 8.5' }),
+      ]));
+      return wrap;
+    }
+    if (kind === 'fish') {
+      wrap.appendChild(hsSvgEl('svg', { viewBox: '0 0 16 14', class: 'hs-think-svg' }, [
+        hsSvgEl('path', { class: 'hs-fish-swim', d: 'M3 7Q7 3.2 11.5 7Q7 10.8 3 7ZM11.5 7L14.2 4.6V9.4Z' }),
+        hsSvgEl('circle', { class: 'hs-fish-eye', cx: 5.6, cy: 6.5, r: 0.8 }),
+      ]));
+      return wrap;
+    }
+    const cells = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const cell = hsSvgEl('rect', { class: 'hs-mtx-cell', x: 1.5 + c * 4.4, y: 1.2 + r * 4.1, width: 3.1, height: 3.1, rx: 0.7 });
+      cell.style.animationDelay = `${((r * 3 + c) % 5) * 0.14}s`;
+      cells.push(cell);
+    }
+    wrap.appendChild(hsSvgEl('svg', { viewBox: '0 0 15 14', class: 'hs-think-svg' }, cells));
+    return wrap;
+  }
+
+  function stopAsciiPreviewTimer() {
+    if (asciiPreviewTimer) {
+      clearInterval(asciiPreviewTimer);
+      asciiPreviewTimer = null;
+    }
+  }
+
+  function syncAsciiPreviewTimer(shouldRun) {
+    if (!shouldRun || disposed || !active) {
+      stopAsciiPreviewTimer();
+      return;
+    }
+    if (asciiPreviewTimer) return;
+    if (typeof win?.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    asciiPreviewTimer = setInterval(() => {
+      if (disposed || !active || !panelRootEl) {
+        stopAsciiPreviewTimer();
+        return;
+      }
+      asciiPreviewTick++;
+      const frame = HS_ASCII_FRAMES[asciiPreviewTick % HS_ASCII_FRAMES.length];
+      for (const g of panelRootEl.querySelectorAll('.hs-ascii-glyph')) {
+        if (g.textContent !== frame) g.textContent = frame;
+      }
+    }, 180);
+  }
+
   function panelCss() {
     return [
       theme?.shadowCss?.() || '',
@@ -315,6 +405,13 @@ module.exports = function createHostSettings({
       '.hs-switch[aria-checked="true"]{background:var(--pulse-accent,#85a8ff);border-color:var(--pulse-accent,#85a8ff);}',
       '.hs-switch[aria-checked="true"]::after{transform:translateX(15px);}',
       '.hs-switch:disabled{opacity:.5;cursor:not-allowed;}',
+      '.hs-subblock{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--pulse-background,#1c1d1f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
+      '.hs-think-preview{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent,#85a8ff) 12%,var(--pulse-card,#2a2c2f));border:1px solid color-mix(in srgb,var(--pulse-accent,#85a8ff) 32%,var(--pulse-border,#41454d));color:var(--pulse-accent,#85a8ff);font-size:12px;font-weight:500;}',
+      '.hs-think-loader{display:inline-flex;align-items:center;justify-content:center;width:16px;height:14px;flex:none;color:currentColor;}',
+      '.hs-think-svg{width:16px;height:14px;display:block;overflow:visible;}',
+      '.hs-mtx-cell{fill:currentColor;opacity:.28;}.hs-eq-bar{fill:currentColor;transform-box:fill-box;transform-origin:center bottom;}.hs-bird-wing{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;}.hs-fish-swim{fill:currentColor;transform-box:fill-box;transform-origin:center;}.hs-fish-eye{fill:var(--pulse-card,#2a2c2f);}.hs-ascii-glyph{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1;}.hs-dot-bounce{width:3.5px;height:3.5px;border-radius:50%;background:currentColor;display:inline-block;margin:0 1px;}',
+      '@media(prefers-reduced-motion:no-preference){.hs-mtx-cell{animation:hs-mtx-pulse 1.1s ease-in-out infinite;}.hs-eq-bar{animation:hs-eq-bounce .9s ease-in-out infinite;}.hs-bird-wing{animation:hs-bird-flap .9s ease-in-out infinite;}.hs-fish-swim{animation:hs-fish-glide 1.3s ease-in-out infinite;}.hs-dot-bounce{animation:hs-dots-hop .9s ease-in-out infinite;}}',
+      '@keyframes hs-mtx-pulse{0%,100%{opacity:.22}50%{opacity:1}}@keyframes hs-eq-bounce{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}@keyframes hs-bird-flap{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-1.2px) scaleY(.65)}}@keyframes hs-fish-glide{0%,100%{transform:translateX(-1.2px)}50%{transform:translateX(1.2px)}}@keyframes hs-dots-hop{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-2.5px);opacity:1}}',
       '.hs-footnote{margin:0;min-height:16px;font-size:12px;color:var(--pulse-danger,#e99b9b);}',
     ].join('');
   }
@@ -337,6 +434,9 @@ module.exports = function createHostSettings({
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
     if (liveSessions?.error) return t('liveSessionsSaveFailed');
     if (quotaForecast?.error) return t('quotaForecastSaveFailed');
+    if (thinkingStatus?.error) return t('thinkingStatusSaveFailed');
+    if (thinkingLoader?.error) return t('thinkingLoaderSaveFailed');
+    if (activityMiniGame?.error) return t('activityMiniGameSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -391,6 +491,9 @@ module.exports = function createHostSettings({
     void quotaFetch?.choose?.(true);
     void liveSessions?.choose?.(true);
     void quotaForecast?.choose?.(false);
+    void thinkingStatus?.choose?.(true);
+    void thinkingLoader?.choose?.('matrix');
+    void activityMiniGame?.choose?.('off');
   }
 
   function resolvePanelBaseUrl() {
@@ -606,6 +709,9 @@ module.exports = function createHostSettings({
       quotaFetch?.enabled,
       liveSessions?.enabled,
       quotaForecast?.enabled,
+      thinkingStatus?.enabled,
+      thinkingLoader?.variant,
+      activityMiniGame?.mode,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -880,18 +986,18 @@ module.exports = function createHostSettings({
           onClick: () => void barPlacement?.choose?.('inline'),
         },
         {
-          label: t('barPlacementFooter'),
-          attrs: { 'data-bar-placement-choice': 'footer' },
-          active: barPlacement?.placement === 'footer',
-          failed: Boolean(barPlacement?.error && barPlacement?.placement === 'footer'),
-          onClick: () => void barPlacement?.choose?.('footer'),
-        },
-        {
           label: t('barPlacementTopbar'),
           attrs: { 'data-bar-placement-choice': 'topbar' },
           active: barPlacement?.placement === 'topbar',
           failed: Boolean(barPlacement?.error && barPlacement?.placement === 'topbar'),
           onClick: () => void barPlacement?.choose?.('topbar'),
+        },
+        {
+          label: t('barPlacementFooter'),
+          attrs: { 'data-bar-placement-choice': 'footer' },
+          active: barPlacement?.placement === 'footer',
+          failed: Boolean(barPlacement?.error && barPlacement?.placement === 'footer'),
+          onClick: () => void barPlacement?.choose?.('footer'),
         },
       ])
     );
@@ -1126,6 +1232,85 @@ module.exports = function createHostSettings({
     );
     addRow(
       secBar,
+      t('thinkingStatusToggle'),
+      segGroup(t('thinkingStatusToggle'), [
+        {
+          label: t('thinkingStatusOff'),
+          attrs: { 'data-thinking-status-choice': 'false' },
+          active: thinkingStatus?.enabled === false,
+          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled === false),
+          onClick: () => void thinkingStatus?.choose?.(false),
+        },
+        {
+          label: t('thinkingStatusOn'),
+          attrs: { 'data-thinking-status-choice': 'true' },
+          active: thinkingStatus?.enabled !== false,
+          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled !== false),
+          onClick: () => void thinkingStatus?.choose?.(true),
+        },
+      ]),
+      t('thinkingStatusHint')
+    );
+    if (thinkingStatus?.enabled !== false) {
+      const sub = el('div', 'hs-subblock');
+      const curVariant = thinkingLoader?.variant || 'matrix';
+      addRow(
+        sub,
+        t('thinkingLoaderLabel'),
+        segGroup(t('thinkingLoaderLabel'), [
+          { label: t('thinkingLoaderMatrix'), attrs: { 'data-thinking-loader-choice': 'matrix' }, active: curVariant === 'matrix', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'matrix'), onClick: () => void thinkingLoader?.choose?.('matrix') },
+          { label: t('thinkingLoaderMusic'), attrs: { 'data-thinking-loader-choice': 'music' }, active: curVariant === 'music', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'music'), onClick: () => void thinkingLoader?.choose?.('music') },
+          { label: t('thinkingLoaderBird'), attrs: { 'data-thinking-loader-choice': 'bird' }, active: curVariant === 'bird', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'bird'), onClick: () => void thinkingLoader?.choose?.('bird') },
+          { label: t('thinkingLoaderFish'), attrs: { 'data-thinking-loader-choice': 'fish' }, active: curVariant === 'fish', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'fish'), onClick: () => void thinkingLoader?.choose?.('fish') },
+          { label: t('thinkingLoaderAscii'), attrs: { 'data-thinking-loader-choice': 'ascii' }, active: curVariant === 'ascii', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'ascii'), onClick: () => void thinkingLoader?.choose?.('ascii') },
+          { label: t('thinkingLoaderDots'), attrs: { 'data-thinking-loader-choice': 'dots' }, active: curVariant === 'dots', failed: Boolean(thinkingLoader?.error && thinkingLoader?.variant === 'dots'), onClick: () => void thinkingLoader?.choose?.('dots') },
+        ])
+      );
+      const preview = el('div', 'hs-think-preview');
+      preview.setAttribute('data-thinking-preview', curVariant);
+      preview.appendChild(buildThinkingPreviewLoader(curVariant));
+      preview.appendChild(el('span', '', `${t('liveActThinking')}…`));
+      sub.appendChild(preview);
+      secBar.appendChild(sub);
+    }
+    syncAsciiPreviewTimer(effectiveTab === 'settings' && thinkingStatus?.enabled === true && thinkingLoader?.variant === 'ascii');
+    addRow(
+      secBar,
+      t('activityMiniGameLabel'),
+      segGroup(t('activityMiniGameLabel'), [
+        {
+          label: t('activityMiniGameOff'),
+          attrs: { 'data-mini-game-choice': 'off' },
+          active: (activityMiniGame?.mode || 'off') === 'off',
+          failed: Boolean(activityMiniGame?.error && activityMiniGame?.mode === 'off'),
+          onClick: () => void activityMiniGame?.choose?.('off'),
+        },
+        {
+          label: t('activityMiniGameSnake'),
+          attrs: { 'data-mini-game-choice': 'snake' },
+          active: activityMiniGame?.mode === 'snake',
+          failed: Boolean(activityMiniGame?.error && activityMiniGame?.mode === 'snake'),
+          onClick: () => void activityMiniGame?.choose?.('snake'),
+        },
+        {
+          label: t('activityMiniGameBlocks'),
+          attrs: { 'data-mini-game-choice': 'blocks' },
+          active: activityMiniGame?.mode === 'blocks',
+          failed: Boolean(activityMiniGame?.error && activityMiniGame?.mode === 'blocks'),
+          onClick: () => void activityMiniGame?.choose?.('blocks'),
+        },
+        {
+          label: t('activityMiniGameRandom'),
+          attrs: { 'data-mini-game-choice': 'random' },
+          active: activityMiniGame?.mode === 'random',
+          failed: Boolean(activityMiniGame?.error && activityMiniGame?.mode === 'random'),
+          onClick: () => void activityMiniGame?.choose?.('random'),
+        },
+      ]),
+      t('activityMiniGameHint')
+    );
+    addRow(
+      secBar,
       t('speedStyle'),
       segGroup(t('speedStyle'), [
         {
@@ -1157,6 +1342,7 @@ module.exports = function createHostSettings({
 
   function deactivate() {
     active = false;
+    stopAsciiPreviewTimer();
     if (mountedSidebar) {
       if (mountedSidebar.dataset) delete mountedSidebar.dataset.agPulseNavActive;
       mountedSidebar.removeAttribute('data-ag-pulse-nav-active');
@@ -1382,6 +1568,7 @@ module.exports = function createHostSettings({
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopAsciiPreviewTimer();
       if (scanFrame !== null) {
         win?.cancelAnimationFrame?.(scanFrame);
         scanFrame = null;
