@@ -103,6 +103,7 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .panel-usage-val{font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}.panel-usage-val strong{font-weight:600}
 .panel-usage-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .insights-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.insights-overview-bar{justify-content:space-between}
 .insights-search{flex:1 1 110px;min-width:80px;height:24px;padding:0 7px;border:1px solid var(--pulse-separator);border-radius:6px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:11px}
 .insights-select{width:auto;max-width:110px;height:24px;font-size:10px}
 .insights-credits-bar{padding:5px 8px;border:1px solid var(--pulse-separator);border-radius:7px;background:var(--pulse-background);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--pulse-label);font-variant-numeric:tabular-nums}

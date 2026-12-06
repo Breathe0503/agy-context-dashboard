@@ -749,26 +749,28 @@ try {
   assert.ok(distEn.barWidths.length === 6 && distEn.barWidths.every(w => w > 0), `Expected positive dist-bar widths in en: ${JSON.stringify(distEn.barWidths)}`);
 
   assert.equal(await page.locator('#insights-heatmap-section').count(), 0, 'Redundant activity heatmap removed from Insights tab');
-  // Verify paginated sessions list: 6 initially, +6 per "Show more", collapsible via "Show less" with keyboard focus preserved
+  assert.equal(await page.locator('#insights-view #insights-sessions-list').count(), 0, 'Sessions list moved out of Insights tab into dedicated Sessions tab');
+
+  // 4b. Dedicated Sessions tab shares cached /api/insights payload & supports pagination/filter/sort
+  await page.locator('#view-sessions-tab').click();
+  await page.locator('#sessions-view').waitFor({ state: 'visible' });
+  assert.equal(calls.insights.length, 1, 'Switching from Insights to Sessions reuses cached insights payload');
+  // Verify paginated sessions list: 12 initially, +12 per "Show more", collapsible via "Show less" with keyboard focus preserved
   await page.locator('#insights-sort').selectOption('tokens');
   await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (15)' }).waitFor();
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
   assert.equal(await page.locator('#insights-sessions-more').textContent(), 'Show more');
   assert.equal(await page.locator('#insights-sessions-less').count(), 0);
-  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '6 / 15');
+  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '12 / 15');
   await page.locator('#insights-sessions-more').focus();
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
-  assert.equal(await page.locator('#insights-sessions-less').textContent(), 'Show less');
-  assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '12 / 15');
-  await page.keyboard.press('Space');
   assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 15);
   assert.equal(await page.locator('#insights-sessions-more').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-less');
+  assert.equal(await page.locator('#insights-sessions-less').textContent(), 'Show less');
   assert.equal(await page.locator('.insights-sessions-foot-meta').textContent(), '15 / 15');
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 6);
+  assert.equal(await page.locator('#insights-sessions-list .session-row').count(), 12);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'insights-sessions-more');
   await page.locator('#insights-sort').selectOption('recent');
   await page.locator('#insights-sessions-title').filter({ hasText: 'Sessions (2)' }).waitFor();
@@ -784,17 +786,23 @@ try {
   await page.locator('#strip-session-reset').click();
   await page.locator('#context-model').filter({ hasText: 'Gemini 4 Neon (High)' }).waitFor();
 
-  // 5. Language switching + narrow viewport overflow check (all 4 top-level tabs)
+  // 5. Language switching + narrow viewport overflow check (all 6 top-level tabs)
   await page.locator('#language-toggle').click();
   await page.locator('[data-language-menu] [data-language="zh-CN"]').click();
   await page.locator('#view-insights-tab').filter({ hasText: '全局洞察' }).waitFor();
   assert.deepEqual(
-    await page.locator('.panel-view-tab').evaluateAll(els => els.map(el => ({ id: el.id, text: el.textContent, left: el.getBoundingClientRect().left }))).then(items => {
-      for (let i = 1; i < items.length; i++) assert.ok(items[i].left >= items[i - 1].left);
+    await page.locator('.panel-view-tab').evaluateAll(els => els.map(el => {
+      const r = el.getBoundingClientRect();
+      return { id: el.id, text: el.textContent, left: r.left, top: r.top };
+    })).then(items => {
+      for (let i = 1; i < items.length; i++) {
+        assert.ok(items[i].top > items[i - 1].top + 1 || items[i].left >= items[i - 1].left);
+      }
       return items.map(i => [i.id, i.text]);
     }),
     [
       ['view-session-tab', '当前会话'],
+      ['view-sessions-tab', '会话列表'],
       ['view-requests-tab', '请求日志'],
       ['view-insights-tab', '全局洞察'],
       ['view-activity-tab', '每日/每周活动'],
@@ -878,8 +886,8 @@ try {
   assert.match(await page.locator('#token-base-tree').textContent(), /技能与工具预算.*规则预算/);
   assert.equal(await page.locator('#context-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN drilldown tree must fit without horizontal overflow');
 
-  await page.locator('#view-insights-tab').click();
-  await page.locator('#insights-view').waitFor({ state: 'visible' });
+  await page.locator('#view-sessions-tab').click();
+  await page.locator('#sessions-view').waitFor({ state: 'visible' });
 
   // 6. Clicking an archived row must keep Audit toggle visible even when speed is null
   forceDegradedCidB = true;

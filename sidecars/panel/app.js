@@ -44,7 +44,7 @@ const expandedDrilldownMore=new Set();
 const expandedMcpServers=new Set();
 let auditOpen=false,auditTab='files',auditStepFilter='all',auditData=null,auditConvId=null,auditLoading=false,auditError=null,highlightedStepIndex=null;
 let requestsEpoch=0,requestsData=null,requestsLoading=false,requestsError=null,requestsScope='session',requestsModel='',requestsRole='all',requestsPage=1,selectedRequestId=null;
-const INSIGHTS_SESSIONS_STEP=6;
+const INSIGHTS_SESSIONS_STEP=12;
 let insightsData=null,insightsLoading=false,insightsError=null,insightsSearchTimer=null,insightsSessionsLimit=INSIGHTS_SESSIONS_STEP;
 let refreshRequest=null,manualRequest=null;
 let relaunchBusy=false,relaunchStatusKey='',autoRelaunchState={busy:false,error:false,revision:-1,value:true};
@@ -139,7 +139,7 @@ function setInspectedConversation(id){
 }
 
 function showPanelView(nextView,{fromUsageUi=false}={}){
-  if(!['session','requests','activity','models','insights'].includes(nextView))return;
+  if(!['session','sessions','requests','activity','models','insights'].includes(nextView))return;
   const prevView=panelView;
   panelView=nextView;
   for(const tab of viewTabs){
@@ -148,6 +148,7 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
     tab.tabIndex=active?0:-1;
   }
   const isSession=nextView==='session';
+  const isSessions=nextView==='sessions';
   const isRequests=nextView==='requests';
   const isUsage=nextView==='activity'||nextView==='models';
   const isInsights=nextView==='insights';
@@ -159,6 +160,7 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   }
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
+  hidden('sessions-view',!isSessions);
   hidden('requests-view',!isRequests);
   const wasUsage=prevView==='activity'||prevView==='models';
   const targetUsageTab=nextView==='models'?'details':'overview';
@@ -166,7 +168,7 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   hidden('usage-panel-view',!isUsage);
   hidden('insights-view',!isInsights);
   if(isRequests){void loadRequestLogs(false);return;}
-  if(isInsights){if(!insightsData&&!insightsLoading)void loadInsights(false);else renderInsightsView();return;}
+  if(isInsights||isSessions){if(!insightsData&&!insightsLoading)void loadInsights(false);else renderInsightsView();return;}
   if(isUsage){
     $('usage-panel-view')?.setAttribute('aria-labelledby',nextView==='models'?'view-models-tab':'view-activity-tab');
     if(wasUsage){if(!fromUsageUi)usageDashboard?.setTab(targetUsageTab);}
@@ -1780,20 +1782,32 @@ function renderDistList(id, items, { tone, metric, formatVal }) {
 }
 
 function renderInsightsView() {
-  if (panelView !== 'insights') return;
-  const statusEl = $('insights-status');
+  if (panelView !== 'insights' && panelView !== 'sessions') return;
+  const statusId = panelView === 'sessions' ? 'sessions-status' : 'insights-status';
   if (insightsLoading && !insightsData) {
-    text('insights-status', t('insightsScanning'));
-    hidden('insights-status', false);
+    text(statusId, t('insightsScanning'));
+    hidden(statusId, false);
     return;
   }
   if (insightsError) {
-    text('insights-status', insightsError);
-    hidden('insights-status', false);
+    text(statusId, insightsError);
+    hidden(statusId, false);
   } else {
     hidden('insights-status', true);
+    hidden('sessions-status', true);
   }
   if (!insightsData) return;
+
+  if (insightsData.cacheInfo) {
+    const cacheMeta = t('insightsCacheMeta', { total: insightsData.cacheInfo.totalScanned, ms: insightsData.cacheInfo.scanMs });
+    text('insights-cache-meta', cacheMeta);
+    text('insights-overview-meta', cacheMeta);
+  }
+
+  if (panelView === 'sessions') {
+    renderSessionsList();
+    return;
+  }
 
   const credits = insightsData.accountCredits || snapshot?.accountCredits || null;
   const creditsBar = $('insights-credits-bar');
@@ -1959,7 +1973,10 @@ function renderInsightsView() {
     metric: item => item.count || 0,
     formatVal: item => t('insightsUnitRuns', { n: count(item.count) }),
   });
+}
 
+function renderSessionsList() {
+  if (!insightsData) return;
   // Sessions list
   const sessions = Array.isArray(insightsData.sessions) ? insightsData.sessions : [];
   const totalMatching = Math.max(sessions.length, Number(insightsData.totalMatchingSessions) || 0);
@@ -2759,7 +2776,7 @@ function refreshBusy(busy){
   button.dataset.i18nAria=busy?'refreshing':'refreshStats';button.title=t(button.dataset.i18nAria);button.setAttribute('aria-label',button.title);
 }
 function refreshManually(eventOrSync=false){
-  if(panelView==='insights'){void loadInsights(true);return;}
+  if(panelView==='insights'||panelView==='sessions'){void loadInsights(true);return;}
   if(manualRequest)return;
   const syncUsage=eventOrSync===true||panelView==='activity'||panelView==='models';
   refreshBusy(true);const started=performance.now();
@@ -2921,6 +2938,7 @@ $('requests-inspect-session')?.addEventListener('click', event => {
   void refresh(false);
 });
 $('insights-refresh-btn')?.addEventListener('click',()=>{void loadInsights(true);});
+$('sessions-refresh-btn')?.addEventListener('click',()=>{void loadInsights(true);});
 $('insights-status-filter')?.addEventListener('change',()=>{void loadInsights(false);});
 $('insights-sort')?.addEventListener('change',()=>{void loadInsights(false);});
 $('insights-search')?.addEventListener('input',()=>{
