@@ -491,7 +491,7 @@ module.exports = function createHostSettings({
     void quotaFetch?.choose?.(true);
     void liveSessions?.choose?.(true);
     void quotaForecast?.choose?.(false);
-    void thinkingStatus?.choose?.(false);
+    void thinkingStatus?.choose?.(true);
     void thinkingLoader?.choose?.('matrix');
     void activityMiniGame?.choose?.('off');
   }
@@ -1237,21 +1237,21 @@ module.exports = function createHostSettings({
         {
           label: t('thinkingStatusOff'),
           attrs: { 'data-thinking-status-choice': 'false' },
-          active: thinkingStatus?.enabled !== true,
-          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled !== true),
+          active: thinkingStatus?.enabled === false,
+          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled === false),
           onClick: () => void thinkingStatus?.choose?.(false),
         },
         {
           label: t('thinkingStatusOn'),
           attrs: { 'data-thinking-status-choice': 'true' },
-          active: thinkingStatus?.enabled === true,
-          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled === true),
+          active: thinkingStatus?.enabled !== false,
+          failed: Boolean(thinkingStatus?.error && thinkingStatus?.enabled !== false),
           onClick: () => void thinkingStatus?.choose?.(true),
         },
       ]),
       t('thinkingStatusHint')
     );
-    if (thinkingStatus?.enabled === true) {
+    if (thinkingStatus?.enabled !== false) {
       const sub = el('div', 'hs-subblock');
       const curVariant = thinkingLoader?.variant || 'matrix';
       addRow(
