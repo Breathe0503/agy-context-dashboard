@@ -1,4 +1,4 @@
-import { percent, rate, count, smallCount, elapsed, countdown, resetDate, heatmapLevel, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport } from './format.mjs';
+import { percent, rate, count, smallCount, elapsed, countdown, resetDate, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport } from './format.mjs';
 import { createI18n } from './i18n.js';
 import { createTheme } from './theme.js';
 function initPanel(){
@@ -26,7 +26,7 @@ const formatReqUsd=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '
 const chips = [...document.querySelectorAll('[data-card]')];
 const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
-let pending = false, timer = null, countdownTimer = null, heatmapResizeObserver = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
+let pending = false, timer = null, countdownTimer = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
 const _initialInspectParam = (() => {
   try {
@@ -45,7 +45,7 @@ const expandedMcpServers=new Set();
 let auditOpen=false,auditTab='files',auditStepFilter='all',auditData=null,auditConvId=null,auditLoading=false,auditError=null,highlightedStepIndex=null;
 let requestsEpoch=0,requestsData=null,requestsLoading=false,requestsError=null,requestsScope='session',requestsModel='',requestsRole='all',requestsPage=1,selectedRequestId=null;
 const INSIGHTS_SESSIONS_STEP=6;
-let insightsData=null,insightsLoading=false,insightsError=null,heatmapMetric='sessions',selectedHeatmapDate=null,insightsLoadedDate=null,insightsSearchTimer=null,insightsSessionsLimit=INSIGHTS_SESSIONS_STEP;
+let insightsData=null,insightsLoading=false,insightsError=null,insightsSearchTimer=null,insightsSessionsLimit=INSIGHTS_SESSIONS_STEP;
 let refreshRequest=null,manualRequest=null;
 let relaunchBusy=false,relaunchStatusKey='',autoRelaunchState={busy:false,error:false,revision:-1,value:true};
 const host = window.sidecar;
@@ -151,7 +151,6 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   const isRequests=nextView==='requests';
   const isUsage=nextView==='activity'||nextView==='models';
   const isInsights=nextView==='insights';
-  if(!isInsights)hideHeatmapTip();
   if(!isRequests)closeReqDropdowns(false);
   if(!isUsage)usageDashboard?.closeMenus?.();
   if(prevView!==nextView){
@@ -196,8 +195,17 @@ function showCard(name,animate=false,{preserveScroll=false}={}) {
   for (const chip of chips){const selected=chip.dataset.card===name;chip.setAttribute('aria-selected',String(selected));chip.tabIndex=selected?0:-1;}
   for (const nameKey of cards) $(`${nameKey}-card`).hidden = name !== nameKey;
   if(changed&&!preserveScroll){
-    if(document.scrollingElement)document.scrollingElement.scrollTop=0;
-    else window.scrollTo?.(0,0);
+    const targetCard=$(`${name}-card`);
+    if(name==='speed'){
+      if(document.scrollingElement)document.scrollingElement.scrollTop=0;
+      else window.scrollTo?.(0,0);
+    }else if(targetCard?.scrollIntoView){
+      const stickyBottom=document.querySelector('.panel-sticky-head')?.getBoundingClientRect().bottom||0;
+      const rect=targetCard.getBoundingClientRect();
+      if(!(rect.top>=stickyBottom&&rect.bottom<=window.innerHeight)){
+        targetCard.scrollIntoView({behavior:animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto',block:'start'});
+      }
+    }
   }
   if(changed&&animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)cardMotion=$(`${name}-card`).animate([{opacity:.6,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'cubic-bezier(.23,1,.32,1)'});
   if(name==='context'&&changed){
@@ -1713,20 +1721,17 @@ async function loadInsights(force = false) {
   insightsLoading = true; insightsError = null;
   renderInsightsView();
   try {
-    const requestedDate = selectedHeatmapDate || '';
     const params = new URLSearchParams();
     if (force) params.set('force', '1');
     const statusEl = $('insights-status-filter'), sortEl = $('insights-sort'), searchEl = $('insights-search');
     if (statusEl?.value) params.set('status', statusEl.value);
     if (sortEl?.value) params.set('sort', sortEl.value);
     if (searchEl?.value?.trim()) params.set('query', searchEl.value.trim());
-    if (requestedDate) params.set('date', requestedDate);
     const res = await transportFetch(`/api/insights?${params}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(t('panelUnavailable'));
     const value = await res.json();
     if (epoch === insightsEpoch) {
       insightsData = value;
-      insightsLoadedDate = requestedDate || null;
       insightsSessionsLimit = INSIGHTS_SESSIONS_STEP;
     }
   } catch (err) {
@@ -1772,212 +1777,6 @@ function renderDistList(id, items, { tone, metric, formatVal }) {
     wrap.append(row, bar);
     return wrap;
   }));
-}
-
-const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function parseIsoDay(dateStr) {
-  if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-let heatmapTipScrollTop = 0, activeHeatmapTipCell = null;
-
-function hideHeatmapTip() {
-  activeHeatmapTipCell = null;
-  const tip = $('insights-heatmap-tip');
-  if (tip) tip.hidden = true;
-}
-
-function positionHeatmapTip(cell) {
-  const tip = $('insights-heatmap-tip');
-  if (!tip || tip.hidden || !cell?.isConnected || panelView !== 'insights') {
-    hideHeatmapTip();
-    return;
-  }
-  const rect = cell.getBoundingClientRect();
-  const rTip = tip.getBoundingClientRect();
-  const stickyH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-sticky-height')) || 0;
-  const {clientWidth, clientHeight} = document.documentElement;
-  const minLeft = 8;
-  const maxRight = Math.max(minLeft, clientWidth - 8);
-  const maxLeft = Math.max(minLeft, maxRight - rTip.width);
-  const left = Math.max(minLeft, Math.min(maxLeft, rect.left + rect.width / 2 - rTip.width / 2));
-  const minTop = Math.max(8, stickyH + 6);
-  const maxTop = clientHeight - rTip.height - 8;
-  if (rect.bottom <= stickyH || rect.top >= clientHeight || maxTop < minTop) {
-    hideHeatmapTip();
-    return;
-  }
-  const above = rect.top - rTip.height - 6;
-  const top = Math.max(minTop, Math.min(maxTop, above >= minTop ? above : rect.bottom + 6));
-  tip.style.left = `${left}px`;
-  tip.style.top = `${top}px`;
-}
-
-function showHeatmapTip(cell, item) {
-  const tip = $('insights-heatmap-tip');
-  if (!tip || !cell || !item) return;
-  activeHeatmapTipCell = cell;
-  heatmapTipScrollTop = document.scrollingElement?.scrollTop ?? window.scrollY ?? 0;
-  tip.textContent = t('insightsHeatmapTip', {
-    date: item.date,
-    sessions: smallCount(item.sessions || 0),
-    tokens: compact(item.tokens || 0),
-  });
-  tip.hidden = false;
-  positionHeatmapTip(cell);
-}
-
-function toggleHeatmapDate(nextDate) {
-  selectedHeatmapDate = selectedHeatmapDate === nextDate ? null : nextDate;
-  insightsSessionsLimit = INSIGHTS_SESSIONS_STEP;
-  const total = insightsData?.totalMatchingSessions ?? 0;
-  const loaded = Array.isArray(insightsData?.sessions) ? insightsData.sessions.length : 0;
-  if (insightsLoadedDate || total > loaded) {
-    void loadInsights(false);
-  } else {
-    renderInsightsView();
-  }
-}
-
-function isMonotonicHeatmap(heat) {
-  if (!Array.isArray(heat) || heat.length < 2) return false;
-  let prev = null;
-  for (const item of heat) {
-    const parsed = parseIsoDay(item?.date);
-    if (!parsed) return false;
-    if (prev !== null && parsed.getTime() <= prev) return false;
-    prev = parsed.getTime();
-  }
-  return true;
-}
-
-function renderInsightsHeatmap(heat) {
-  setAttr($('heatmap-metric-sessions'), 'aria-pressed', String(heatmapMetric === 'sessions'));
-  setAttr($('heatmap-metric-tokens'), 'aria-pressed', String(heatmapMetric === 'tokens'));
-  const heatGrid = $('insights-heatmap-grid'), monthsEl = $('insights-heatmap-months'), wdEl = $('insights-heatmap-weekdays');
-  hideHeatmapTip();
-  if (!heatGrid || !heat.length) return;
-
-  const focusDate = document.activeElement?.closest?.('#insights-heatmap-grid')
-    ? document.activeElement.dataset.date || null
-    : null;
-  const vals = heat.map(d => (heatmapMetric === 'tokens' ? d.tokens : d.sessions) || 0);
-  const maxVal = Math.max(1, ...vals);
-
-  let activeDays = 0, streak = 0, peakVal = -1;
-  for (let i = 0; i < heat.length; i++) {
-    if ((heat[i]?.sessions || 0) > 0) activeDays++;
-    if (vals[i] > peakVal) peakVal = vals[i];
-  }
-  for (let i = heat.length - 1; i >= 0; i--) {
-    if ((heat[i]?.sessions || 0) > 0) streak++;
-    else if (i === heat.length - 1) continue;
-    else break;
-  }
-  const peakText = peakVal > 0
-    ? (heatmapMetric === 'tokens' ? `${compact(peakVal)} tok` : t('insightsHeatmapPeakSessions', { n: smallCount(peakVal) }))
-    : '—';
-  text('insights-heatmap-meta', t('insightsHeatmapSummary', {
-    days: smallCount(activeDays),
-    streak: smallCount(streak),
-    peak: peakText,
-  }));
-  text('insights-heatmap-range', heat[0]?.date && heat.at(-1)?.date ? `${heat[0].date.slice(5)} – ${heat.at(-1).date.slice(5)}` : '');
-
-  if (wdEl) {
-    wdEl.replaceChildren(...t('insightsWeekdays').split(',').slice(0, 7).map(lbl => {
-      const sp = document.createElement('span');
-      sp.textContent = lbl;
-      return sp;
-    }));
-  }
-
-  const aligned = isMonotonicHeatmap(heat);
-  const firstDow = aligned ? (parseIsoDay(heat[0].date).getUTCDay() + 6) % 7 : 0;
-  const colsCount = Math.ceil((firstDow + heat.length) / 7);
-  heatGrid.style.setProperty('--hm-cols', String(colsCount));
-
-  if (monthsEl) {
-    monthsEl.style.gridTemplateColumns = `repeat(${colsCount}, minmax(0, 1fr))`;
-    const labels = [];
-    if (aligned) {
-      const zhLang = language.language === 'zh-CN' || language.language === 'zh-TW';
-      let lastMonth = -1, lastCol = -3;
-      for (let c = 0; c < colsCount; c++) {
-        let colMonth = -1;
-        for (let r = 0; r < 7; r++) {
-          const item = heat[c * 7 + r - firstDow];
-          const parsed = parseIsoDay(item?.date);
-          if (!parsed) continue;
-          const m = parsed.getUTCMonth() + 1;
-          if (parsed.getUTCDate() === 1) { colMonth = m; break; }
-          if (colMonth === -1) colMonth = m;
-        }
-        if (colMonth !== -1 && colMonth !== lastMonth) {
-          lastMonth = colMonth;
-          if (c - lastCol >= 2 && (colsCount < 4 || c <= colsCount - 2)) {
-            const sp = document.createElement('span');
-            sp.textContent = zhLang ? `${colMonth}月` : MONTHS_EN[colMonth - 1];
-            sp.style.gridColumn = String(c + 1);
-            sp.style.gridRow = '1';
-            labels.push(sp);
-            lastCol = c;
-          }
-        }
-      }
-    }
-    monthsEl.replaceChildren(...labels);
-  }
-
-  const cols = [];
-  for (let c = 0; c < colsCount; c++) {
-    const col = document.createElement('div');
-    col.className = 'heatmap-col';
-    for (let r = 0; r < 7; r++) {
-      const idx = c * 7 + r - firstDow;
-      const d = idx >= 0 && idx < heat.length ? heat[idx] : null;
-      if (!d) {
-        const pad = document.createElement('span');
-        pad.className = 'heatmap-cell is-pad';
-        pad.setAttribute('aria-hidden', 'true');
-        col.append(pad);
-        continue;
-      }
-      const val = (heatmapMetric === 'tokens' ? d.tokens : d.sessions) || 0;
-      const lvl = heatmapLevel(val, maxVal);
-      const cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = 'heatmap-cell';
-      cell.dataset.date = d.date;
-      cell.dataset.level = String(lvl);
-      const label = t('insightsHeatmapTip', {
-        date: d.date,
-        sessions: smallCount(d.sessions || 0),
-        tokens: compact(d.tokens || 0),
-      });
-      setAttr(cell, 'aria-label', label);
-      setAttr(cell, 'aria-pressed', String(selectedHeatmapDate === d.date));
-      cell.addEventListener('pointerenter', () => showHeatmapTip(cell, d));
-      cell.addEventListener('pointerleave', hideHeatmapTip);
-      cell.addEventListener('focus', () => showHeatmapTip(cell, d));
-      cell.addEventListener('blur', hideHeatmapTip);
-      cell.addEventListener('click', () => toggleHeatmapDate(d.date));
-      col.append(cell);
-    }
-    cols.push(col);
-  }
-  heatGrid.replaceChildren(...cols);
-  if (focusDate) {
-    for (const btn of heatGrid.querySelectorAll('button[data-date]')) {
-      if (btn.dataset.date === focusDate) {
-        btn.focus({ preventScroll: true });
-        break;
-      }
-    }
-  }
 }
 
 function renderInsightsView() {
@@ -2096,10 +1895,6 @@ function renderInsightsView() {
     }
   }
 
-  // Activity heatmap
-  const heat = Array.isArray(insightsData.heatmap) ? insightsData.heatmap : [];
-  renderInsightsHeatmap(heat);
-
   // Token composition across sessions
   const ic = insightsData.composition || {};
   const compParts = [
@@ -2166,18 +1961,8 @@ function renderInsightsView() {
   });
 
   // Sessions list
-  const allSessions = Array.isArray(insightsData.sessions) ? insightsData.sessions : [];
-  const sessions = selectedHeatmapDate
-    ? allSessions.filter(s => Array.isArray(s.activeDates) && s.activeDates.includes(selectedHeatmapDate))
-    : allSessions;
-  const totalMatching = selectedHeatmapDate
-    ? sessions.length
-    : Math.max(sessions.length, Number(insightsData.totalMatchingSessions) || 0);
-  const dateFilterBtn = $('insights-date-filter');
-  if (dateFilterBtn) {
-    dateFilterBtn.hidden = !selectedHeatmapDate;
-    dateFilterBtn.textContent = selectedHeatmapDate ? t('insightsHeatmapClearDate', { date: selectedHeatmapDate }) : '';
-  }
+  const sessions = Array.isArray(insightsData.sessions) ? insightsData.sessions : [];
+  const totalMatching = Math.max(sessions.length, Number(insightsData.totalMatchingSessions) || 0);
   text('insights-sessions-title', t('insightsSessionsTitle', { n: count(totalMatching) }));
   if (insightsData.cacheInfo) {
     text('insights-cache-meta', t('insightsCacheMeta', { total: insightsData.cacheInfo.totalScanned, ms: insightsData.cacheInfo.scanMs }));
@@ -2191,7 +1976,7 @@ function renderInsightsView() {
     if (!sessions.length) {
       sessList.replaceChildren(Object.assign(document.createElement('div'), {
         className: 'insights-status',
-        textContent: selectedHeatmapDate ? t('insightsEmptyDate', { date: selectedHeatmapDate }) : t('insightsEmpty'),
+        textContent: t('insightsEmpty'),
       }));
       if (sessFoot) { sessFoot.hidden = true; sessFoot.replaceChildren(); }
     } else {
@@ -3142,13 +2927,7 @@ $('insights-search')?.addEventListener('input',()=>{
   clearTimeout(insightsSearchTimer);
   insightsSearchTimer=setTimeout(()=>void loadInsights(false),200);
 });
-$('heatmap-metric-sessions')?.addEventListener('click',()=>{heatmapMetric='sessions';renderInsightsView();});
-$('heatmap-metric-tokens')?.addEventListener('click',()=>{heatmapMetric='tokens';renderInsightsView();});
-$('insights-date-filter')?.addEventListener('click',()=>{toggleHeatmapDate(null);});
-const onDocScroll=()=>{if(activeHeatmapTipCell&&(document.scrollingElement?.scrollTop??window.scrollY??0)!==heatmapTipScrollTop)hideHeatmapTip();};
-const syncHeatmapTipPosition=()=>{if(activeHeatmapTipCell)positionHeatmapTip(activeHeatmapTipCell);};
 const onVisibilityChange=()=>{if(!document.hidden)refresh();};
-const heatmapGrid=$('insights-heatmap-grid');
 const stickyHead=$('panel-sticky-head');
 let stickyObserver=null;
 const syncStickyHeadHeight=()=>{
@@ -3157,24 +2936,15 @@ const syncStickyHeadHeight=()=>{
   const style=document.documentElement.style;
   if(h>0&&style.getPropertyValue('--panel-sticky-height')!==`${h}px`){
     style.setProperty('--panel-sticky-height',`${h}px`);
-    syncHeatmapTipPosition();
   }
 };
 const startPanelLoops=()=>{
   pageHidden=false;
   if(!countdownTimer)countdownTimer=setInterval(updateCountdowns,1000);
-  window.removeEventListener('scroll',onDocScroll);
-  window.addEventListener('scroll',onDocScroll,{passive:true});
-  window.removeEventListener('resize',syncHeatmapTipPosition);
-  window.addEventListener('resize',syncHeatmapTipPosition);
   window.removeEventListener('resize',syncStickyHeadHeight);
   window.addEventListener('resize',syncStickyHeadHeight);
   document.removeEventListener('visibilitychange',onVisibilityChange);
   document.addEventListener('visibilitychange',onVisibilityChange);
-  if(typeof ResizeObserver==='function'&&heatmapGrid&&!heatmapResizeObserver){
-    heatmapResizeObserver=new ResizeObserver(syncHeatmapTipPosition);
-    heatmapResizeObserver.observe(heatmapGrid);
-  }
   syncStickyHeadHeight();
   if(typeof ResizeObserver==='function'&&stickyHead&&!stickyObserver){
     stickyObserver=new ResizeObserver(syncStickyHeadHeight);
@@ -3212,11 +2982,8 @@ window.addEventListener('pagehide',()=>{
   clearTimeout(timer);timer=null;
   clearTimeout(insightsSearchTimer);insightsSearchTimer=null;
   clearInterval(countdownTimer);countdownTimer=null;
-  window.removeEventListener('scroll',onDocScroll);
-  window.removeEventListener('resize',syncHeatmapTipPosition);
   window.removeEventListener('resize',syncStickyHeadHeight);
   document.removeEventListener('visibilitychange',onVisibilityChange);
-  heatmapResizeObserver?.disconnect();heatmapResizeObserver=null;
   stickyObserver?.disconnect();stickyObserver=null;
   preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);
 });

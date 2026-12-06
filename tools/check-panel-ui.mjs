@@ -91,6 +91,7 @@ try{
   assert.equal(await view.locator('#five-balance').textContent(),'80.0%');assert.equal(await view.locator('#week-balance').textContent(),'75.0%');
   assert.equal(await view.locator('#context-card #five-details,#context-card #week-details,#context-card #panel-active-group,#context-card #panel-quota-siblings,#host-i18n-row').count(),0,'Context card must exclude quota and duplicate host-i18n controls');
    assert.equal(await view.locator('#speed-card').isVisible(),true,'Default view shows statistics, not an empty hover prompt');
+   for(const name of ['speed','cache','quota','context'])assert.equal(await view.locator(`#${name}-card`).isVisible(),true,`${mode}: narrow panel keeps ${name} card visible without dragging wider`);
   for(const name of ['cache','quota','context','speed']){
    await view.locator(`[data-card=${name}]`).click();assert.equal(await view.locator(`#${name}-card`).isVisible(),true);
    if(name==='context')assert.equal(await view.locator('#context-rounds-pill .rounds-pill-chevron').isVisible(),true);
@@ -120,10 +121,14 @@ try{
    const scrollAfterSelection=await view.locator('html').evaluate(()=>{
     const doc=document.scrollingElement;
     document.getElementById('quota-tab').click();const afterSame=doc.scrollTop;
-    document.getElementById('context-tab').click();return {afterSame,afterSwitch:doc.scrollTop};
+    document.getElementById('context-tab').click();
+    const contextTop=document.getElementById('context-card').getBoundingClientRect().top;
+    const stickyBottom=document.querySelector('.panel-sticky-head').getBoundingClientRect().bottom;
+    document.getElementById('speed-tab').click();return {afterSame,contextTop,stickyBottom,afterSpeed:doc.scrollTop};
    });
    assert.ok(scrollAfterSelection.afterSame>0,`${mode}: selecting the active card preserves document scroll`);
-   assert.equal(scrollAfterSelection.afterSwitch,0,`${mode}: switching cards resets document scroll`);
+   assert.ok(scrollAfterSelection.contextTop>=scrollAfterSelection.stickyBottom-2&&scrollAfterSelection.contextTop<340,`${mode}: switching to context card brings it into view below sticky head`);
+   assert.equal(scrollAfterSelection.afterSpeed,0,`${mode}: switching to speed card resets document scroll`);
    await assertCardFlow(view.locator('#context-card'));
    if(mode==='opaque-iframe')await iframe.evaluate(e=>{e.style.width='400px';e.style.height='640px';});
    else await page.setViewportSize(viewport);

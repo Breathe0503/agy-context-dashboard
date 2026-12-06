@@ -524,7 +524,8 @@ try {
   assert.equal(before.overflowY, 'visible');
   assert.ok(before.excess <= 1 && before.lastBottom > before.viewportBottom, JSON.stringify(before));
   await rosterPanel.mouse.move(140, 300);
-  await rosterPanel.mouse.wheel(0, 1400);
+  const wheelDelta = Math.max(120, Math.ceil(before.lastBottom - before.viewportBottom + 16));
+  await rosterPanel.mouse.wheel(0, wheelDelta);
   await rosterPanel.waitForFunction(initialTop => {
     const row = document.querySelector('#orch-body .roster-list').lastElementChild.getBoundingClientRect();
     const header = document.getElementById('panel-sticky-head').getBoundingClientRect();
