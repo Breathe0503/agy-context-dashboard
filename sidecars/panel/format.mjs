@@ -172,3 +172,54 @@ export function buildContextReport({ composition, model = '', labels = {} } = {}
   }
   return lines.join('\n');
 }
+
+const DRILLDOWN_ALIAS = new Map([
+  ['group-rules', 'rules'],
+  ['group-skills', 'skills'],
+  ['group-subagents', 'subagents'],
+  ['group-mcp', 'mcpTools'],
+]);
+
+export function compositionDrilldownItems(composition, categoryId) {
+  if (!composition || typeof composition !== 'object' || !categoryId) return null;
+  const canonicalId = DRILLDOWN_ALIAS.get(categoryId) || categoryId;
+  const drilldown = composition.customization?.drilldown;
+  if (Array.isArray(drilldown)) {
+    const group = drilldown.find(g => g && g.id === canonicalId && Array.isArray(g.children) && g.children.length > 0);
+    if (group) {
+      const totalTokens = group.tokens > 0
+        ? group.tokens
+        : group.children.reduce((sum, item) => sum + (item.tokens || 0), 0);
+      const items = group.children.map(item => {
+        const cleanName = typeof item?.name === 'string' ? item.name.trim().slice(0, 200) : '';
+        const parts = cleanName.split(/[\\/]/).filter(Boolean);
+        const displayName = parts.length ? parts.at(-1) : cleanName;
+        const childCount = Array.isArray(item?.children) ? item.children.length : 0;
+        const tokens = Number.isFinite(item?.tokens) ? item.tokens : 0;
+        return {
+          name: cleanName,
+          displayName,
+          tokens,
+          share: totalTokens > 0 ? tokens / totalTokens : 0,
+          childCount,
+          ...(childCount ? { children: item.children } : {}),
+        };
+      });
+      return { kind: 'items', id: canonicalId, totalTokens, items };
+    }
+  }
+  if (canonicalId === 'chatMessages' && Array.isArray(composition.chatBreakdown) && composition.chatBreakdown.length > 0) {
+    const totalTokens = composition.chatBreakdown.reduce((sum, b) => sum + (b.tokens || 0), 0);
+    return {
+      kind: 'breakdown',
+      id: canonicalId,
+      totalTokens,
+      items: composition.chatBreakdown.map(b => ({
+        id: b.id,
+        tokens: b.tokens,
+        share: b.share,
+      })),
+    };
+  }
+  return null;
+}

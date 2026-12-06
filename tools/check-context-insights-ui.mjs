@@ -1201,6 +1201,17 @@ try {
   assert.equal(await widePage.locator('#panel-context-composition').evaluate(el => el.classList.contains('has-hover')), true);
   assert.ok(await widePage.locator('#panel-composition-legend .composition-legend-item.is-seg-active').count() >= 1);
 
+  // Hovering a static-injection legend item opens the scrollable drilldown popover (#204)
+  const panelDrillTarget = widePage.locator('#panel-composition-legend .composition-legend-item[data-drilldown-id]').first();
+  assert.equal(await panelDrillTarget.count(), 1, 'Panel legend marks drilldown-capable categories');
+  assert.equal(await panelDrillTarget.locator('.has-drilldown').count(), 1);
+  await panelDrillTarget.hover();
+  const panelPopover = widePage.locator('#panel-composition-popover');
+  await panelPopover.waitFor({ state: 'visible' });
+  assert.ok(await panelPopover.locator('.comp-pop-row').count() >= 1, 'Drilldown popover lists concrete items');
+  await widePage.keyboard.press('Escape');
+  await panelPopover.waitFor({ state: 'hidden' });
+
   await widePage.locator('#panel-composition-top > summary').click();
   assert.equal(await widePage.locator('#panel-composition-top-list .composition-top-row').count(), 5, 'Top items section lists top 5 config entries');
   await widePage.locator('#comp-copy-report').click();

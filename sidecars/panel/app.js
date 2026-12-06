@@ -1,4 +1,4 @@
-import { percent, rate, count, smallCount, elapsed, countdown, resetDate, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport } from './format.mjs';
+import { percent, rate, count, smallCount, elapsed, countdown, resetDate, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport, compositionDrilldownItems } from './format.mjs';
 import { createI18n } from './i18n.js';
 import { createTheme } from './theme.js';
 function initPanel(){
@@ -419,8 +419,9 @@ const COMP_LABELS = {
   reply:'compositionReply',assistant:'compositionAssistant',tool:'compositionTool',
   system:'compositionSystem',other:'compositionOther',remaining:'compositionRemaining',
   systemPrompt:'compositionSystemPrompt',mcpTools:'compositionMcpTools',subagents:'compositionSubagents',
-  skills:'compositionSkills',plugins:'compositionPlugins',rules:'compositionRules',
-  tools:'compositionTools',chatMessages:'compositionChatMessages',
+  subagentNotifications:'compositionSubagentNotifications',skills:'compositionSkills',plugins:'compositionPlugins',
+  rules:'compositionRules',systemTools:'compositionSystemTools',tools:'compositionTools',
+  chatMessages:'compositionChatMessages',compactionSummary:'compositionCompactionSummary',
 };
 const COMP_SOURCES = {
   hybrid:'compositionSourceHybrid',transcript:'compositionSourceTranscript',
@@ -815,6 +816,86 @@ function renderTokenBaseDrilldown(customization) {
 }
 
 let compCopyTimer = null;
+let compPopoverHideTimer = null;
+let compPopoverBound = false;
+function hideCompositionPopover() {
+  clearTimeout(compPopoverHideTimer);
+  compPopoverHideTimer = null;
+  const pop = $('panel-composition-popover');
+  if (pop) {
+    pop.hidden = true;
+    delete pop.dataset.activeId;
+  }
+}
+function scheduleHideCompositionPopover() {
+  clearTimeout(compPopoverHideTimer);
+  compPopoverHideTimer = setTimeout(hideCompositionPopover, 140);
+}
+function ensureCompositionPopoverEvents() {
+  if (compPopoverBound) return;
+  const pop = $('panel-composition-popover');
+  if (!pop) return;
+  compPopoverBound = true;
+  pop.addEventListener('pointerenter', () => { clearTimeout(compPopoverHideTimer); });
+  pop.addEventListener('pointerleave', () => scheduleHideCompositionPopover());
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) hideCompositionPopover(); });
+  window.addEventListener('scroll', () => { if (!pop.hidden) hideCompositionPopover(); }, true);
+}
+function showCompositionPopover(anchorEl, composition, segId) {
+  const pop = $('panel-composition-popover');
+  if (!pop || !anchorEl) return;
+  const data = compositionDrilldownItems(composition, segId);
+  if (!data || !data.items.length) { hideCompositionPopover(); return; }
+  ensureCompositionPopoverEvents();
+  clearTimeout(compPopoverHideTimer);
+  const head = document.createElement('div');
+  head.className = 'comp-pop-head';
+  const titleWrap = document.createElement('span');
+  titleWrap.className = 'comp-pop-title';
+  const dot = document.createElement('i');
+  dot.className = `composition-legend-dot composition-seg-${segId}`;
+  dot.setAttribute('aria-hidden', 'true');
+  titleWrap.append(dot, Object.assign(document.createElement('span'), { textContent: t(COMP_LABELS[segId] || 'compositionTitle') }));
+  const meta = Object.assign(document.createElement('span'), {
+    className: 'comp-pop-meta',
+    textContent: `${t('compositionDrilldownCount', { n: smallCount(data.items.length) })} · ${compact(data.totalTokens)}`,
+  });
+  head.append(titleWrap, meta);
+  const list = document.createElement('div');
+  list.className = 'comp-pop-list';
+  for (const entry of data.items) {
+    const row = document.createElement('div');
+    row.className = 'comp-pop-row';
+    const fill = document.createElement('i');
+    fill.className = 'comp-pop-fill';
+    fill.style.width = `${Math.min(100, Math.max(0, Math.round((entry.share || 0) * 100)))}%`;
+    const labelText = data.kind === 'breakdown'
+      ? t(COMP_LABELS[entry.id] || 'compositionTitle')
+      : (entry.childCount ? `${entry.displayName} (${smallCount(entry.childCount)})` : entry.displayName);
+    const nameEl = Object.assign(document.createElement('span'), { className: 'comp-pop-name', textContent: labelText });
+    if (entry.name) setAttr(row, 'title', `${entry.name}: ${count(entry.tokens)} ${tokUnit(entry.tokens)}`);
+    const pctVal = Math.round((entry.share || 0) * 100);
+    const valEl = Object.assign(document.createElement('span'), {
+      className: 'comp-pop-val',
+      textContent: `${compact(entry.tokens)} · ${pctVal === 0 ? '<1' : pctVal}%`,
+    });
+    row.append(fill, nameEl, valEl);
+    list.append(row);
+  }
+  pop.replaceChildren(head, list);
+  pop.dataset.activeId = segId;
+  pop.hidden = false;
+  const rect = anchorEl.getBoundingClientRect();
+  const popRect = pop.getBoundingClientRect();
+  const vw = window.innerWidth || 360, vh = window.innerHeight || 600;
+  const left = Math.max(8, Math.min(rect.left, vw - popRect.width - 8));
+  const preferBelow = rect.bottom + 6 + popRect.height <= vh - 8 || rect.top < popRect.height + 14;
+  const top = preferBelow
+    ? Math.min(vh - popRect.height - 8, rect.bottom + 6)
+    : Math.max(8, rect.top - popRect.height - 6);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
 function setCompositionHover(segId) {
   const section = $('panel-context-composition');
   if (!section) return;
@@ -844,16 +925,17 @@ function renderContextComposition(composition) {
     const meter = $('panel-composition-meter'), matrix = $('panel-composition-matrix'), legend = $('panel-composition-legend');
     hidden('panel-composition-meter', compositionView === 'map');
     hidden('panel-composition-matrix', compositionView !== 'map');
-    const sig = JSON.stringify([composition.segments, composition.source, composition.chatBreakdown || null, composition.customization?.budget ?? null, compositionView, language.language]);
+    const sig = JSON.stringify([composition.segments, composition.source, composition.chatBreakdown || null, composition.customization?.budget ?? null, composition.customization?.drilldown ?? null, compositionView, language.language]);
     if (meter && meter.dataset.signature !== sig) {
       meter.dataset.signature = sig;
       setCompositionHover(null);
+      hideCompositionPopover();
       const visibleRaw = composition.segments.filter(s => s.fraction > 0 && s.tokens > 0);
       const nonRemSorted = visibleRaw.filter(s => s.id !== 'remaining').sort((a, b) => b.fraction - a.fraction);
       const remSeg = visibleRaw.find(s => s.id === 'remaining');
       const visible = remSeg ? [...nonRemSorted, remSeg] : nonRemSorted;
       const widths = adjustCompositionWidths(visible, 1.6);
-      const exactSet = new Set(['customization', 'systemPrompt', 'mcpTools', 'subagents', 'skills', 'plugins', 'rules', 'tools', 'chatMessages']);
+      const exactSet = new Set(['customization', 'systemPrompt', 'mcpTools', 'subagents', 'subagentNotifications', 'skills', 'plugins', 'rules', 'systemTools', 'tools', 'chatMessages', 'compactionSummary']);
       const tipFor = seg => {
         const tag = exactSet.has(seg.id) ? t('compositionExactTag') : t('compositionEstimateTag');
         const pctVal = Math.round(seg.fraction * 100);
@@ -902,8 +984,9 @@ function renderContextComposition(composition) {
           dot.className = `composition-legend-dot composition-seg-${seg.id}`;
           dot.setAttribute('aria-hidden', 'true');
           const pctVal = Math.round(seg.fraction * 100), pctText = pctVal === 0 ? '<1%' : `${pctVal}%`;
+          const drilldownData = compositionDrilldownItems(composition, seg.id);
           const nameSpan = document.createElement('span');
-          nameSpan.className = 'composition-legend-name';
+          nameSpan.className = drilldownData ? 'composition-legend-name has-drilldown' : 'composition-legend-name';
           nameSpan.textContent = t(COMP_LABELS[seg.id] || 'compositionTitle');
           left.append(dot, nameSpan);
           const right = document.createElement('span');
@@ -917,6 +1000,14 @@ function renderContextComposition(composition) {
           item.append(left, right);
           setAttr(item, 'title', tipFor(seg));
           bindHover(item, seg.id);
+          if (drilldownData) {
+            item.dataset.drilldownId = seg.id;
+            item.tabIndex = 0;
+            item.addEventListener('pointerenter', () => showCompositionPopover(item, composition, seg.id));
+            item.addEventListener('pointerleave', () => scheduleHideCompositionPopover());
+            item.addEventListener('focusin', () => showCompositionPopover(item, composition, seg.id));
+            item.addEventListener('focusout', () => scheduleHideCompositionPopover());
+          }
           return item;
         }));
       }
