@@ -714,6 +714,7 @@ module.exports = function installAgPulseInlineWidget() {
     text('usage-today-label',tw?'今日用量':(zh?'今日用量':'Today'));text('usage-month-label',tw?'本月用量':(zh?'本月用量':'This month'));
     text('usage-open-label',tw?'檢視用量統計':(zh?'查看用量统计':'View token usage'));updateMenu?.localize();
     const liveHideBtn=$('live-settings-btn');if(liveHideBtn)attribute(liveHideBtn,'title',t('liveSessionsHideTip'));
+    const handoffHideBtn=$('handoff-settings-btn');if(handoffHideBtn)attribute(handoffHideBtn,'title',t('handoffHideTip'));
     const pillTipClose=$('pill-style-tip-close');if(pillTipClose)attribute(pillTipClose,'title',t('barStyleTipDismiss'));
     updateGuide();
   }
@@ -1747,7 +1748,7 @@ module.exports = function installAgPulseInlineWidget() {
       .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
       .handoff-dialog{position:fixed;inset:0;z-index:2147483060;background:rgba(0,0,0,.52);display:flex;align-items:center;justify-content:center;padding:12px;color:var(--pulse-foreground)}.handoff-dialog[hidden]{display:none}
       .handoff-surface{width:min(540px,100%);display:flex;flex-direction:column;gap:9px;padding:15px 17px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
-      .handoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.handoff-title{margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--pulse-foreground)}.handoff-desc{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--pulse-muted)}
+      .handoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.handoff-head-actions{display:inline-flex;align-items:center;gap:6px;flex:none}.handoff-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:3px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease}.handoff-settings-btn:hover{background:var(--pulse-hover);color:var(--pulse-foreground);border-color:var(--pulse-accent)}.handoff-title{margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--pulse-foreground)}.handoff-desc{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--pulse-muted)}
       .handoff-close{flex:none;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--pulse-muted);font-size:17px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.handoff-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .handoff-label{font-size:11.5px;font-weight:600;color:var(--pulse-label)}.handoff-textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px;max-height:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.45}.handoff-textarea:focus{outline:none;border-color:var(--pulse-success)}
       .handoff-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.handoff-meta{font-size:10.5px;color:var(--pulse-muted);font-variant-numeric:tabular-nums}
@@ -1893,8 +1894,11 @@ module.exports = function installAgPulseInlineWidget() {
     const hTitle=mkHandoffEl('h3','handoff-title','handoff-dialog-title');hTitle.dataset.i18n='handoffTitle';hTitle.textContent=t('handoffTitle');
     const hDesc=mkHandoffEl('p','handoff-desc','handoff-dialog-desc');hDesc.dataset.i18n='handoffDesc';hDesc.textContent=t('handoffDesc');
     hHeadText.append(hTitle,hDesc);
+    const hHeadActs=mkHandoffEl('div','handoff-head-actions');
+    const hSettings=mkHandoffEl('button','handoff-settings-btn','handoff-settings-btn');hSettings.type='button';hSettings.dataset.i18n='handoffHideBtn';hSettings.textContent=t('handoffHideBtn');
     const hClose=mkHandoffEl('button','handoff-close','handoff-close-btn');hClose.type='button';hClose.setAttribute('aria-label','Close');hClose.textContent='×';
-    hHead.append(hHeadText,hClose);
+    hHeadActs.append(hSettings,hClose);
+    hHead.append(hHeadText,hHeadActs);
     const hGoalLbl=mkHandoffEl('label','handoff-label');hGoalLbl.setAttribute('for','handoff-goal-input');hGoalLbl.dataset.i18n='handoffGoalLabel';hGoalLbl.textContent=t('handoffGoalLabel');
     const hGoalInput=mkHandoffEl('textarea','handoff-textarea','handoff-goal-input');hGoalInput.rows=3;
     const hPrevHead=mkHandoffEl('div','handoff-preview-head'),hPrevLbl=mkHandoffEl('span','handoff-label'),hMeta=mkHandoffEl('span','handoff-meta','handoff-meta');
@@ -2034,6 +2038,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('context-rounds-pill')?.addEventListener('click',()=>{if(data?.speed?.stepBreakdown){stepsDrawerOpen=!stepsDrawerOpen;render();position();}});
     $('context-compact-btn')?.addEventListener('click',()=>triggerCompact());
     $('context-handoff-btn')?.addEventListener('click',()=>openInlineHandoff());
+    $('handoff-settings-btn')?.addEventListener('click',e=>{closeInlineHandoff();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
     $('handoff-close-btn')?.addEventListener('click',()=>closeInlineHandoff());
     $('handoff-cancel-btn')?.addEventListener('click',()=>closeInlineHandoff());
     $('handoff-dialog')?.addEventListener('click',e=>{if(e.target===$('handoff-dialog'))closeInlineHandoff();});
@@ -2043,7 +2048,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('handoff-download-btn')?.addEventListener('click',()=>downloadInlineHandoffDoc());
     $('waterline-compact-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerCompact();});
     $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();openInlineHandoff();});
-    $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:'handoff'});});
+    $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
     $('waterline-close-btn')?.addEventListener('click',()=>dismissWaterlineTip());
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
     const cacheHitRow=document.createElement('div');cacheHitRow.className='quota-display-row';cacheHitRow.id='cache-inline-hit-row';
@@ -2160,13 +2165,13 @@ module.exports = function installAgPulseInlineWidget() {
     clearTimeout(settingsHighlightTimer);settingsHighlightTimer=0;
     for(const row of root?.querySelectorAll('.settings-kv.is-highlight')||[]){row.classList.remove('is-highlight');row.removeAttribute('data-highlighted');}
     if(options?.focusSetting){
-      const targetRow=root?.querySelector(`[data-setting-key="${options.focusSetting}"]`);
-      if(targetRow){
-        targetRow.classList.add('is-highlight');
-        targetRow.setAttribute('data-highlighted','true');
+      const focusKeys=Array.isArray(options.focusSetting)?options.focusSetting:[options.focusSetting];
+      const targetRows=focusKeys.map(k=>root?.querySelector(`[data-setting-key="${k}"]`)).filter(Boolean);
+      if(targetRows.length){
+        for(const row of targetRows){row.classList.add('is-highlight');row.setAttribute('data-highlighted','true');}
         // Scroll only the modal body; scrollIntoView() can shift enclosing IDE webviews.
-        requestAnimationFrame(()=>{if(settingsOpen)scrollWithin($('pulse-settings-body'),targetRow,true);});
-        settingsHighlightTimer=setTimeout(()=>{settingsHighlightTimer=0;if(targetRow.isConnected){targetRow.classList.remove('is-highlight');targetRow.removeAttribute('data-highlighted');}},2800);
+        requestAnimationFrame(()=>{if(settingsOpen)scrollWithin($('pulse-settings-body'),targetRows[0],true);});
+        settingsHighlightTimer=setTimeout(()=>{settingsHighlightTimer=0;for(const row of targetRows){if(row.isConnected){row.classList.remove('is-highlight');row.removeAttribute('data-highlighted');}}},2800);
       }
     }
   }

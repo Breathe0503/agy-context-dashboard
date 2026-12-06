@@ -3063,6 +3063,14 @@ function syncHandoffVisibility(){
     const val=t(key);
     if(descEl.textContent!==val)descEl.textContent=val;
   }
+  const settingsBtn=$('handoff-settings-btn');
+  if(settingsBtn)setAttr(settingsBtn,'title',t('handoffHideTip'));
+  for(const btn of document.querySelectorAll('[data-panel-handoff-choice]')){
+    setAttr(btn,'aria-pressed',String((btn.dataset.panelHandoffChoice==='true')===enabled));
+  }
+  for(const btn of document.querySelectorAll('[data-panel-handoff-skill-choice]')){
+    setAttr(btn,'aria-pressed',String((btn.dataset.panelHandoffSkillChoice==='true')===skillEnabled));
+  }
 }
 function openHandoffModal(){
   if(handoffPref&&!handoffPref.enabled)return;
@@ -3085,9 +3093,25 @@ function closeHandoffModal(){
   if(!modal||modal.hidden)return;
   handoffOpen=false;
   modal.hidden=true;
+  hidden('handoff-quick-settings',true);
+  const settingsBtn=$('handoff-settings-btn');
+  if(settingsBtn)setAttr(settingsBtn,'aria-expanded','false');
   $('comp-handoff-btn')?.focus();
 }
 $('comp-handoff-btn')?.addEventListener('click',openHandoffModal);
+$('handoff-settings-btn')?.addEventListener('click',()=>{
+  const box=$('handoff-quick-settings'),btn=$('handoff-settings-btn');
+  if(!box)return;
+  const open=box.hidden;
+  box.hidden=!open;
+  if(btn)setAttr(btn,'aria-expanded',String(open));
+});
+for(const btn of document.querySelectorAll('[data-panel-handoff-choice]')){
+  btn.addEventListener('click',()=>void handoffPref?.choose?.(btn.dataset.panelHandoffChoice==='true'));
+}
+for(const btn of document.querySelectorAll('[data-panel-handoff-skill-choice]')){
+  btn.addEventListener('click',()=>void handoffSkillPref?.choose?.(btn.dataset.panelHandoffSkillChoice==='true'));
+}
 $('handoff-close-btn')?.addEventListener('click',closeHandoffModal);
 $('handoff-cancel-btn')?.addEventListener('click',closeHandoffModal);
 $('handoff-modal')?.addEventListener('click',e=>{if(e.target===$('handoff-modal'))closeHandoffModal();});

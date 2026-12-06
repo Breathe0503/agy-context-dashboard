@@ -368,12 +368,20 @@ try {
   assert.match(handoffText, /transcript\.jsonl/);
   assert.doesNotMatch(handoffText, /上下文占用要点/);
   assert.equal(await page.locator('#ag-pulse-status-bar').locator('#handoff-skill-btn').isVisible(), true);
-  await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
+  // Clicking Hide / Settings inside Handoff dialog closes dialog, opens Settings and highlights both switches
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-settings-btn').click();
   await handoffDialog.waitFor({ state: 'hidden' });
+  const dialogJump = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      settingsOpen: sr.getElementById('pulse-settings-dialog')?.getAttribute('data-open'),
+      handoffHighlighted: sr.querySelector('[data-setting-key="handoff"]')?.getAttribute('data-highlighted'),
+      skillHighlighted: sr.querySelector('[data-setting-key="handoffSkill"]')?.getAttribute('data-highlighted'),
+    };
+  });
+  assert.deepEqual(dialogJump, { settingsOpen: 'true', handoffHighlighted: 'true', skillHighlighted: 'true' });
 
   // 7d. Settings toggles independently disable bundled agy-handoff skill & Handoff UI (#214)
-  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
-  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
@@ -412,13 +420,13 @@ try {
   await wlTip.waitFor({ state: 'hidden' });
   const highlighted = await page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    const row = sr.querySelector('[data-setting-key="handoff"]');
     return {
       settingsOpen: sr.getElementById('pulse-settings-dialog')?.getAttribute('data-open'),
-      highlighted: row?.getAttribute('data-highlighted'),
+      highlighted: sr.querySelector('[data-setting-key="handoff"]')?.getAttribute('data-highlighted'),
+      skillHighlighted: sr.querySelector('[data-setting-key="handoffSkill"]')?.getAttribute('data-highlighted'),
     };
   });
-  assert.deepEqual(highlighted, { settingsOpen: 'true', highlighted: 'true' });
+  assert.deepEqual(highlighted, { settingsOpen: 'true', highlighted: 'true', skillHighlighted: 'true' });
   await page.evaluate(() => { window.testContextFractionOverride = null; });
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
 
