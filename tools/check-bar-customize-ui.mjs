@@ -97,13 +97,18 @@ try {
   const barBox = await s.locator('.bar').boundingBox();
   assert.ok(box && barBox && box.y + box.height <= barBox.y + 1, `settings panel (${box?.y}+${box?.height}) must stay above bar (${barBox?.y}) without covering it`);
 
-  // Verify bar stays transparent by default (no outer capsule) and context ring renders visibly before/during/after customization
+  // Verify bar defaults to unified rounded pill capsule, classic switches to transparent borderless strip, and context ring renders visibly before/during/after customization
+  assert.equal(await s.getAttribute('data-visual-style'), 'pill');
   const initialBarBg = await s.locator('.bar').evaluate(el => getComputedStyle(el).backgroundColor);
   const initialBarBorder = await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth);
   const initialCtxRingBg = await s.locator('#context-ring').evaluate(el => getComputedStyle(el).backgroundImage);
-  assert.equal(initialBarBg, 'rgba(0, 0, 0, 0)');
-  assert.equal(initialBarBorder, '0px');
+  assert.notEqual(initialBarBg, 'rgba(0, 0, 0, 0)');
+  assert.equal(initialBarBorder, '1px');
   assert.match(initialCtxRingBg, /^conic-gradient\(/);
+  await s.locator('[data-bar-visual-style-choice=classic]').click();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.getAttribute('data-visual-style') === 'classic');
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
 
   await s.locator('[data-bar-color-slot=speed][data-bar-color-preset="#7c3aed"]').click();
   await page.waitForFunction(() => getComputedStyle(document.getElementById('ag-pulse-status-bar')).getPropertyValue('--pulse-bar-speed') !== '');

@@ -28,10 +28,10 @@ module.exports = function createAgPulseTheme() {
   const palettes = {
     dark: { scheme:'dark', page:'#121315', background:'#1c1d1f', card:'#2a2c2f', 'card-end':'#303235', foreground:'#e1e3e7', chip:'#aaaeb6', muted:'#adb2ba', subtle:'#a3aab5', label:'#b8bdc5', hover:'#292b2e', 'hover-text':'#d9dce2', accent:'#85a8ff', 'context-accent':'#7688b2', 'quota-accent':'#7ea5ff', emphasis:'#dbe5ff', border:'#41454d', separator:'#ffffff15', track:'#ffffff15', control:'#383b3f', 'control-text':'#c2c7d1', menu:'#303338', selected:'#444950', ring:'#9fadc7', 'ring-track':'#565c67', dot:'#777c84', success:'#8bb19b', warning:'#d7b079', danger:'#e99b9b', shadow:'#0005',
       'seg-chat':'#2ee6a6','seg-tool':'#f28c38','seg-system':'#94a3b8','seg-rules':'#f05a67','seg-skills':'#38d97c','seg-subagents':'#cf79f2',
-      'seg-plugins':'#f5b82e','seg-mcp':'#ec5a96','seg-thinking':'#a78bfa','seg-reply':'#7494b8','seg-assistant':'#7494b8','seg-other':'#64748b' },
+      'seg-plugins':'#f5b82e','seg-mcp':'#ec5a96','seg-thinking':'#a78bfa','seg-reply':'#60a5fa','seg-assistant':'#7494b8','seg-other':'#64748b' },
     light: { scheme:'light', page:'#f5f6f8', background:'#ffffff', card:'#ffffff', 'card-end':'#f5f7fa', foreground:'#202631', chip:'#485261', muted:'#596575', subtle:'#626d7c', label:'#515c6b', hover:'#e9edf3', 'hover-text':'#172333', accent:'#315fc4', 'context-accent':'#4e6799', 'quota-accent':'#4678e6', emphasis:'#284e9b', border:'#ccd3df', separator:'#18253b20', track:'#dce2ec', control:'#e8edf4', 'control-text':'#354255', menu:'#ffffff', selected:'#e4ebf6', ring:'#4667a0', 'ring-track':'#c5cedd', dot:'#707b8a', success:'#347451', warning:'#8b601b', danger:'#b13c3c', shadow:'#14234026',
       'seg-chat':'#0f9f74','seg-tool':'#d97706','seg-system':'#64748b','seg-rules':'#dc3545','seg-skills':'#16a34a','seg-subagents':'#a855f7',
-      'seg-plugins':'#ca8a04','seg-mcp':'#db2777','seg-thinking':'#7c3aed','seg-reply':'#476f95','seg-assistant':'#476f95','seg-other':'#475569' },
+      'seg-plugins':'#ca8a04','seg-mcp':'#db2777','seg-thinking':'#7c3aed','seg-reply':'#2563eb','seg-assistant':'#476f95','seg-other':'#475569' },
   };
   const declarations = theme => Object.entries(palettes[theme]).map(([key,value])=>`--pulse-${key}:${value}`).join(';');
   function css(selector) {
