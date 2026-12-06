@@ -1199,6 +1199,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(targets.size){
       modelObserver??=new MutationObserver(records=>{
         if(!records.some(r=>!isOwnNode(r.target)))return;
+        syncBarThinking();
         if(syncModelChoice({renderNow:true})&&!pending&&node?.isConnected)void refresh();
       });
       for(const target of targets)modelObserver.observe(target,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','data-testid']});
@@ -1219,13 +1220,79 @@ module.exports = function installAgPulseInlineWidget() {
   let cardSide=null;
   let ignoreLeaveUntil=0,ignoreHoverUntil=0;
   let livePinned=false;
-  let liveThinkTimer=null,liveThinkTick=0,barThinkActive=false;
+  let liveThinkTimer=null,liveThinkTick=0,barThinkActive=false,liveChipLoaderActive=false;
   const liveExpandedSubs=new Set();
+  function hasComposerStopButton(){
+    const scope=composer?.box||composer?.row;
+    if(!scope?.querySelectorAll)return false;
+    for(const b of scope.querySelectorAll('[data-testid="stop-button"],[data-testid="cancel-button"],[data-tooltip-id*="stop" i],[data-tooltip-id*="cancel" i],button[aria-label]')){
+      if(isOwnNode(b)||!b.getClientRects?.().length)continue;
+      const tid=b.getAttribute('data-testid')||'',tip=b.getAttribute('data-tooltip-id')||'',al=b.getAttribute('aria-label')||'';
+      if(/^(stop|cancel)-button$/i.test(tid)||/(stop|cancel)/i.test(tip)||/^(?:cancel|stop|取消|停止)(?:\b|\s|生成|任务|响应|$)/i.test(al))return true;
+    }
+    return false;
+  }
+  function isCurrentConversationRunning(){
+    const speed=data?.speed;
+    if(speed&&/RUNNING/i.test(String(speed.status||'')))return true;
+    const curCid=(conversationId()||lastConversation||'').toLowerCase();
+    if(curCid&&Array.isArray(data?.runningSessions)&&data.runningSessions.some(s=>String(s.id||'').toLowerCase()===curCid))return true;
+    return hasComposerStopButton();
+  }
+  function syncBarThinking(){
+    if(!root||disposed||instDisposed)return;
+    const barThinkEl=$('bar-thinking-indicator');
+    const prevBarThink=barThinkActive;
+    barThinkActive=Boolean(thinkingStatus.enabled&&isCurrentConversationRunning());
+    if(barThinkEl){
+      hidden(barThinkEl,!barThinkActive);
+      if(barThinkActive){
+        const v=thinkingLoader.variant,thinkKey=`${v}|${language.language}`;
+        if(barThinkEl.dataset.loaderKey!==thinkKey||!barThinkEl.firstElementChild){
+          barThinkEl.dataset.loader=v;
+          barThinkEl.dataset.loaderKey=thinkKey;
+          const lbl=document.createElement('span');lbl.className='bar-think-label';lbl.textContent=t('liveActThinking');
+          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick),lbl);
+        }
+        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')}`;
+        attribute(barThinkEl,'title',loaderTitle);
+      }else if(barThinkEl.dataset.loader){
+        delete barThinkEl.dataset.loader;
+        delete barThinkEl.dataset.loaderKey;
+        barThinkEl.replaceChildren();
+      }
+    }
+    if(prevBarThink!==barThinkActive){
+      syncLiveChipIndicator();
+      densityProbe=null;scheduleLayout();
+    }
+    syncLiveThinkingTimer();
+  }
+  function syncLiveChipIndicator(){
+    const dotEl=$('live-sessions-dot'),loaderEl=$('live-sessions-loader');
+    if(!dotEl||!loaderEl)return;
+    const list=liveSessions.enabled&&Array.isArray(data?.runningSessions)?data.runningSessions:[];
+    const hasLive=list.length>0,blockerCount=list.filter(s=>Boolean(s.waitingBlocker)).length;
+    const useLoader=Boolean(hasLive&&thinkingStatus.enabled&&blockerCount===0&&!barThinkActive);
+    liveChipLoaderActive=useLoader;
+    hidden(dotEl,useLoader);
+    hidden(loaderEl,!useLoader);
+    if(useLoader){
+      const v=thinkingLoader.variant;
+      if(loaderEl.dataset.loader!==v||!loaderEl.firstElementChild){
+        loaderEl.dataset.loader=v;
+        loaderEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick));
+      }
+    }else if(loaderEl.dataset.loader){
+      delete loaderEl.dataset.loader;
+      loaderEl.replaceChildren();
+    }
+  }
   function stopLiveThinkingTimer(){if(liveThinkTimer){clearInterval(liveThinkTimer);liveThinkTimer=null;}}
   function shouldRunAsciiTimer(){
     if(disposed||instDisposed||!thinkingStatus.enabled||thinkingLoader.variant!=='ascii')return false;
     const hasLive=liveSessions.enabled&&Array.isArray(data?.runningSessions)&&data.runningSessions.length>0;
-    return Boolean((hasLive&&cardName==='live')||barThinkActive||settingsOpen);
+    return Boolean((hasLive&&cardName==='live')||barThinkActive||liveChipLoaderActive||settingsOpen);
   }
   function syncLiveThinkingTimer(){
     if(!shouldRunAsciiTimer()){stopLiveThinkingTimer();return;}
@@ -1730,7 +1797,7 @@ module.exports = function installAgPulseInlineWidget() {
       :host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #speed-card dl.stats-grid dd{font-size:13px}:host(:is([data-speed-style=minimal],[data-speed-style=bolt])) #speed-card dl.stats-grid strong{font-weight:500}
       @media(prefers-reduced-motion:no-preference){#speed-card:not([hidden]) .speed-min-dot.is-live{animation:speed-dot-breathe 1.8s ease-in-out infinite}.speed-bolt-icon.is-live,#speed-card:not([hidden]) .speed-bolt-tip.is-live{filter:drop-shadow(0 0 3px var(--pulse-bolt-glow));animation:speed-bolt-pulse 1.5s ease-in-out infinite}}
       .live-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:1px 5px;margin:0;border-radius:999px;background:transparent;color:var(--pulse-foreground);font-weight:550;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}.live-chip:hover,.live-chip[aria-expanded=true]{background:var(--pulse-hover);color:var(--pulse-accent)}.live-chip[hidden]{display:none!important}
-      .live-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 20%,transparent);flex:none}.live-chip[data-has-blocker=true] .live-dot{background:var(--pulse-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-warning) 28%,transparent)}@media(prefers-reduced-motion:no-preference){.live-dot{animation:live-dot-breathe 2s ease-in-out infinite}}@keyframes live-dot-breathe{0%,100%{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 22%,transparent)}50%{opacity:.55;box-shadow:0 0 0 1px color-mix(in srgb,var(--pulse-accent) 10%,transparent)}}
+      .live-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 20%,transparent);flex:none}.live-dot[hidden],.live-chip-loader[hidden]{display:none!important}.live-chip-loader{display:inline-flex;align-items:center;justify-content:center;flex:none}.live-chip[data-has-blocker=true] .live-dot{background:var(--pulse-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-warning) 28%,transparent)}@media(prefers-reduced-motion:no-preference){.live-dot{animation:live-dot-breathe 2s ease-in-out infinite}}@keyframes live-dot-breathe{0%,100%{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--pulse-accent) 22%,transparent)}50%{opacity:.55;box-shadow:0 0 0 1px color-mix(in srgb,var(--pulse-accent) 10%,transparent)}}
       .live-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;margin-bottom:6px;border-bottom:1px solid var(--pulse-separator)}.live-card-title{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--pulse-foreground)}.live-card-title svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.live-head-right{display:inline-flex;align-items:center;gap:8px;flex:none}.live-pin-btn,.live-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:2px 7px;border-radius:6px;cursor:pointer;transition:all 120ms ease}.live-settings-btn{color:var(--pulse-label)}.live-pin-btn:hover,.live-settings-btn:hover{color:var(--pulse-accent);background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}.live-pin-btn[aria-pressed=true]{background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);border-color:color-mix(in srgb,var(--pulse-accent) 42%,transparent);font-weight:500}.live-card-count{font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
       .pill-style-tip{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding:3px 7px;border-radius:7px;background:color-mix(in srgb,var(--pulse-accent) 10%,var(--pulse-background));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));font-size:10.5px;line-height:14px}.pill-style-tip[hidden]{display:none}.pill-style-tip-btn{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--pulse-accent);font:inherit;font-weight:500;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill-style-tip-btn:hover{text-decoration:underline}.pill-style-tip-close{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:4px;background:none;color:var(--pulse-muted);font:inherit;font-size:13px;line-height:1;display:grid;place-items:center;cursor:pointer}.pill-style-tip-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .live-list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}.live-empty{padding:14px 4px;text-align:center;color:var(--pulse-muted);font-size:11.5px}
@@ -1750,7 +1817,7 @@ module.exports = function installAgPulseInlineWidget() {
       <button type="button" class="strip-toggle" id="strip-toggle" aria-expanded="true" aria-label="Collapse to minimal bar" title="Collapse to minimal bar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button>
       <span class="dot" id="dot" title="Connecting"></span>
       <span class="bar-think-pill" id="bar-thinking-indicator" aria-hidden="true" hidden></span>
-      <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" aria-hidden="true"></span><span id="live-sessions-label">0</span></button>
+      <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" id="live-sessions-dot" aria-hidden="true"></span><span class="live-chip-loader" id="live-sessions-loader" aria-hidden="true" hidden></span><span id="live-sessions-label">0</span></button>
       <button class="chip" data-card="speed" data-i18n-aria="session" aria-controls="speed-card" aria-expanded="false"><svg class="cat-badge" id="strip-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span class="rounds dim" id="rounds"></span><strong id="tps">—</strong><span>tok/s</span></button>
       <button class="chip" data-card="cache" data-i18n-aria="panelCache" aria-controls="cache-card" aria-expanded="false">${svg('cache')}<svg class="collection-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6v4m0 2v.1"/></svg><svg class="collection-processing" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M8 1v3m3-2v3"/></svg><span class="collection-label"></span><span class="cache-total" id="cache-total"><span id="cache-total-num">—</span><span class="cache-unit"> tok</span></span><span class="cache-hit" id="cache-hit" hidden></span></button>
       <button class="chip" data-card="quota" data-i18n-aria="quotaRingTitle" aria-controls="quota-card" aria-expanded="false"><svg class="quota-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-track" cx="10" cy="10" r="8"/><circle class="ring-arc" id="quota-ring-arc" cx="10" cy="10" r="8" transform="rotate(-90 10 10)"/></svg><span class="quota-text" id="quota-text">—</span></button>
@@ -2245,6 +2312,7 @@ module.exports = function installAgPulseInlineWidget() {
     const blockerCount=list.filter(s=>Boolean(s.waitingBlocker)).length;
     hidden(chip,!hasLive);
     attribute(chip,'data-has-blocker',blockerCount>0?'true':null);
+    syncLiveChipIndicator();
     if(hasLive){
       const labelText=effectivePlacement()==='topbar'?t('liveSessionsBadge',{n:list.length}):String(list.length);
       text('live-sessions-label',labelText);
@@ -2634,30 +2702,8 @@ module.exports = function installAgPulseInlineWidget() {
     const legacyRate=rateStatus==='legacy',shortRate=rateStatus==='short',bufferedRate=rateStatus==='buffered',unreliableRate=rateStatus==='unreliable';
     const statusRate=legacyRate||shortRate||bufferedRate||unreliableRate;
     const stripRate=!speed||legacyRate?null:!statusRate&&isFiniteRate(speed.latestTps)?speed.latestTps:isFiniteRate(speed.tps)?speed.tps:null;
-    const isRunning=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
-    const barThinkEl=$('bar-thinking-indicator');
-    const prevBarThink=barThinkActive;
-    barThinkActive=Boolean(thinkingStatus.enabled&&isRunning);
-    if(barThinkEl){
-      hidden(barThinkEl,!barThinkActive);
-      if(barThinkActive){
-        const v=thinkingLoader.variant,thinkKey=`${v}|${language.language}`;
-        if(barThinkEl.dataset.loaderKey!==thinkKey||!barThinkEl.firstElementChild){
-          barThinkEl.dataset.loader=v;
-          barThinkEl.dataset.loaderKey=thinkKey;
-          const lbl=document.createElement('span');lbl.className='bar-think-label';lbl.textContent=t('liveActThinking');
-          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick),lbl);
-        }
-        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')}`;
-        attribute(barThinkEl,'title',loaderTitle);
-      }else if(barThinkEl.dataset.loader){
-        delete barThinkEl.dataset.loader;
-        delete barThinkEl.dataset.loaderKey;
-        barThinkEl.replaceChildren();
-      }
-    }
-    if(prevBarThink!==barThinkActive){densityProbe=null;scheduleLayout();}
-    syncLiveThinkingTimer();
+    const isRunning=isCurrentConversationRunning();
+    syncBarThinking();
     const trailSamples=speed&&!legacyRate?(Array.isArray(speed.recentTps)&&speed.recentTps.length?speed.recentTps.filter(v=>isFiniteRate(v)&&v>0):stripRate>0?[Math.round(stripRate*10)/10]:[]):[];
     const relSpeed=trailSamples.length>=2?(()=>{const mean=trailSamples.reduce((a,b)=>a+b,0)/trailSamples.length;return mean>0?trailSamples[trailSamples.length-1]/mean:1;})():1;
     const catStride=Number.isFinite(relSpeed)&&relSpeed>0?Math.min(0.7,Math.max(0.14,0.36/(relSpeed*relSpeed))):0.36;
@@ -3381,6 +3427,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function tick(){
     if(!root)return;
+    syncBarThinking();
     for(const [window,name]of[['5h','five'],['weekly','week']]){const b=group?.windows?.[window];text(`${name}-timer`,timer(b?.resetAt,true));text(`${name}-countdown`,timer(b?.resetAt));if(b?.resetAt&&Date.parse(b.resetAt)<=Date.now()&&Date.now()-lastExpiredRefresh>30000){lastExpiredRefresh=Date.now();refresh(true);}}
   }
   function setQuotaBusy(busy){
