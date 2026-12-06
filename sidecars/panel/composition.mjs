@@ -406,5 +406,3 @@ export function attachHostContextUsage(composition, hostUsage, creditUsage = nul
     ...(creditUsage ? { creditUsage } : {}),
   };
 }
-
-export { compositionDrilldownItems } from './format.mjs';
