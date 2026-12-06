@@ -74,6 +74,7 @@ window.testTokenBaseBroken=false;
 window.testTokenBaseFetched=false;
 window.testContextFractionOverride=null;
 window.testRequests=[];
+window.testHandoffPrompts=[];
 const samples=${JSON.stringify({ [cidA]: sampleA, [cidB]: sampleB })};
 const tokenBase=${JSON.stringify(tokenBase)};
 const attach=(comp)=>{
@@ -92,6 +93,7 @@ const windows={'5h':{remaining:0.874,available:true,resetAt:new Date(Date.now()+
 window.agPulseHost={
   getPreferences:async()=>window.testPrefs,
   setPreferences:async input=>(window.testPrefs={...window.testPrefs,...input,revision:window.testPrefs.revision+1}),
+  handoffChat:async input=>{window.testHandoffPrompts.push(String(input?.prompt||''));return {ok:true};},
   getMetrics:async(input={})=>{
     window.testRequests.push({conversationId:input.conversationId||null,contextDetail:input.contextDetail===true});
     if(input.contextDetail===true&&!window.testTokenBaseBroken)window.testTokenBaseFetched=true;
@@ -354,43 +356,24 @@ try {
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
-  // 7c. Inline Handoff button next to Compact opens minimal skill-only modal (#214)
+  // 7c. Inline Handoff button next to Compact dispatches agy-handoff skill directly with zero modal popup (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
   await handoffBtn.waitFor({ state: 'visible' });
+  const hasModal = await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-dialog')));
+  assert.equal(hasModal, false, 'intermediate handoff modal must be removed');
   await handoffBtn.click();
-  const handoffDialog = page.locator('#ag-pulse-status-bar').locator('#handoff-dialog');
-  await handoffDialog.waitFor({ state: 'visible' });
-  await page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input').fill('继续修复脱敏交接逻辑');
-  const minimalDialog = await page.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return {
-      hasPreview: Boolean(sr.getElementById('handoff-preview')),
-      hasCopyBtn: Boolean(sr.getElementById('handoff-copy-btn')),
-      hasDownloadBtn: Boolean(sr.getElementById('handoff-download-btn')),
-      skillBtnText: sr.getElementById('handoff-skill-btn')?.textContent,
-    };
-  });
-  assert.deepEqual(minimalDialog, {
-    hasPreview: false,
-    hasCopyBtn: false,
-    hasDownloadBtn: false,
-    skillBtnText: '生成交接文档',
-  });
-  // Clicking Hide / Settings inside Handoff dialog closes dialog, opens Settings and highlights both switches
-  await page.locator('#ag-pulse-status-bar').locator('#handoff-settings-btn').click();
-  await handoffDialog.waitFor({ state: 'hidden' });
-  const dialogJump = await page.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return {
-      settingsOpen: sr.getElementById('pulse-settings-dialog')?.getAttribute('data-open'),
-      handoffHighlighted: sr.querySelector('[data-setting-key="handoff"]')?.getAttribute('data-highlighted'),
-      skillHighlighted: sr.querySelector('[data-setting-key="handoffSkill"]')?.getAttribute('data-highlighted'),
-    };
-  });
-  assert.deepEqual(dialogJump, { settingsOpen: 'true', handoffHighlighted: 'true', skillHighlighted: 'true' });
+  await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
+  const dispatchedPrompt = await page.evaluate(() => window.testHandoffPrompts[0]);
+  assert.match(dispatchedPrompt, /agy-handoff/);
+  assert.match(dispatchedPrompt, /ask_question/);
+  assert.match(dispatchedPrompt, /Gemini 4 Neon \(High\)/);
+  assert.match(dispatchedPrompt, /conversation:\/\//);
+  assert.match(dispatchedPrompt, /transcript\.jsonl/);
 
   // 7d. Disabling either handoffSkill or handoff hides the inline handoff button (#214)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();

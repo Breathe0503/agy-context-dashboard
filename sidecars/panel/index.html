@@ -364,41 +364,6 @@
     <div class="health-note" id="health-note" role="status">Waiting for the first update</div>
     <div class="health-note" id="integration-note" role="status"></div>
     <div class="composition-drilldown-popover" id="panel-composition-popover" role="tooltip" hidden></div>
-    <div class="handoff-backdrop" id="handoff-modal" role="dialog" aria-modal="true" aria-labelledby="handoff-modal-title" hidden>
-      <div class="handoff-dialog">
-        <div class="handoff-head">
-          <div>
-            <h3 class="handoff-title" id="handoff-modal-title" data-i18n="handoffTitle">Handoff to new session</h3>
-            <p class="handoff-desc" id="handoff-modal-desc" data-i18n="handoffDesc">Optionally describe what the new session should finish. Uses the bundled agy-handoff skill to generate a redacted handoff doc with source-session pointers.</p>
-          </div>
-          <div class="handoff-head-actions">
-            <button class="mini-pill-btn handoff-settings-btn" id="handoff-settings-btn" type="button" aria-expanded="false" aria-controls="handoff-quick-settings" data-i18n="handoffHideBtn">Hide / Settings</button>
-            <button class="handoff-close" id="handoff-close-btn" type="button" aria-label="Close">×</button>
-          </div>
-        </div>
-        <div class="handoff-quick-settings" id="handoff-quick-settings" hidden>
-          <div class="handoff-qs-row">
-            <span class="handoff-qs-label" data-i18n="handoffToggle">Handoff to new session</span>
-            <div class="composition-toggle" role="group" data-i18n-aria="handoffToggle">
-              <button type="button" class="composition-toggle-btn" data-panel-handoff-choice="false" data-i18n="handoffOff">Off</button>
-              <button type="button" class="composition-toggle-btn" data-panel-handoff-choice="true" data-i18n="handoffOn">On</button>
-            </div>
-          </div>
-          <div class="handoff-qs-row">
-            <span class="handoff-qs-label" data-i18n="handoffSkillToggle">Bundled agy-handoff skill</span>
-            <div class="composition-toggle" role="group" data-i18n-aria="handoffSkillToggle">
-              <button type="button" class="composition-toggle-btn" data-panel-handoff-skill-choice="false" data-i18n="handoffSkillOff">Disabled</button>
-              <button type="button" class="composition-toggle-btn" data-panel-handoff-skill-choice="true" data-i18n="handoffSkillOn">Enabled</button>
-            </div>
-          </div>
-        </div>
-        <label class="handoff-label" for="handoff-goal-input" data-i18n="handoffGoalLabel">Handoff goal</label>
-        <textarea class="handoff-textarea" id="handoff-goal-input" rows="4"></textarea>
-        <div class="handoff-actions">
-          <button class="handoff-primary-btn" id="handoff-skill-btn" type="button" data-i18n="handoffSkillBtn">Generate handoff doc</button>
-        </div>
-      </div>
-    </div>
   </main>
 </body>
 </html>

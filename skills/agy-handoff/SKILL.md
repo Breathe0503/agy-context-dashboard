@@ -1,29 +1,49 @@
 ---
 name: agy-handoff
-description: 'Compact the current Antigravity session into a high-signal, redacted handoff document in the OS temp directory with exact source-session pointers for seamless pickup in a new session. Trigger when context occupancy is high or the user invokes Handoff to New Session.'
+description: 'Compact the current Antigravity session into a high-signal, redacted handoff document in the OS temp directory, present a copy-ready starter prompt, and offer a one-click confirmation with model selection to launch the new session directly via ConversationService. Trigger when context occupancy is high or the user invokes Handoff to New Session.'
 ---
 
 # Antigravity Session Handoff (`agy-handoff`)
 
-Write a concise, verifiable handoff document so a fresh Antigravity session can continue immediately without relitigating settled decisions, repeating failed approaches, or losing critical details.
+Compress the current session into a concise, verifiable handoff document so a fresh Antigravity session can continue immediately without relitigating settled decisions, repeating dead ends, or losing critical details.
 
 ## Workflow
 
-1. **Inspect live workspace state (safe stop)**:
+1. **Inspect live workspace & session context (safe stop)**:
    - Run lightweight read-only checks (`git status --short`, current branch or worktree path, recent commits, and any active background tasks or listening ports).
-   - Never perform destructive or external write actions (`git push`, deleting branches, posting external comments) unless the user explicitly instructed you to.
-2. **Save to the OS temp directory (never dirty the repo)**:
-   - Write the handoff file to `$TMPDIR/agy-handoff-<YYYYMMDD>-<slug>.md` (fallback `/tmp/agy-handoff-<YYYYMMDD>-<slug>.md` on macOS/Linux, `%TEMP%\agy-handoff-<YYYYMMDD>-<slug>.md` on Windows).
-   - **Never duplicate** content already captured in specs, plans, ADRs, issues, PRs, commits, or diffs — reference them by exact file path, commit SHA, or URL instead.
+   - Never run destructive or external write actions (`git push`, deleting branches, posting external comments) unless explicitly instructed.
+   - When `$ANTIGRAVITY_LS_ADDRESS` and `$ANTIGRAVITY_CSRF_TOKEN` are set, read:
+     - Current conversation metadata via `POST http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/GetConversation` (`x-antigravity-csrf-token: $ANTIGRAVITY_CSRF_TOKEN`, `{"conversationId": "$ANTIGRAVITY_CONVERSATION_ID"}`) to capture `metadata.projectId`, `metadata.environmentId` (if present), and `annotations.title`.
+     - Live available models (best-effort) via `POST http://$ANTIGRAVITY_LS_ADDRESS/exa.language_server_pb.LanguageServerService/GetUserStatus` (`x-codeium-csrf-token: $ANTIGRAVITY_CSRF_TOKEN`, `{}`) → `userStatus.cascadeModelConfigData.clientModelConfigs` (`label` + `modelOrAlias.model`).
+2. **Write a redacted handoff document to the OS temp directory**:
+   - Save to `$TMPDIR/agy-handoff-<YYYYMMDD>-<slug>.md` (fallback `/tmp/agy-handoff-<YYYYMMDD>-<slug>.md` on macOS/Linux, `%TEMP%\agy-handoff-<YYYYMMDD>-<slug>.md` on Windows) so the workspace repository stays clean.
+   - **Never duplicate** content already tracked in specs, plans, ADRs, issues, PRs, commits, or diffs — reference them by exact file path, commit SHA, or URL instead.
    - **Redact all secrets and personal paths**: replace API keys, tokens, cookies, passwords, and PII with `[REDACTED]`, and home directories with `~`.
-   - If the user provided a **Handoff Goal**, tailor the entire document tightly around that goal.
-3. **Include these required sections**:
-   - **Source Session & Backtrack Pointers**: Original session ID, `conversation://<cid>`, and `~/.gemini/antigravity/brain/<cid>/.system_generated/logs/transcript.jsonl` so the next session can retrieve any omitted detail verbatim.
-   - **Goal & Acceptance Criteria**: Concrete outcome the next session should finish.
-   - **Settled Decisions**: Confirmed user decisions the next session should respect without re-asking.
-   - **Ruled-Out Dead Ends**: Approaches already tried and rejected (with evidence) so the next session does not retry them.
-   - **Verified Live State**: Current branch/worktree, modified files, and key verification commands with real exit codes.
-   - **Suggested Skills**: Specific skills the incoming session should load (if any).
-   - **First Concrete Next Step**: Exact first action to run, with a reminder to trust settled decisions while re-verifying live git/runtime state before editing.
-4. **Return a copy-ready starter prompt**:
-   - End your reply with a short fenced prompt the user can paste directly into a new Antigravity session, referencing the temp handoff file path, the handoff goal, and `conversation://<cid>`.
+   - Include these sections:
+     - **Source Session & Backtrack Pointers**: Original session ID, `conversation://<cid>`, and `~/.gemini/antigravity/brain/<cid>/.system_generated/logs/transcript.jsonl`.
+     - **Goal & Acceptance Criteria**: Focus tightly on the user's goal (if specified) or current unfinished objective.
+     - **Settled Decisions**: Confirmed user decisions to trust without re-asking.
+     - **Ruled-Out Dead Ends**: Rejected approaches (with evidence) so the next session does not repeat them.
+     - **Verified Live State**: Current branch/worktree, modified files, and key verification commands with real exit codes.
+     - **Suggested Skills**: Specific skills the incoming session should load (if any).
+     - **First Concrete Next Step**: Exact first action, reminding the incoming agent to trust settled decisions while re-verifying live git/runtime state before editing.
+3. **Output a copy-ready starter prompt**:
+   - Show the temp handoff file link and a short fenced starter prompt ready to paste into a new session (referencing the temp file path, handoff goal if any, and `conversation://<cid>`).
+4. **Offer one-click launch + model selection via `ask_question`**:
+   - If `$ANTIGRAVITY_LS_ADDRESS`, `$ANTIGRAVITY_CSRF_TOKEN`, and the `ask_question` tool are available, call `ask_question` with **one** concise question asking whether to send the starter prompt to a new conversation in the same project and which model to use (in the user's language).
+   - Provide 3–4 single-click options:
+     1. `(Recommended)` Launch new session with the **current session's model** (matched from `clientModelConfigs`, or `Pro (pro)` if unavailable).
+     2. Launch new session with a distinct alternative model from `clientModelConfigs` (e.g., another model family / tier) or `Flash (flash)`.
+     3. Launch new session with `Flash (flash)` (omit if already Option 2).
+     4. Do not launch now — I will copy manually.
+   - If `$ANTIGRAVITY_LS_ADDRESS` or `ask_question` is unavailable, stop cleanly after Step 3.
+5. **Create & launch the new conversation when confirmed**:
+   - If the user declines, stop cleanly.
+   - If the user picks a launch option (or enters a custom model/note in `Other`), call `POST http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation` with headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $ANTIGRAVITY_CSRF_TOKEN` and JSON payload:
+     - `projectId`: from `GetConversation` (fallback `$ANTIGRAVITY_PROJECT_ID`).
+     - `environmentId`: include only when `GetConversation` returned a non-empty `environmentId` (preserves the exact worktree/environment).
+     - `title`: concise continuation title.
+     - `model`: matched `modelOrAlias.model` ID from `GetUserStatus`, or official tier alias (`"pro"`, `"flash"`, `"flash_lite"`). Always pass `model` explicitly so it does not silently downgrade to `"flash"`.
+     - `prompt`: `[{"text": "<starter prompt>"}]` (append any extra user note from `Other` if provided).
+   - If `CreateConversation` returns non-200 for a specific model ID, retry once with the corresponding tier alias (`"pro"` or `"flash"`). If it still fails, report the error cleanly and point back to the copy-ready prompt from Step 3.
+   - On success, return a clickable link `[<title>](conversation://<new-cid>)` so the user can jump directly into the new session.

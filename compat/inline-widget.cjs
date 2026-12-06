@@ -714,7 +714,6 @@ module.exports = function installAgPulseInlineWidget() {
     text('usage-today-label',tw?'今日用量':(zh?'今日用量':'Today'));text('usage-month-label',tw?'本月用量':(zh?'本月用量':'This month'));
     text('usage-open-label',tw?'檢視用量統計':(zh?'查看用量统计':'View token usage'));updateMenu?.localize();
     const liveHideBtn=$('live-settings-btn');if(liveHideBtn)attribute(liveHideBtn,'title',t('liveSessionsHideTip'));
-    const handoffHideBtn=$('handoff-settings-btn');if(handoffHideBtn)attribute(handoffHideBtn,'title',t('handoffHideTip'));
     const pillTipClose=$('pill-style-tip-close');if(pillTipClose)attribute(pillTipClose,'title',t('barStyleTipDismiss'));
     updateGuide();
   }
@@ -1746,13 +1745,6 @@ module.exports = function installAgPulseInlineWidget() {
       .comp-pop-list{display:grid;gap:3px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}
       .comp-pop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
       .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
-      .handoff-dialog{position:fixed;inset:0;z-index:2147483060;background:rgba(0,0,0,.52);display:flex;align-items:center;justify-content:center;padding:12px;color:var(--pulse-foreground)}.handoff-dialog[hidden]{display:none}
-      .handoff-surface{width:min(460px,100%);display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
-      .handoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.handoff-head-actions{display:inline-flex;align-items:center;gap:6px;flex:none}.handoff-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:3px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease}.handoff-settings-btn:hover{background:var(--pulse-hover);color:var(--pulse-foreground);border-color:var(--pulse-accent)}.handoff-title{margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--pulse-foreground)}.handoff-desc{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--pulse-muted)}
-      .handoff-close{flex:none;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--pulse-muted);font-size:17px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.handoff-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
-      .handoff-label{font-size:11.5px;font-weight:600;color:var(--pulse-label)}.handoff-textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:92px;max-height:180px;padding:9px 11px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.5}.handoff-textarea:focus{outline:none;border-color:var(--pulse-success)}
-      .handoff-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px}
-      .handoff-primary-btn{padding:6px 14px;border:0;border-radius:7px;background:var(--pulse-success);color:#fff;font:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer;transition:filter 120ms ease,transform 100ms ease}.handoff-primary-btn:hover{filter:brightness(1.08)}.handoff-primary-btn:active{transform:scale(.98)}
       .waterline-tip{position:fixed;z-index:2147483010;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;background:var(--pulse-card);border:1px solid color-mix(in srgb,var(--pulse-warning) 48%,var(--pulse-border));box-shadow:0 6px 20px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.3;white-space:nowrap}.waterline-tip[hidden]{display:none}
       .waterline-text{color:var(--pulse-warning);font-weight:600;font-variant-numeric:tabular-nums}
       .waterline-act{padding:2px 7px;border:1px solid var(--pulse-border);border-radius:5px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer}.waterline-act:hover{background:var(--pulse-hover);border-color:var(--pulse-accent)}
@@ -1886,30 +1878,13 @@ module.exports = function installAgPulseInlineWidget() {
       <div class="live-card-head"><span class="live-card-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">${t('liveSessionsTitle')}</span><button type="button" class="live-pin-btn" id="live-pin-btn" aria-pressed="false">${t('liveSessionsPin')}</button></span><span class="live-head-right"><button type="button" class="live-settings-btn" id="live-settings-btn" data-i18n="liveSessionsHideBtn" title="${t('liveSessionsHideTip')}">${t('liveSessionsHideBtn')}</button><span class="live-card-count" id="live-card-count"></span></span></div>
       <div class="live-list" id="live-sessions-list"></div>
     </section><div class="comp-drilldown-popover" id="composition-drilldown-popover" role="tooltip" hidden></div>`);
-    const mkHandoffEl=(tag,cls,id)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(id)el.id=id;return el;};
-    const handoffDlg=mkHandoffEl('div','handoff-dialog','handoff-dialog');handoffDlg.setAttribute('role','dialog');handoffDlg.setAttribute('aria-modal','false');handoffDlg.setAttribute('aria-labelledby','handoff-dialog-title');handoffDlg.hidden=true;
-    const hSurf=mkHandoffEl('div','handoff-surface'),hHead=mkHandoffEl('div','handoff-head'),hHeadText=mkHandoffEl('div');
-    const hTitle=mkHandoffEl('h3','handoff-title','handoff-dialog-title');hTitle.dataset.i18n='handoffTitle';hTitle.textContent=t('handoffTitle');
-    const hDesc=mkHandoffEl('p','handoff-desc','handoff-dialog-desc');hDesc.dataset.i18n='handoffDesc';hDesc.textContent=t('handoffDesc');
-    hHeadText.append(hTitle,hDesc);
-    const hHeadActs=mkHandoffEl('div','handoff-head-actions');
-    const hSettings=mkHandoffEl('button','handoff-settings-btn','handoff-settings-btn');hSettings.type='button';hSettings.dataset.i18n='handoffHideBtn';hSettings.textContent=t('handoffHideBtn');
-    const hClose=mkHandoffEl('button','handoff-close','handoff-close-btn');hClose.type='button';hClose.setAttribute('aria-label','Close');hClose.textContent='×';
-    hHeadActs.append(hSettings,hClose);
-    hHead.append(hHeadText,hHeadActs);
-    const hGoalLbl=mkHandoffEl('label','handoff-label');hGoalLbl.setAttribute('for','handoff-goal-input');hGoalLbl.dataset.i18n='handoffGoalLabel';hGoalLbl.textContent=t('handoffGoalLabel');
-    const hGoalInput=mkHandoffEl('textarea','handoff-textarea','handoff-goal-input');hGoalInput.rows=4;
-    const hActs=mkHandoffEl('div','handoff-actions');
-    const hSkill=mkHandoffEl('button','handoff-primary-btn','handoff-skill-btn');hSkill.type='button';hSkill.dataset.i18n='handoffSkillBtn';hSkill.textContent=t('handoffSkillBtn');
-    hActs.append(hSkill);
-    hSurf.append(hHead,hGoalLbl,hGoalInput,hActs);
-    handoffDlg.append(hSurf);root.append(handoffDlg);
-    const wlTip=mkHandoffEl('div','waterline-tip','context-waterline-tip');wlTip.setAttribute('role','status');wlTip.hidden=true;
-    const wlText=mkHandoffEl('span','waterline-text','waterline-tip-text');
-    const wlCompact=mkHandoffEl('button','waterline-act','waterline-compact-btn');wlCompact.type='button';wlCompact.dataset.i18n='contextCompactBtn';wlCompact.textContent=t('contextCompactBtn');
-    const wlHandoff=mkHandoffEl('button','waterline-act is-handoff','waterline-handoff-btn');wlHandoff.type='button';wlHandoff.dataset.i18n='handoffButton';wlHandoff.textContent=t('handoffButton');
-    const wlSettings=mkHandoffEl('button','waterline-act is-muted','waterline-settings-btn');wlSettings.type='button';wlSettings.dataset.i18n='waterlineSettingsBtn';wlSettings.textContent=t('waterlineSettingsBtn');
-    const wlClose=mkHandoffEl('button','waterline-close','waterline-close-btn');wlClose.type='button';wlClose.textContent='×';
+    const mkWlEl=(tag,cls,id)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(id)el.id=id;return el;};
+    const wlTip=mkWlEl('div','waterline-tip','context-waterline-tip');wlTip.setAttribute('role','status');wlTip.hidden=true;
+    const wlText=mkWlEl('span','waterline-text','waterline-tip-text');
+    const wlCompact=mkWlEl('button','waterline-act','waterline-compact-btn');wlCompact.type='button';wlCompact.dataset.i18n='contextCompactBtn';wlCompact.textContent=t('contextCompactBtn');
+    const wlHandoff=mkWlEl('button','waterline-act is-handoff','waterline-handoff-btn');wlHandoff.type='button';wlHandoff.dataset.i18n='handoffButton';wlHandoff.textContent=t('handoffButton');
+    const wlSettings=mkWlEl('button','waterline-act is-muted','waterline-settings-btn');wlSettings.type='button';wlSettings.dataset.i18n='waterlineSettingsBtn';wlSettings.textContent=t('waterlineSettingsBtn');
+    const wlClose=mkWlEl('button','waterline-close','waterline-close-btn');wlClose.type='button';wlClose.textContent='×';
     wlTip.append(wlText,wlCompact,wlHandoff,wlSettings,wlClose);root.append(wlTip);
     if(targetPlacement==='topbar'){
       if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
@@ -2028,14 +2003,9 @@ module.exports = function installAgPulseInlineWidget() {
     for(const button of root.querySelectorAll('[data-quota-bar-mode]'))button.addEventListener('click',()=>setQuotaBarMode(button.dataset.quotaBarMode));
     $('context-rounds-pill')?.addEventListener('click',()=>{if(data?.speed?.stepBreakdown){stepsDrawerOpen=!stepsDrawerOpen;render();position();}});
     $('context-compact-btn')?.addEventListener('click',()=>triggerCompact());
-    $('context-handoff-btn')?.addEventListener('click',()=>openInlineHandoff());
-    $('handoff-settings-btn')?.addEventListener('click',e=>{closeInlineHandoff();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
-    $('handoff-close-btn')?.addEventListener('click',()=>closeInlineHandoff());
-    $('handoff-dialog')?.addEventListener('click',e=>{if(e.target===$('handoff-dialog'))closeInlineHandoff();});
-    $('handoff-goal-input')?.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();void triggerInlineHandoffSkill();}});
-    $('handoff-skill-btn')?.addEventListener('click',()=>triggerInlineHandoffSkill());
+    $('context-handoff-btn')?.addEventListener('click',()=>void triggerInlineHandoffSkill());
     $('waterline-compact-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerCompact();});
-    $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();openInlineHandoff();});
+    $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerInlineHandoffSkill();});
     $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
     $('waterline-close-btn')?.addEventListener('click',()=>dismissWaterlineTip());
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
@@ -2678,7 +2648,7 @@ module.exports = function installAgPulseInlineWidget() {
     const canHandoff=handoff.enabled&&handoffSkill.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
     if(handoffBtn){
       hidden(handoffBtn,!canHandoff);
-      text('context-handoff-btn-text',t('handoffButton'));
+      if(!handoffSkillTimer)text('context-handoff-btn-text',t('handoffButton'));
       attribute(handoffBtn,'title',t('handoffTitle'));
     }
     hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!canHandoff&&!(compactions!==null&&compactions>0)&&!hasBloat);
@@ -3776,7 +3746,7 @@ module.exports = function installAgPulseInlineWidget() {
       render();
     }).catch(()=>{});
   }
-  let handoffDialogOpen=false,handoffSkillTimer=null;
+  let handoffSkillTimer=null,handoffDispatching=false;
   const waterlineDismissedCids=new Set();
   function dismissWaterlineTip(){
     const cid=conversationId()||data?.speed?.conversationId||'_default';
@@ -3787,7 +3757,7 @@ module.exports = function installAgPulseInlineWidget() {
     const tip=$('context-waterline-tip');if(!tip)return;
     const cid=conversationId()||data?.speed?.conversationId||'_default';
     const ctxChip=root?.querySelector('[data-card="context"]');
-    const blocked=Boolean(!handoff.enabled||cardName||settingsOpen||handoffDialogOpen||usageDashboard?.isOpen||isCompacting||isRunningTurn||!node?.isConnected||parked||!ctxChip||ctxChip.hidden);
+    const blocked=Boolean(!handoff.enabled||cardName||settingsOpen||usageDashboard?.isOpen||isCompacting||isRunningTurn||!node?.isConnected||parked||!ctxChip||ctxChip.hidden);
     const high=Boolean(hasCapacity&&context&&context.usedFraction>=0.80);
     if(blocked||!high||waterlineDismissedCids.has(cid)){hidden(tip,true);return;}
     const pctNum=Math.round(context.usedFraction*100);
@@ -3805,38 +3775,15 @@ module.exports = function installAgPulseInlineWidget() {
     const top=rect.top-tRect.height-8>=8?rect.top-tRect.height-8:Math.min(vh-tRect.height-8,rect.bottom+8);
     style(tip,'left',`${Math.round(left)}px`);style(tip,'top',`${Math.round(top)}px`);
   }
-  const redactHandoffText=raw=>String(raw||'')
-    .replace(/(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi,'$1[REDACTED]')
-    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g,'[REDACTED]')
-    .replace(/(\b(?:api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*["']?)[^\s"';,&]{6,}/gi,'$1[REDACTED]')
-    .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g,'~');
   function buildInlineHandoffSkillPrompt(){
     const isTw=language.language==='zh-TW',isZh=language.language==='zh-CN'||isTw;
     const pick=(cn,en,tw)=>isTw&&tw?tw:(isZh?cn:en);
-    const goal=redactHandoffText(($('handoff-goal-input')?.value||'').replace(/[\r\n]+/g,' ').trim()).slice(0,320);
     const cid=conversationId()||data?.speed?.conversationId||'';
-    const parts=[pick('请加载并使用内置 `agy-handoff` Skill，把当前会话压缩成一份高信噪比、已脱敏的交接文档写入系统临时目录（不污染本仓 Git），并输出可直接粘贴进新会话的接盘引导语。','Use the bundled `agy-handoff` skill to write a concise, redacted handoff document to the OS temp directory (without dirtying git) and return a copy-ready starter prompt for a new session.','請載入並使用內建 `agy-handoff` Skill，將目前工作階段壓縮成一份高信噪比、已去敏的交接文件寫入系統暫存目錄（不污染本倉 Git），並輸出可直接貼上至新工作階段的接手引導語。')];
-    if(goal)parts.push(`${pick('交接目的','Handoff goal','交接目的')}: ${goal}`);
+    const model=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
+    const parts=[pick('请加载并使用内置 `agy-handoff` Skill：核对实时状态并把脱敏交接单写入系统临时目录（不污染本仓 Git），输出可直接粘贴的新会话接盘引导语，并用 ask_question 弹出确认框询问是否直接发到同项目新会话（含模型选择）。','Use the bundled `agy-handoff` skill: inspect live workspace state, write a concise redacted handoff doc to the OS temp directory (without dirtying git), show a copy-ready starter prompt, and call ask_question to confirm launching a new same-project session with model selection.','請載入並使用內建 `agy-handoff` Skill：核對即時狀態並將去敏交接單寫入系統暫存目錄（不污染本倉 Git），輸出可直接貼上的新工作階段接手引導語，並用 ask_question 彈出確認框詢問是否直接送到同專案新工作階段（含模型選擇）。')];
+    if(model)parts.push(`${pick('当前模型','Current model','目前模型')}: ${model}`);
     if(cid)parts.push(`${pick('原会话锚点','Source session','原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
     return parts.join('\n');
-  }
-  function openInlineHandoff(){
-    const dlg=$('handoff-dialog');
-    if(!dlg||!handoff.enabled||!handoffSkill.enabled)return;
-    hide({force:true});
-    const wl=$('context-waterline-tip');if(wl)hidden(wl,true);
-    handoffDialogOpen=true;
-    localize();
-    const input=$('handoff-goal-input');
-    if(input)attribute(input,'placeholder',t('handoffGoalPlaceholder'));
-    text('handoff-skill-btn',t('handoffSkillBtn'));
-    hidden(dlg,false);
-    input?.focus();
-  }
-  function closeInlineHandoff(){
-    const dlg=$('handoff-dialog');
-    handoffDialogOpen=false;
-    if(dlg)hidden(dlg,true);
   }
   async function copyTextHelper(str){
     let copied=false;
@@ -3847,25 +3794,30 @@ module.exports = function installAgPulseInlineWidget() {
     return copied;
   }
   async function triggerInlineHandoffSkill(){
-    const prompt=buildInlineHandoffSkillPrompt(),btn=$('handoff-skill-btn');
-    if(!prompt||!btn)return;
+    if(!handoff.enabled||!handoffSkill.enabled||handoffDispatching)return;
+    const prompt=buildInlineHandoffSkillPrompt();
+    if(!prompt)return;
     const editor=composer?.editor;
     const readText=()=>editor?(editor.textContent||'').replace(/\u200B/g,'').trim():'';
     const isRunningTurn=Boolean(data?.speed&&/RUNNING/i.test(String(data.speed.status||'')));
+    const wl=$('context-waterline-tip');if(wl)hidden(wl,true);
     if(editor?.isConnected&&!isRunningTurn&&readText()===''&&typeof window.agPulseHost?.handoffChat==='function'){
-      closeInlineHandoff();
-      editor.focus();
+      handoffDispatching=true;
       try{
-        const sel=window.getSelection?.();
-        if(sel){const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}
-      }catch{}
-      const res=await window.agPulseHost.handoffChat({prompt}).catch(()=>null);
-      if(res?.ok)return;
+        hide({force:true});
+        editor.focus();
+        try{
+          const sel=window.getSelection?.();
+          if(sel){const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}
+        }catch{}
+        const res=await window.agPulseHost.handoffChat({prompt}).catch(()=>null);
+        if(res?.ok)return;
+      }finally{handoffDispatching=false;}
     }
     const copied=await copyTextHelper(prompt);
-    btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
+    text('context-handoff-btn-text',t(copied?'handoffSkillCopied':'compositionCopyFailed'));
     clearTimeout(handoffSkillTimer);
-    handoffSkillTimer=setTimeout(()=>{if($('handoff-skill-btn'))$('handoff-skill-btn').textContent=t('handoffSkillBtn');},2200);
+    handoffSkillTimer=setTimeout(()=>{handoffSkillTimer=null;if(!disposed&&!instDisposed)text('context-handoff-btn-text',t('handoffButton'));},2200);
   }
   async function triggerCompact(){
     const editor=composer?.editor;
@@ -3967,8 +3919,6 @@ module.exports = function installAgPulseInlineWidget() {
     mountTo,park,dispose,hide,fit,tick,position,updateGuide,stopDensityMotion,
     get isSettingsOpen(){return settingsOpen;},
     closeSettings:closeSettingsModal,
-    get isHandoffOpen(){return handoffDialogOpen;},
-    closeHandoff:closeInlineHandoff,
     setPrimary(flag,id){
       const changed=isPrimary!==flag;
       isPrimary=flag;
@@ -3991,7 +3941,7 @@ module.exports = function installAgPulseInlineWidget() {
     onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
     onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();render();fit();}},
     onActivityMiniGameChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}},
-    onHandoffChanged(){if(root){if((!handoff.enabled||!handoffSkill.enabled)&&handoffDialogOpen)closeInlineHandoff();localize();if(settingsOpen)renderSettingsModal();render();fit();}},
+    onHandoffChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();render();fit();}},
     onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},
@@ -4067,7 +4017,7 @@ module.exports = function installAgPulseInlineWidget() {
   const scheduleTurnFooters=()=>{if(turnFooterTimer)return;turnFooterTimer=setTimeout(()=>{turnFooterTimer=0;if(!disposed)for(const inst of instances)if(inst.isPrimary)inst.syncTurnFooters?.();},200);};
   const isInsideActiveEditor=target=>target instanceof Node&&instances.some(inst=>!inst.parked&&inst.composer?.editor&&target!==inst.composer.editor&&inst.composer.editor.contains(target));
   const observer=new MutationObserver(records=>{if(records.some(record=>!isOwnNode(record.target)&&!isInsideActiveEditor(record.target))){scheduleLayout();if(turnFooter.enabled)scheduleTurnFooters();}});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','inert','data-cascade-id','data-testid','data-tooltip-id','aria-label','role','contenteditable']});
-  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();if(inst.isHandoffOpen)inst.closeHandoff?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.hideTurnPopover?.();inst.closeSettings?.({restoreFocus:false});}};
+  const onKey=e=>{if(e.key==='Escape')for(const inst of instances){inst.hide({force:true});if(inst.isSettingsOpen)inst.closeSettings?.();}}, onPointer=e=>{const path=e.composedPath();if(path.some(n=>n instanceof Element&&n.closest?.('[data-ag-pulse-turn-footer]')))return;for(const inst of instances)if(inst.node&&!path.includes(inst.node)){inst.hide();inst.hideTurnPopover?.();inst.closeSettings?.({restoreFocus:false});}};
   const onFocus=e=>{if(!instances.length||!e.composedPath().some(isOwnNode))scheduleLayout();};
   const onMotionChange=()=>{for(const inst of instances)inst.stopDensityMotion();};
   document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPointer);document.addEventListener('focusin',onFocus);
@@ -4083,7 +4033,7 @@ module.exports = function installAgPulseInlineWidget() {
   const timerId=setInterval(()=>{mount();if(!instances.length)pollHostPrefs();for(const inst of instances)inst.poll();},1000);
   window.__agPulseDispose=()=>{
     disposed=true;hostI18nEpoch++;
-    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();thinkingStatus.dispose();thinkingLoader.dispose();activityMiniGame.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
+    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();turnFooter.dispose();sidebarDashboard.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();thinkingStatus.dispose();thinkingLoader.dispose();activityMiniGame.dispose();handoff.dispose();handoffSkill.dispose();hostI18n?.dispose();hostSettings?.dispose();delete window.__agPulseOnPreferences;
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
     document.getElementById('ag-pulse-turn-footer-style')?.remove();
     for(const inst of instances.splice(0))inst.dispose();

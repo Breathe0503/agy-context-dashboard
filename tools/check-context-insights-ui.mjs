@@ -1221,24 +1221,18 @@ try {
   assert.match(copied, /Breakdown:/);
   assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
 
-  // Issue #214: Minimal Handoff to New Session modal opens, copies redacted skill prompt, reveals quick settings, and closes on Escape
-  await widePage.locator('#comp-handoff-btn').click();
-  await widePage.locator('#handoff-modal').waitFor({ state: 'visible' });
-  assert.equal(await widePage.locator('#handoff-preview').count(), 0, '0-token preview must be removed');
-  assert.equal(await widePage.locator('#handoff-copy-btn').count(), 0, '0-token copy button must be removed');
-  await widePage.locator('#handoff-goal-input').fill('Verify handoff modal in /Users/mac/secret.env token=sk-1234567890abcdef');
+  // Issue #214: Panel Handoff button copies agy-handoff skill prompt directly with zero modal popup
+  assert.equal(await widePage.locator('#handoff-modal').count(), 0, 'intermediate panel handoff modal must be removed');
   await widePage.evaluate(() => { window.__copiedReport = ''; });
-  await widePage.locator('#handoff-skill-btn').click();
+  await widePage.locator('#comp-handoff-btn').click();
   await widePage.waitForFunction(() => window.__copiedReport.includes('agy-handoff'));
   const copiedSkill = await widePage.evaluate(() => window.__copiedReport);
   assert.match(copiedSkill, /agy-handoff/);
+  assert.match(copiedSkill, /ask_question/);
+  assert.match(copiedSkill, /Gemini 4 Neon/);
   assert.match(copiedSkill, /conversation:\/\//);
   assert.match(copiedSkill, /transcript\.jsonl/);
-  assert.doesNotMatch(copiedSkill, /\/Users\/mac\/|sk-1234567890abcdef/, 'Handoff skill prompt must redact raw home paths and secrets');
-  await widePage.locator('#handoff-settings-btn').click();
-  await widePage.locator('#handoff-quick-settings').waitFor({ state: 'visible' });
-  await widePage.keyboard.press('Escape');
-  await widePage.locator('#handoff-modal').waitFor({ state: 'hidden' });
+  assert.doesNotMatch(copiedSkill, /\/Users\/mac\//, 'Handoff skill prompt must not leak raw home path');
 
   sessions[cidA] = origSessionA;
   await widePage.close();

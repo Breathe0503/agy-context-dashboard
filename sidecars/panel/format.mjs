@@ -232,19 +232,21 @@ function redactHandoffText(raw) {
     .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g, '~');
 }
 
-export function buildHandoffSkillPrompt({ conversationId = '', goal = '', locale = 'en' } = {}) {
+export function buildHandoffSkillPrompt({ conversationId = '', goal = '', model = '', locale = 'en' } = {}) {
   const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
   const pick = (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
   const cleanGoal = redactHandoffText(String(goal || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
+  const cleanModel = String(model || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
   const cid = typeof conversationId === 'string' && /^[0-9a-f-]{8,64}$/i.test(conversationId.trim()) ? conversationId.trim() : '';
   const parts = [
     pick(
-      '请加载并使用内置 `agy-handoff` Skill，把当前会话压缩成一份高信噪比、已脱敏的交接文档写入系统临时目录（不污染本仓 Git），并输出可直接粘贴进新会话的接盘引导语。',
-      'Use the bundled `agy-handoff` skill to write a concise, redacted handoff document to the OS temp directory (without dirtying git) and return a copy-ready starter prompt for a new session.',
-      '請載入並使用內建 `agy-handoff` Skill，將目前工作階段壓縮成一份高信噪比、已去敏的交接文件寫入系統暫存目錄（不污染本倉 Git），並輸出可直接貼上至新工作階段的接手引導語。',
+      '请加载并使用内置 `agy-handoff` Skill：核对实时状态并把脱敏交接单写入系统临时目录（不污染本仓 Git），输出可直接粘贴的新会话接盘引导语，并用 ask_question 弹出确认框询问是否直接发到同项目新会话（含模型选择）。',
+      'Use the bundled `agy-handoff` skill: inspect live workspace state, write a concise redacted handoff doc to the OS temp directory (without dirtying git), show a copy-ready starter prompt, and call ask_question to confirm launching a new same-project session with model selection.',
+      '請載入並使用內建 `agy-handoff` Skill：核對即時狀態並將去敏交接單寫入系統暫存目錄（不污染本倉 Git），輸出可直接貼上的新工作階段接手引導語，並用 ask_question 彈出確認框詢問是否直接送到同專案新工作階段（含模型選擇）。',
     ),
   ];
   if (cleanGoal) parts.push(`${pick('交接目的', 'Handoff goal', '交接目的')}: ${cleanGoal}`);
+  if (cleanModel) parts.push(`${pick('当前模型', 'Current model', '目前模型')}: ${cleanModel}`);
   if (cid) {
     parts.push(`${pick('原会话锚点', 'Source session', '原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
   }

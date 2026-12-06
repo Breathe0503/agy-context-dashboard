@@ -513,16 +513,20 @@ test('compositionDrilldownItems resolves static groups, aliases, MCP child count
   assert.equal(compositionDrilldownItems(null,'rules'),null);
 });
 
-test('buildHandoffSkillPrompt includes agy-handoff skill trigger, backtrack pointers, and redacts secrets/paths (#214)',()=>{
+test('buildHandoffSkillPrompt includes agy-handoff skill trigger, ask_question flow, model hint, backtrack pointers, and redacts secrets/paths (#214)',()=>{
   const cid='afe4985d-5b2d-4c55-a29b-c9b511afcc09';
-  const promptZh=buildHandoffSkillPrompt({conversationId:cid,goal:'继续修 /Users/alice/secret.env token=sk-abcdef1234567890 api_key=mysecretvalue99',locale:'zh-CN'});
+  const promptZh=buildHandoffSkillPrompt({conversationId:cid,goal:'继续修 /Users/alice/secret.env token=sk-abcdef1234567890 api_key=mysecretvalue99',model:'Gemini 4 Neon (High)',locale:'zh-CN'});
   assert.match(promptZh,/agy-handoff/);
+  assert.match(promptZh,/ask_question/);
+  assert.match(promptZh,/当前模型: Gemini 4 Neon \(High\)/);
   assert.match(promptZh,new RegExp(`conversation://${cid}`));
   assert.match(promptZh,new RegExp(`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`));
   assert.match(promptZh,/\[REDACTED\]/);
   assert.doesNotMatch(promptZh,/\/Users\/alice|sk-abcdef1234567890|mysecretvalue99/);
 
-  const promptEn=buildHandoffSkillPrompt({conversationId:cid,goal:'',locale:'en'});
+  const promptEn=buildHandoffSkillPrompt({conversationId:cid,goal:'',model:'Gemini 4 Carbon (High)',locale:'en'});
   assert.match(promptEn,/Use the bundled `agy-handoff` skill/);
+  assert.match(promptEn,/ask_question/);
+  assert.match(promptEn,/Current model: Gemini 4 Carbon \(High\)/);
   assert.match(promptEn,new RegExp(`conversation://${cid}`));
 });
