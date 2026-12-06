@@ -880,18 +880,18 @@ module.exports = function createHostSettings({
           onClick: () => void barPlacement?.choose?.('inline'),
         },
         {
-          label: t('barPlacementFooter'),
-          attrs: { 'data-bar-placement-choice': 'footer' },
-          active: barPlacement?.placement === 'footer',
-          failed: Boolean(barPlacement?.error && barPlacement?.placement === 'footer'),
-          onClick: () => void barPlacement?.choose?.('footer'),
-        },
-        {
           label: t('barPlacementTopbar'),
           attrs: { 'data-bar-placement-choice': 'topbar' },
           active: barPlacement?.placement === 'topbar',
           failed: Boolean(barPlacement?.error && barPlacement?.placement === 'topbar'),
           onClick: () => void barPlacement?.choose?.('topbar'),
+        },
+        {
+          label: t('barPlacementFooter'),
+          attrs: { 'data-bar-placement-choice': 'footer' },
+          active: barPlacement?.placement === 'footer',
+          failed: Boolean(barPlacement?.error && barPlacement?.placement === 'footer'),
+          onClick: () => void barPlacement?.choose?.('footer'),
         },
       ])
     );

@@ -463,16 +463,43 @@ module.exports = function installAgPulseInlineWidget() {
   };
   const isFooter=(found=composer)=>effectivePlacement(found)==='footer';
   const isTopbar=(found=composer)=>effectivePlacement(found)==='topbar';
-  function applyPlacementStyle(placement){
+  function findPaneTitlebarAnchor(found){
+    const start=found?.box||found?.row;
+    const validToolbar=tb=>{
+      if(!tb?.isConnected||isPulseBar(tb)||!visibleHostElement(tb))return null;
+      const parent=tb.parentElement;
+      if(!parent||parent===document.body||!visibleHostElement(parent))return null;
+      const pr=parent.getBoundingClientRect(),tr=tb.getBoundingClientRect();
+      if(pr.top>56||pr.height<24||pr.height>68||pr.width<240||tr.width<=0||tr.height<=0)return null;
+      if(!getComputedStyle(parent).display.includes('flex'))return null;
+      return {parent,anchor:tb,mode:'titlebar'};
+    };
+    for(let el=start,hops=0;el&&el!==document.body&&el!==document.documentElement&&hops<16;el=el.parentElement,hops++){
+      const list=el.querySelectorAll('[data-testid="pane-titlebar-toolbar"]');
+      if(list.length===1){const hit=validToolbar(list[0]);if(hit)return hit;}
+      else if(list.length>1)break;
+    }
+    return {parent:document.body,anchor:null,mode:'fixed'};
+  }
+  function applyPlacementStyle(placement,topbarMode='fixed'){
     if(!node)return;
     const mode=typeof placement==='boolean'?(placement?'footer':'inline'):placement;
     const prevRoom=mode==='inline'?node.style.getPropertyValue('--pulse-native-room'):'';
     if(node.dataset.placement!==mode)node.dataset.placement=mode;
     if(node.dataset.visualStyle!==barVisualStyle.style)node.dataset.visualStyle=barVisualStyle.style;
     if(mode==='topbar'){
-      node.style.cssText='position:fixed;top:9px;right:112px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:min(440px,calc(100vw - 260px));height:26px;margin:0;box-sizing:border-box;';
+      if(topbarMode==='titlebar'){
+        node.dataset.topbarMode='titlebar';
+        node.style.cssText='display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:min(480px,62%);height:28px;margin:0 8px 0 auto;position:relative;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;';
+      }else{
+        node.dataset.topbarMode='fixed';
+        const bounds=paneBounds();
+        const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
+        node.style.cssText=`position:fixed;top:6px;right:${rightInset}px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:min(460px,calc(100vw - 260px));height:28px;margin:0;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;`;
+      }
       return;
     }
+    if(node.dataset.topbarMode)delete node.dataset.topbarMode;
     node.style.cssText=mode==='footer'
       ?'display:flex;align-items:center;justify-content:center;width:100%;min-width:0;max-width:100%;height:26px;margin:4px 0 0;position:relative;box-sizing:border-box;'
       :'display:flex;align-items:center;min-width:0;max-width:min(100%,var(--pulse-native-room,100%));height:28px;margin:0 3px;position:relative;';
@@ -759,9 +786,22 @@ module.exports = function installAgPulseInlineWidget() {
       const bar=root.querySelector('.bar');
       const DENSITY_CLASSES=['icons-only','compact-text','snug-rounds','mini-rounds','tight-text','trim-hit','dense-text','minimal','minimal-tight','minimal-icon','minimal-empty'];
       const kept=Array.from(node.classList).filter(cls=>!DENSITY_CLASSES.includes(cls));
-      const nextClass=stripMode.mode==='minimal'?[...kept,'minimal','icons-only'].join(' '):kept.join(' ');
+      let nextExtra=[],nextDensity='full';
+      if(stripMode.mode==='minimal'){
+        nextExtra=['minimal','icons-only'];nextDensity='minimal';
+      }else if(node.dataset.topbarMode==='titlebar'&&node.parentElement){
+        const pr=node.parentElement.getBoundingClientRect();
+        const tr=node.nextElementSibling?.getBoundingClientRect();
+        const avail=pr.width-(tr?.width||100)-160;
+        if(avail<210){nextExtra=['icons-only'];nextDensity='icons';}
+        else if(avail<360){nextExtra=['compact-text'];nextDensity='compact-text';}
+      }else if(node.dataset.topbarMode==='fixed'){
+        const bounds=paneBounds();
+        const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
+        if(node.style.right!==`${rightInset}px`)node.style.right=`${rightInset}px`;
+      }
+      const nextClass=[...kept,...nextExtra].join(' ');
       if(node.className!==nextClass)node.className=nextClass;
-      const nextDensity=stripMode.mode==='minimal'?'minimal':'full';
       if(node.dataset.density!==nextDensity)node.dataset.density=nextDensity;
       if(node.dataset.layout!=='ready'){node.dataset.layout='ready';node.inert=false;}
       if(bar&&bar.style.visibility)bar.style.visibility='';
@@ -1072,7 +1112,7 @@ module.exports = function installAgPulseInlineWidget() {
   function observeComposer(){
     resizeObserver?.disconnect();
     resizeObserver??=new ResizeObserver(scheduleLayout);
-    for(const element of new Set([node,composer.row,composer.row.parentElement,composer.branch,composer.editor]))resizeObserver.observe(element);
+    for(const element of new Set([node,node?.parentElement,composer.row,composer.row.parentElement,composer.branch,composer.editor].filter(Boolean)))resizeObserver.observe(element);
     modelObserver?.disconnect();
     const targets=new Set([composer.row,composer.model].filter(Boolean));
     if(targets.size){
@@ -1343,10 +1383,13 @@ module.exports = function installAgPulseInlineWidget() {
     if(node&&(convChanged||(modelChanged&&data)))render();
     const {row,branch}=found;
     const targetPlacement=effectivePlacement(found);
-    const targetParent=targetPlacement==='topbar'?document.body:(targetPlacement==='footer'?row.parentElement:row);
-    const targetAnchor=targetPlacement==='topbar'?null:(targetPlacement==='footer'?row:branch);
+    const tb=targetPlacement==='topbar'?findPaneTitlebarAnchor(found):null;
+    const targetParent=tb?tb.parent:(targetPlacement==='footer'?row.parentElement:row);
+    const targetAnchor=tb?tb.anchor:(targetPlacement==='footer'?row:branch);
     const sameMount=targetPlacement==='topbar'
-      ?(node?.isConnected&&node.parentElement===document.body&&node.dataset.placement==='topbar')
+      ?(tb.mode==='titlebar'
+        ?(node?.isConnected&&node.parentElement===targetParent&&node.nextElementSibling===targetAnchor&&node.dataset.placement==='topbar'&&node.dataset.topbarMode==='titlebar')
+        :(node?.isConnected&&node.parentElement===document.body&&node.dataset.placement==='topbar'&&node.dataset.topbarMode==='fixed'))
       :(node?.isConnected&&node.parentElement===targetParent&&node.previousElementSibling===targetAnchor&&node.dataset.placement===targetPlacement);
     if(node&&node.dataset.scope!==found.kind)node.dataset.scope=found.kind;
     if(sameMount){
@@ -1356,9 +1399,12 @@ module.exports = function installAgPulseInlineWidget() {
     }
     if(node){
       stopDensityMotion();densityFrame=null;densityProbe=null;hide();
-      if(targetPlacement==='topbar')targetParent.append(node);
+      if(targetPlacement==='topbar'){
+        if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
+        else targetParent.append(node);
+      }
       else targetParent.insertBefore(node,targetAnchor.nextSibling);
-      applyPlacementStyle(targetPlacement);observeComposer();
+      applyPlacementStyle(targetPlacement,tb?.mode);observeComposer();
       themeController?.dispose();themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
       if(data?.theme)themeController.setHostTheme(data.theme);
       themeController.setThemeMode?.(themeModePref.value);
@@ -1374,12 +1420,12 @@ module.exports = function installAgPulseInlineWidget() {
     node.dataset.agPulseBar='true';
     node.dataset.pulseWidget='true';
     node.dataset.scope=found.kind;
-    applyPlacementStyle(targetPlacement);
+    applyPlacementStyle(targetPlacement,tb?.mode);
     root=node.attachShadow({mode:'open'});
     setMarkup(root,`<style>${theme.shadowCss()}
       :host{flex:0 999 auto;color-scheme:var(--pulse-scheme);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground);font-size:11px}*{box-sizing:border-box}[hidden]{display:none!important}button,select{font:inherit}button{cursor:pointer}svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;flex:none}button:focus-visible,select:focus-visible{outline:2px solid var(--pulse-accent);outline-offset:2px}
       :host([data-placement=footer]){flex:0 0 auto;width:100%}:host([data-placement=footer]) .bar{justify-content:center;gap:6px;min-height:24px;padding:3px 6px 0;border-top:1px solid var(--pulse-separator)}:host([data-placement=footer].icons-only) .bar{gap:4px}
-      :host([data-placement=topbar]){flex:0 0 auto;width:auto}
+      :host([data-placement=topbar]){flex:0 1 auto;width:auto;-webkit-app-region:no-drag;app-region:no-drag}:host([data-placement=topbar]) .bar,:host([data-placement=topbar]) .chip{-webkit-app-region:no-drag;app-region:no-drag}
       :host([data-visual-style=pill]) .bar{width:auto;min-height:25px;height:25px;padding:0 7px;gap:0;border-radius:999px;border:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);background:color-mix(in srgb,var(--pulse-card) 80%,var(--pulse-control));box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 32%,transparent);transition:border-color 140ms ease,background-color 140ms ease}
       :host([data-visual-style=pill]) .bar:hover{border-color:color-mix(in srgb,var(--pulse-accent) 52%,var(--pulse-border))}
       :host([data-visual-style=pill]) .chip{padding:1px 6px;gap:3.5px;border-radius:999px;line-height:16px}
@@ -1621,7 +1667,10 @@ module.exports = function installAgPulseInlineWidget() {
       <div class="live-card-head"><span class="live-card-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">${t('liveSessionsTitle')}</span><button type="button" class="live-pin-btn" id="live-pin-btn" aria-pressed="false">${t('liveSessionsPin')}</button></span><span class="live-head-right"><button type="button" class="live-settings-btn" id="live-settings-btn" data-i18n="liveSessionsHideBtn" title="${t('liveSessionsHideTip')}">${t('liveSessionsHideBtn')}</button><span class="live-card-count" id="live-card-count"></span></span></div>
       <div class="live-list" id="live-sessions-list"></div>
     </section>`);
-    if(targetPlacement==='topbar')targetParent.append(node);
+    if(targetPlacement==='topbar'){
+      if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
+      else targetParent.append(node);
+    }
     else targetParent.insertBefore(node,targetAnchor.nextSibling);
     attribute(node,'data-speed-style',speedStyle.style);paintSpeed([],'idle',0.36,false);
     for(const cardId of ['speed-card','cache-card','context-card']){const card=$(cardId);if(!card)continue;const note=document.createElement('div');note.className='scope-note';note.dataset.i18n='subagentStats';card.querySelector('.heading').after(note);}
@@ -1976,9 +2025,9 @@ module.exports = function installAgPulseInlineWidget() {
     const addKv=(labelText,ctrlEl,labelId,settingKey)=>{const r=mk('div','settings-kv'),lbl=mk('span','',labelText);if(labelId)lbl.id=labelId;if(settingKey)r.setAttribute('data-setting-key',settingKey);r.append(lbl,ctrlEl);kv.append(r);};
     addKv(t('barPlacement'),segGroup('barPlacement',[
       {label:t('barPlacementInline'),attrs:{'data-bar-placement-choice':'inline'},active:barPlacement.placement==='inline',onClick:()=>void barPlacement.choose('inline')},
-      {label:t('barPlacementFooter'),attrs:{'data-bar-placement-choice':'footer'},active:barPlacement.placement==='footer',onClick:()=>void barPlacement.choose('footer')},
       {label:t('barPlacementTopbar'),attrs:{'data-bar-placement-choice':'topbar'},active:barPlacement.placement==='topbar',onClick:()=>void barPlacement.choose('topbar')},
-    ]));
+      {label:t('barPlacementFooter'),attrs:{'data-bar-placement-choice':'footer'},active:barPlacement.placement==='footer',onClick:()=>void barPlacement.choose('footer')},
+    ]),null,'barPlacement');
     addKv(t('barVisualStyle'),segGroup('barVisualStyle',[
       {label:t('barVisualStylePill'),attrs:{'data-bar-visual-style-choice':'pill'},active:barVisualStyle.style==='pill',onClick:()=>void barVisualStyle.choose('pill')},
       {label:t('barVisualStyleClassic'),attrs:{'data-bar-visual-style-choice':'classic'},active:barVisualStyle.style==='classic',onClick:()=>void barVisualStyle.choose('classic')},
