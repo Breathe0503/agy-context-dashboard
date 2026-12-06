@@ -638,16 +638,19 @@ try {
   assert.equal(calls.audit.length, 1);
   if (wasDeltaTrend) await page.locator('#trend-mode-delta').click();
 
-  // 3b. Token Usage entry inside Cache card + Daily/Weekly Activity & By Model embedded tabs
-  assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary').count(), 0);
-  await page.locator('#cache-tab').click();
-  await page.locator('#panel-usage-entry').waitFor({ state: 'visible' });
+  // 3b. Global Token Usage overview bar at top of Session tab + By Model tab (with inner Activity toggle)
+  assert.equal(await page.locator('#quota-overview,#five-summary,#week-summary,#view-activity-tab').count(), 0);
+  await page.locator('#session-usage-overview').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#panel-usage-today').textContent(), '480K');
+  assert.equal(await page.locator('#panel-usage-week').textContent(), '960K');
   assert.equal(await page.locator('#panel-usage-month').textContent(), '1.9M');
-  await page.locator('#open-panel-activity').click();
+  assert.equal(await page.locator('#panel-usage-total').textContent(), '1.9M');
+  await page.locator('#open-panel-models').click();
   await page.locator('#usage-panel-view').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('#view-activity-tab').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#view-models-tab').getAttribute('aria-selected'), 'true');
   assert.equal(calls.metrics.some(c => c.usageSync), true);
+  // Switch to inner Activity overview tab inside By model view
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
   await page.waitForFunction(() => Boolean(document.querySelector('#usage-embed > div')?.shadowRoot?.querySelector('#heat button')));
   const activityCheck = await page.evaluate(() => {
     const sr = document.querySelector('#usage-embed > div').shadowRoot;
@@ -669,9 +672,9 @@ try {
   assert.ok(activityCheck.heatCount >= 84 && activityCheck.heatCount <= 140 && activityCheck.heatCount % 7 === 0, `Expected responsive 12-20 week window in embedded sidebar, got ${activityCheck.heatCount}`);
   assert.equal(activityCheck.heatOverflow, false, 'Embedded Token activity heatmap must not overflow horizontally');
   assert.ok(activityCheck.cellW >= 12 && activityCheck.cellDiff <= 1.5, `Expected crisp square cells, got ${JSON.stringify(activityCheck)}`);
-  assert.equal(activityCheck.tabsHidden, 'true');
+  assert.notEqual(activityCheck.tabsHidden, 'true');
 
-  // Clicking "View breakdown" inside embedded Activity switches top-level panel tab to By model
+  // Clicking "View breakdown" inside embedded Activity switches to Details and resets scroll
   await page.setViewportSize({ width: 460, height: 340 });
   const usageSwitch = await page.evaluate(() => {
     const doc = document.scrollingElement;
@@ -817,7 +820,6 @@ try {
       ['view-sessions-tab', '会话列表'],
       ['view-requests-tab', '请求日志'],
       ['view-insights-tab', '全局洞察'],
-      ['view-activity-tab', '每日/每周活动'],
       ['view-models-tab', '模型用量'],
     ],
   );
@@ -855,8 +857,10 @@ try {
   assert.ok(distZh.barWidths.length === 6 && distZh.barWidths.every(w => w > 0), `Expected positive dist-bar widths in zh-CN: ${JSON.stringify(distZh.barWidths)}`);
   assert.equal(distZh.insightsOverflow, false);
 
-  await page.locator('#view-activity-tab').click();
+  await page.locator('#view-models-tab').click();
   await page.locator('#usage-panel-view').waitFor({ state: 'visible' });
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
+  await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('overview')?.hidden === false);
   const activityZhOverflow = await page.evaluate(() => ({
     overflow: document.querySelector('.widget').scrollWidth > document.querySelector('.widget').clientWidth,
     title: document.querySelector('#usage-embed > div').shadowRoot.getElementById('activity-title').textContent,
@@ -864,7 +868,7 @@ try {
   assert.equal(activityZhOverflow.overflow, false);
   assert.equal(activityZhOverflow.title, 'Token 活动');
 
-  await page.locator('#view-models-tab').click();
+  await page.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('details-tab').click());
   await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('details')?.hidden === false);
   const modelsZhOverflow = await page.evaluate(() => ({
     overflow: document.querySelector('.widget').scrollWidth > document.querySelector('.widget').clientWidth,
@@ -1067,13 +1071,13 @@ try {
   const coldPage = await browser.newPage({ viewport: { width: 410, height: 680 } });
   coldPage.on('pageerror', err => errors.push(err.message));
   await coldPage.goto(base + '/');
-  await coldPage.locator('#view-activity-tab').click();
+  await coldPage.locator('#view-models-tab').click();
   await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('usage-waiting')?.hidden === false);
   omitUsage = false;
   await coldPage.locator('#refresh-button').click();
-  await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('year-label')?.textContent === '2026');
-  await coldPage.locator('#view-models-tab').click();
   await coldPage.waitForFunction(() => (document.querySelector('#usage-embed > div')?.shadowRoot?.querySelectorAll('#plot .bar-column')?.length || 0) > 0);
+  await coldPage.evaluate(() => document.querySelector('#usage-embed > div').shadowRoot.getElementById('overview-tab').click());
+  await coldPage.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('year-label')?.textContent === '2026');
   await coldPage.close();
 
   // 9. Dual 20K pools: combined 24.2K/40K stays blue, single-pool >=90% turns red, and truncated entries alert clearly

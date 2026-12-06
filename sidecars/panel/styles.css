@@ -96,12 +96,19 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .insights-view[hidden]{display:none}
 .usage-panel-view{flex:1 0 auto;overflow:visible;display:flex;flex-direction:column}
 .usage-panel-view[hidden]{display:none}
-.panel-usage-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding-top:9px;margin-top:10px;border-top:1px solid var(--pulse-separator)}
-.panel-usage-entry[hidden]{display:none}
-.panel-usage-summary{display:flex;gap:14px;min-width:0;flex-wrap:wrap}
-.panel-usage-label{font-size:10px;color:var(--pulse-muted);line-height:14px}
-.panel-usage-val{font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}.panel-usage-val strong{font-weight:600}
-.panel-usage-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.session-usage-overview{flex:none;margin:10px 12px 0;padding:8px 10px 9px;border:1px solid var(--pulse-separator);border-radius:10px;background:color-mix(in srgb,var(--pulse-control) 44%,var(--pulse-background));display:grid;gap:7px}
+.session-usage-overview[hidden]{display:none}
+.usage-overview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.usage-overview-title{font-size:10.5px;font-weight:550;color:var(--pulse-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usage-overview-link{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--pulse-accent);font-size:10.5px;font-weight:550;line-height:15px;white-space:nowrap;flex:none;transition:background-color 120ms ease,border-color 120ms ease}
+.usage-overview-link:hover{background:color-mix(in srgb,var(--pulse-accent) 10%,transparent);border-color:color-mix(in srgb,var(--pulse-accent) 26%,transparent)}
+.usage-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.usage-overview-cell{display:grid;gap:2px;min-width:0;padding:0 10px;border-left:1px solid var(--pulse-separator)}
+.usage-overview-cell:first-child{padding-left:0;border-left:0}
+.usage-overview-label{font-size:10px;line-height:14px;color:var(--pulse-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage-overview-val{display:flex;align-items:baseline;gap:2px;min-width:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.usage-overview-val strong{font-size:15px;line-height:19px;font-weight:600;color:var(--pulse-foreground);letter-spacing:-.25px;overflow:hidden;text-overflow:ellipsis}
+@container ag-panel (max-width:420px){.usage-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 0}.usage-overview-cell{padding:0 8px}.usage-overview-cell:nth-child(odd){padding-left:0;border-left:0}}
 .insights-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .insights-overview-bar{justify-content:space-between}
 .insights-search{flex:1 1 110px;min-width:80px;height:24px;padding:0 7px;border:1px solid var(--pulse-separator);border-radius:6px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:11px}
@@ -157,6 +164,7 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .chip-primary{display:flex;align-items:baseline;gap:3px;min-width:0;max-width:100%;line-height:24px;font-variant-numeric:tabular-nums;letter-spacing:-.4px}.chip-primary strong{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .unit{color:var(--pulse-muted);font-size:11px;letter-spacing:0}#speed-tab .unit,#quota-tab .unit{position:absolute;top:8px;right:8px;line-height:14px}#cache-tab .unit{font-weight:400;margin-left:2px}#context-tab .unit{display:none}
 .chip-secondary{display:block;min-height:14px;min-width:0;max-width:100%;color:var(--pulse-muted);font-size:11px;line-height:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+#strip-cache[data-has-rate=true]{display:inline-block;margin-left:2px;padding:0 5px;border-radius:4px;font-weight:600;color:var(--pulse-accent);background:color-mix(in srgb,var(--pulse-accent) 14%,transparent)}
 @container ag-panel (min-width:381px) and (max-width:460px){.metric-chip{padding:7px 5px}.metric-chip[aria-selected=true]::after{left:5px;right:5px}.metric-label{font-size:10px;gap:3px;letter-spacing:-.15px}.metric-label .icon{width:9px;height:9px}#speed-tab .unit,#quota-tab .unit{top:7px;right:5px;font-size:10px}.chip-secondary{font-size:10px;letter-spacing:-.15px}}
 @container ag-panel (min-width:380px){select[data-quota-family="gemini-argon"]{width:116px}}
 .quota-section[hidden]+.quota-section{border-top:0;margin-top:0;padding-top:0}

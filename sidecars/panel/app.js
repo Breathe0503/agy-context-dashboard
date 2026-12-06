@@ -90,7 +90,7 @@ if(usageFactory&&usagePanelRoot){
     language,
     hostLabel:'Antigravity',
     embedded:true,
-    showHeaderTabs:false,
+    showHeaderTabs:true,
     themeHost:document.documentElement,
     guideDismissed:usageGuideDismissed,
     onDismissGuide:async()=>{
@@ -99,7 +99,10 @@ if(usageFactory&&usagePanelRoot){
     },
     onLanguage:next=>preferences.choose(next),
     onRefresh:()=>refreshManually(true),
-    onTabChange:next=>showPanelView(next==='details'?'models':'activity',{fromUsageUi:true}),
+    onTabChange:()=>{
+      if(document.scrollingElement)document.scrollingElement.scrollTop=0;
+      else window.scrollTo?.(0,0);
+    },
     onScope:async next=>{
       didSyncUsageScope=true;
       const ticket=++scopeRequestEpoch,save=usageScope.choose(next);
@@ -139,38 +142,41 @@ function setInspectedConversation(id){
 }
 
 function showPanelView(nextView,{fromUsageUi=false}={}){
-  if(!['session','sessions','requests','activity','models','insights'].includes(nextView))return;
+  const requestedUsageTab=nextView==='activity'?'overview':nextView==='models'?'details':null;
+  const resolvedView=nextView==='activity'?'models':nextView;
+  if(!['session','sessions','requests','models','insights'].includes(resolvedView))return;
   const prevView=panelView;
-  panelView=nextView;
+  panelView=resolvedView;
   for(const tab of viewTabs){
-    const active=tab.dataset.panelView===nextView;
+    const active=tab.dataset.panelView===resolvedView;
     tab.setAttribute('aria-selected',String(active));
     tab.tabIndex=active?0:-1;
   }
-  const isSession=nextView==='session';
-  const isSessions=nextView==='sessions';
-  const isRequests=nextView==='requests';
-  const isUsage=nextView==='activity'||nextView==='models';
-  const isInsights=nextView==='insights';
+  const isSession=resolvedView==='session';
+  const isSessions=resolvedView==='sessions';
+  const isRequests=resolvedView==='requests';
+  const isUsage=resolvedView==='models';
+  const isInsights=resolvedView==='insights';
   if(!isRequests)closeReqDropdowns(false);
   if(!isUsage)usageDashboard?.closeMenus?.();
-  if(prevView!==nextView){
+  if(prevView!==resolvedView){
     if(document.scrollingElement)document.scrollingElement.scrollTop=0;
     else window.scrollTo?.(0,0);
   }
+  hidden('session-usage-overview',!(isSession&&Boolean(snapshot?.usage)));
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
   hidden('sessions-view',!isSessions);
   hidden('requests-view',!isRequests);
-  const wasUsage=prevView==='activity'||prevView==='models';
-  const targetUsageTab=nextView==='models'?'details':'overview';
+  const wasUsage=prevView==='models';
+  const targetUsageTab=requestedUsageTab||'details';
   if(isUsage&&!wasUsage&&!fromUsageUi)usageDashboard?.setTab(targetUsageTab);
   hidden('usage-panel-view',!isUsage);
   hidden('insights-view',!isInsights);
   if(isRequests){void loadRequestLogs(false);return;}
   if(isInsights||isSessions){if(!insightsData&&!insightsLoading)void loadInsights(false);else renderInsightsView();return;}
   if(isUsage){
-    $('usage-panel-view')?.setAttribute('aria-labelledby',nextView==='models'?'view-models-tab':'view-activity-tab');
+    $('usage-panel-view')?.setAttribute('aria-labelledby','view-models-tab');
     if(wasUsage){if(!fromUsageUi)usageDashboard?.setTab(targetUsageTab);}
     else usageDashboard?.open(snapshot?.usage||null);
     const needSync=!didInitialUsageSync||!snapshot?.usage;
@@ -2084,20 +2090,26 @@ function renderSessionsList() {
 }
 
 function renderUsageSummary(usage){
-  const entry=$('panel-usage-entry');
-  if(!entry)return;
+  const box=$('session-usage-overview');
+  if(!box)return;
   const hasUsage=Boolean(usage);
-  hidden('panel-usage-entry',!hasUsage);
+  hidden('session-usage-overview',!(panelView==='session'&&hasUsage));
   if(!hasUsage)return;
-  const todayTokens=usage.todayTokens,monthTokens=usage.monthTokens;
-  const hasToday=Number.isSafeInteger(todayTokens)&&todayTokens>=0;
-  const hasMonth=Number.isSafeInteger(monthTokens)&&monthTokens>=0;
-  text('panel-usage-today',hasToday?compact(todayTokens):'—');
-  text('panel-usage-today-unit',` ${tokUnit(hasToday?todayTokens:0)}`);
-  hidden('panel-usage-today-unit',!hasToday);
-  text('panel-usage-month',hasMonth?compact(monthTokens):'—');
-  text('panel-usage-month-unit',` ${tokUnit(hasMonth?monthTokens:0)}`);
-  hidden('panel-usage-month-unit',!hasMonth);
+  const scopeTag=usage.scope==='local'?t('usageScopeLocal'):t('usageScopeAccount');
+  text('session-usage-scope-label',`${t('usageOverviewTitle')} · ${scopeTag}`);
+  const items=[
+    ['today',usage.todayTokens],
+    ['week',usage.weekTokens],
+    ['month',usage.monthTokens],
+    ['total',usage.totalTokens],
+  ];
+  for(const [key,val] of items){
+    const valid=Number.isSafeInteger(val)&&val>=0;
+    text(`panel-usage-${key}`,valid?compact(val):'—');
+    text(`panel-usage-${key}-unit`,` ${tokUnit(valid?val:0)}`);
+    hidden(`panel-usage-${key}-unit`,!valid);
+    setAttr($(`panel-usage-${key}-cell`),'title',valid?`${count(val)} ${tokUnit(val)}`:'');
+  }
 }
 
 function render() {
@@ -2423,6 +2435,7 @@ function render() {
   if(hasCapacity){$('context-track').setAttribute('aria-valuenow',String(Math.min(100,context.usedFraction*100)));$('context-track').setAttribute('aria-valuemin','0');$('context-track').setAttribute('aria-valuemax','100');}else $('context-track').removeAttribute('aria-valuenow');
   renderContextComposition(speed?.contextComposition||null);
   text('strip-cache',percent(cache?.hitRate));text('cache-rate',percent(cache?.hitRate));
+  setAttr($('strip-cache'),'data-has-rate',Number.isFinite(cache?.hitRate)?'true':null);
   const tokens=usage?.tokens || cache;
   const hasTotal=tokens?.measuredRequests&&Number.isSafeInteger(tokens.totalTokens)&&tokens.totalTokens>=0;
   text('strip-cache-total-num',hasTotal?compact(tokens.totalTokens):'—');
@@ -2793,7 +2806,7 @@ function refreshBusy(busy){
 function refreshManually(eventOrSync=false){
   if(panelView==='insights'||panelView==='sessions'){void loadInsights(true);return;}
   if(manualRequest)return;
-  const syncUsage=eventOrSync===true||panelView==='activity'||panelView==='models';
+  const syncUsage=eventOrSync===true||panelView==='models';
   refreshBusy(true);const started=performance.now();
   manualRequest=(async()=>{
     try{
@@ -2987,7 +3000,6 @@ const startPanelLoops=()=>{
 
 $('quota-group').addEventListener('change', event => { selectedGroup = event.target.value === autoGroupId ? null : event.target.value; render(); });
 $('refresh-button').addEventListener('click', refreshManually);
-$('open-panel-activity')?.addEventListener('click',()=>showPanelView('activity'));
 $('open-panel-models')?.addEventListener('click',()=>showPanelView('models'));
 languagePicker=language.mountLanguagePicker({button:$('language-toggle'),parent:document.body,choose:value=>preferences.choose(value)});
 window.addEventListener('message', event => {
