@@ -224,13 +224,6 @@ export function compositionDrilldownItems(composition, categoryId) {
   return null;
 }
 
-function sanitizeHandoffPath(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const m = s.match(/^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)([\\/].*)$/);
-  return m ? `~${m[1]}` : s;
-}
-
 function redactHandoffText(raw) {
   return String(raw || '')
     .replace(/(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[REDACTED]')
@@ -238,9 +231,6 @@ function redactHandoffText(raw) {
     .replace(/(\b(?:api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*["']?)[^\s"';,&]{6,}/gi, '$1[REDACTED]')
     .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g, '~');
 }
-
-const NOISE_FILE_RE = /(?:^|[\\/])(?:\.system_generated|node_modules)[\\/]|\/\.gemini\/antigravity\/brain\/[^/]+\/scratch\//i;
-const NOISE_CMD_RE = /^(?:ls|pwd|which|echo|cat|head|tail|mkdir|ln|cd|rm\s+-rf?\s+node_modules)\b|--help\b/i;
 
 export function buildHandoffSkillPrompt({ conversationId = '', goal = '', locale = 'en' } = {}) {
   const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
@@ -259,109 +249,4 @@ export function buildHandoffSkillPrompt({ conversationId = '', goal = '', locale
     parts.push(`${pick('原会话锚点', 'Source session', '原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
   }
   return parts.join('\n');
-}
-
-export function buildHandoffDocument({ session = null, composition = null, audit = null, conversationId = '', goal = '', locale = 'en', labels = {} } = {}) {
-  const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
-  const pick = (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
-  const fmt = n => Number(n).toLocaleString('en-US');
-  const cid = typeof (conversationId || session?.conversationId) === 'string'
-    ? String(conversationId || session?.conversationId).trim()
-    : '';
-  const lines = [];
-  lines.push(pick('# 会话交接快照（0-Token 兜底）', '# Session Handoff Snapshot (0-Token Fallback)', '# 工作階段交接快照（0-Token 備援）'));
-  lines.push('');
-  lines.push(pick(
-    '> 由 Antigravity Dashboard 本地零额度生成并完成路径与凭据脱敏。需要完整决策脉络时请使用内置 `agy-handoff` Skill 或按下方原会话指针回溯。',
-    '> Generated locally with zero LLM calls (paths & secrets redacted). For settled decisions or missing context, use the bundled `agy-handoff` skill or backtrack via the source session pointers below.',
-    '> 由 Antigravity Dashboard 本機零額度產生並完成路徑與憑證去敏。需要完整決策脈絡時請使用內建 `agy-handoff` Skill 或依下方原工作階段指標回溯。',
-  ));
-  lines.push('');
-
-  const cleanGoal = redactHandoffText(String(goal || '').trim());
-  lines.push(pick('## 1. 交接目的', '## 1. Handoff Goal', '## 1. 交接目的'));
-  lines.push(cleanGoal || pick(
-    '接续上一会话的未完成工作，基于下方已记录的文件改动、验证状态与原会话指针继续推进。',
-    'Continue unfinished work from the previous session using the touched files, verification checks, and source-session pointers below.',
-    '接續上一工作階段的未完成工作，依下方已記錄的檔案改動、驗證狀態與原工作階段指標繼續推進。',
-  ));
-  lines.push('');
-
-  const ctx = session?.context || null;
-  const model = String(ctx?.model || session?.model || '').replace(/[\r\n]+/g, ' ').trim();
-  const used = Number.isFinite(composition?.usedTokens) ? composition.usedTokens : (Number.isFinite(ctx?.usedTokens) ? ctx.usedTokens : null);
-  const max = Number.isFinite(composition?.maxTokens) && composition.maxTokens > 0 ? composition.maxTokens : (Number.isFinite(ctx?.maxTokens) && ctx.maxTokens > 0 ? ctx.maxTokens : null);
-  const pct = used !== null && max ? `${((used / max) * 100).toFixed(1)}%` : null;
-  const hitRate = typeof session?.cache?.hitRate === 'number' && Number.isFinite(session.cache.hitRate) ? `${(session.cache.hitRate * 100).toFixed(1)}%` : null;
-  const rounds = Number.isInteger(session?.stepBreakdown?.turns) ? session.stepBreakdown.turns : null;
-  const compactions = Number.isInteger(session?.transcriptStats?.compactionMarkers) ? session.transcriptStats.compactionMarkers : null;
-  const cwdRaw = audit?.commands?.find(c => c?.cwd)?.cwd || '';
-  const workspace = cwdRaw ? sanitizeHandoffPath(cwdRaw).split(/[\\/]/).filter(Boolean).at(-1) : '';
-
-  lines.push(pick('## 2. 原会话溯源与快照', '## 2. Source Session & Backtrack Pointers', '## 2. 原工作階段溯源與快照'));
-  if (cid) {
-    lines.push(`- ${pick('会话 ID', 'Session ID', '工作階段 ID')}: \`${cid}\``);
-    lines.push(`- ${pick('原会话链接', 'Conversation URI', '原工作階段連結')}: \`conversation://${cid}\``);
-    lines.push(`- ${pick('原始日志回溯', 'Transcript Log', '原始日誌回溯')}: \`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl\``);
-  }
-  if (workspace) lines.push(`- ${pick('工作区', 'Workspace', '工作區')}: \`${workspace}\``);
-  if (model) lines.push(`- ${pick('模型', 'Model', '模型')}: ${model}`);
-  if (used !== null && max) {
-    const extras = [];
-    if (rounds !== null) extras.push(pick(`${rounds} 轮`, `${rounds} turns`, `${rounds} 輪`));
-    if (compactions) extras.push(pick(`压缩 ${compactions} 次`, `${compactions} compactions`, `壓縮 ${compactions} 次`));
-    lines.push(`- ${pick('上下文水位', 'Context Window', '上下文水位')}: ${fmt(used)} / ${fmt(max)} tokens (${pct})${extras.length ? ` · ${extras.join(' · ')}` : ''}`);
-  }
-  if (hitRate) lines.push(`- ${pick('缓存命中率', 'Cache Hit Rate', '快取命中率')}: ${hitRate}`);
-  lines.push('');
-
-  const rawFiles = Array.isArray(audit?.files) ? audit.files : [];
-  const cleanFiles = rawFiles.filter(f => f && !NOISE_FILE_RE.test(String(f.path || f.name || '')));
-  const modified = cleanFiles.filter(f => (f?.edits || 0) > 0 || (f?.writes || 0) > 0);
-  const chosenFiles = (modified.length ? modified : cleanFiles).slice(0, modified.length ? 10 : 5);
-  if (chosenFiles.length) {
-    lines.push(pick(
-      modified.length ? '## 3. 已改动文件' : '## 3. 近期查阅文件',
-      modified.length ? '## 3. Modified Files' : '## 3. Key Read Files',
-      modified.length ? '## 3. 已改動檔案' : '## 3. 近期查閱檔案',
-    ));
-    for (const f of chosenFiles) {
-      const p = sanitizeHandoffPath(f.path || f.name);
-      const ops = [];
-      if (f.edits > 0) ops.push(`edit ×${f.edits}`);
-      if (f.writes > 0) ops.push(`write ×${f.writes}`);
-      if (!modified.length && f.reads > 0) ops.push(`read ×${f.reads}`);
-      const diffParts = [];
-      if (f.additions > 0) diffParts.push(`+${f.additions}`);
-      if (f.deletions > 0) diffParts.push(`-${f.deletions}`);
-      const meta = [...ops, ...(diffParts.length ? [diffParts.join('/')] : [])].join(', ');
-      lines.push(`- \`${p}\`${meta ? ` (${meta})` : ''}`);
-    }
-    lines.push('');
-  }
-
-  const rawCmds = Array.isArray(audit?.commands) ? audit.commands : [];
-  const usefulCmds = rawCmds
-    .filter(c => {
-      const text = String(c?.command || '').trim();
-      return text && !NOISE_CMD_RE.test(text);
-    })
-    .slice(-6);
-  if (usefulCmds.length) {
-    lines.push(pick('## 4. 关键命令与验证', '## 4. Key Commands & Verification', '## 4. 關鍵指令與驗證'));
-    for (const c of usefulCmds) {
-      const status = c.exitCode === 0 ? 'exit 0' : (c.exitCode !== null && c.exitCode !== undefined ? `exit ${c.exitCode}` : (c.status || 'unknown'));
-      const cmdText = redactHandoffText(String(c.command || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 140);
-      if (cmdText) lines.push(`- \`[${status}]\` \`${cmdText}\``);
-    }
-    lines.push('');
-  }
-
-  lines.push(pick('## 5. 接盘指引', '## 5. Pickup Instructions', '## 5. 接手指引'));
-  lines.push(pick(
-    '1. 动码前先运行 `git status` 与 `git log -n 3` 复核当前分支与工作区真态。\n2. 若需要原会话里的具体讨论细节或决策依据，请按第 2 节的 `transcript.jsonl` 路径精准检索。\n3. 聚焦第 1 节「交接目的」继续推进。',
-    '1. Run `git status` and `git log -n 3` to verify live workspace state before editing.\n2. If any earlier decision or detail is missing, inspect the `transcript.jsonl` pointer in Section 2.\n3. Focus directly on the Handoff Goal in Section 1.',
-    '1. 動碼前先執行 `git status` 與 `git log -n 3` 複核目前分支與工作區真態。\n2. 若需要原工作階段裡的具體討論細節或決策依據，請依第 2 節的 `transcript.jsonl` 路徑精準檢索。\n3. 聚焦第 1 節「交接目的」繼續推進。',
-  ));
-  return lines.join('\n').trim() + '\n';
 }

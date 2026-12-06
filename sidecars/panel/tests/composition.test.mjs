@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tokenBaseMetrics, parseTruncatedTokenBase, compositionMetrics, attachTokenBase, hostContextMetrics, attachHostContextUsage } from '../composition.mjs';
-import { compositionDrilldownItems, buildHandoffDocument, buildHandoffSkillPrompt } from '../format.mjs';
+import { compositionDrilldownItems, buildHandoffSkillPrompt } from '../format.mjs';
 import { MetricsStore } from '../store.mjs';
 import { SessionHistory, reconcileMetrics, safeMetrics } from '../history.mjs';
 import { TrajectoryJson } from '../trajectory-json.mjs';
@@ -513,42 +513,16 @@ test('compositionDrilldownItems resolves static groups, aliases, MCP child count
   assert.equal(compositionDrilldownItems(null,'rules'),null);
 });
 
-test('buildHandoffDocument denoises scratch/ls noise, includes backtrack pointers, omits context breakdown, and buildHandoffSkillPrompt redacts (#214)',()=>{
+test('buildHandoffSkillPrompt includes agy-handoff skill trigger, backtrack pointers, and redacts secrets/paths (#214)',()=>{
   const cid='afe4985d-5b2d-4c55-a29b-c9b511afcc09';
-  const docZh=buildHandoffDocument({
-    session:{conversationId:cid,model:'Gemini 4 Neon (High)',context:{usedTokens:142000,maxTokens:512000},cache:{hitRate:0.864},stepBreakdown:{turns:12},transcriptStats:{compactionMarkers:1}},
-    composition:{usedTokens:142000,maxTokens:512000,segments:[{id:'chatMessages',tokens:86500,fraction:0.169},{id:'remaining',tokens:370000,fraction:0.723}]},
-    audit:{
-      files:[
-        {path:`/Users/alice/.gemini/antigravity/brain/${cid}/scratch/tmp.mjs`,name:'tmp.mjs',edits:3,writes:1,additions:50,deletions:0},
-        {path:'/Users/alice/Code/app/src/index.js',name:'index.js',edits:3,reads:2,additions:40,deletions:5},
-        {path:'/Users/alice/Code/app/src/readonly.js',name:'readonly.js',edits:0,reads:5},
-      ],
-      commands:[
-        {command:'ls -la /Users/alice/Code/app',exitCode:0,cwd:'/Users/alice/Code/app'},
-        {command:'wt-ctl --help',exitCode:0,cwd:'/Users/alice/Code/app'},
-        {command:'curl -H "Authorization: Bearer supersecret12345" https://api.example.com --token=sk-1234567890abcdef',exitCode:0,cwd:'/Users/alice/Code/app'},
-      ],
-    },
-    goal:'验证交接文档生成逻辑并检查 /Users/alice/.env 中 api_key=mysecretvalue99 是否已脱敏',
-    locale:'zh-CN',
-    labels:{chatMessages:'对话消息'},
-  });
-  assert.match(docZh,/# 会话交接快照/);
-  assert.match(docZh,new RegExp(`conversation://${cid}`));
-  assert.match(docZh,new RegExp(`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`));
-  assert.match(docZh,/`~\/Code\/app\/src\/index\.js`/);
-  assert.doesNotMatch(docZh,/scratch\/tmp\.mjs|readonly\.js|ls -la|wt-ctl --help|上下文占用要点/);
-  assert.match(docZh,/\[REDACTED\]/);
-  assert.doesNotMatch(docZh,/\/Users\/alice/);
-  assert.doesNotMatch(docZh,/supersecret12345|sk-1234567890abcdef|mysecretvalue99/);
+  const promptZh=buildHandoffSkillPrompt({conversationId:cid,goal:'继续修 /Users/alice/secret.env token=sk-abcdef1234567890 api_key=mysecretvalue99',locale:'zh-CN'});
+  assert.match(promptZh,/agy-handoff/);
+  assert.match(promptZh,new RegExp(`conversation://${cid}`));
+  assert.match(promptZh,new RegExp(`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`));
+  assert.match(promptZh,/\[REDACTED\]/);
+  assert.doesNotMatch(promptZh,/\/Users\/alice|sk-abcdef1234567890|mysecretvalue99/);
 
-  const skillPrompt=buildHandoffSkillPrompt({conversationId:cid,goal:'继续修 /Users/alice/secret.env token=sk-abcdef1234567890',locale:'zh-CN'});
-  assert.match(skillPrompt,/agy-handoff/);
-  assert.match(skillPrompt,new RegExp(`conversation://${cid}`));
-  assert.doesNotMatch(skillPrompt,/\/Users\/alice|sk-abcdef1234567890/);
-
-  const docEn=buildHandoffDocument({session:null,composition:null,audit:null,goal:'',locale:'en'});
-  assert.match(docEn,/# Session Handoff Snapshot/);
-  assert.match(docEn,/Continue unfinished work/);
+  const promptEn=buildHandoffSkillPrompt({conversationId:cid,goal:'',locale:'en'});
+  assert.match(promptEn,/Use the bundled `agy-handoff` skill/);
+  assert.match(promptEn,new RegExp(`conversation://${cid}`));
 });

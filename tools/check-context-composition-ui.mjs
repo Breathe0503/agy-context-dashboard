@@ -354,7 +354,7 @@ try {
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
-  // 7c. Inline Handoff button next to Compact opens top-layer dialog modal with sanitized preview (#214)
+  // 7c. Inline Handoff button next to Compact opens minimal skill-only modal (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
   await handoffBtn.waitFor({ state: 'visible' });
@@ -362,12 +362,21 @@ try {
   const handoffDialog = page.locator('#ag-pulse-status-bar').locator('#handoff-dialog');
   await handoffDialog.waitFor({ state: 'visible' });
   await page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input').fill('继续修复脱敏交接逻辑');
-  const handoffText = await page.locator('#ag-pulse-status-bar').locator('#handoff-preview').textContent();
-  assert.match(handoffText, /继续修复脱敏交接逻辑/);
-  assert.match(handoffText, /conversation:\/\//);
-  assert.match(handoffText, /transcript\.jsonl/);
-  assert.doesNotMatch(handoffText, /上下文占用要点/);
-  assert.equal(await page.locator('#ag-pulse-status-bar').locator('#handoff-skill-btn').isVisible(), true);
+  const minimalDialog = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      hasPreview: Boolean(sr.getElementById('handoff-preview')),
+      hasCopyBtn: Boolean(sr.getElementById('handoff-copy-btn')),
+      hasDownloadBtn: Boolean(sr.getElementById('handoff-download-btn')),
+      skillBtnText: sr.getElementById('handoff-skill-btn')?.textContent,
+    };
+  });
+  assert.deepEqual(minimalDialog, {
+    hasPreview: false,
+    hasCopyBtn: false,
+    hasDownloadBtn: false,
+    skillBtnText: '生成交接文档',
+  });
   // Clicking Hide / Settings inside Handoff dialog closes dialog, opens Settings and highlights both switches
   await page.locator('#ag-pulse-status-bar').locator('#handoff-settings-btn').click();
   await handoffDialog.waitFor({ state: 'hidden' });
@@ -381,35 +390,19 @@ try {
   });
   assert.deepEqual(dialogJump, { settingsOpen: 'true', handoffHighlighted: 'true', skillHighlighted: 'true' });
 
-  // 7d. Settings toggles independently disable bundled agy-handoff skill & Handoff UI (#214)
+  // 7d. Disabling either handoffSkill or handoff hides the inline handoff button (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
-  await handoffBtn.click();
-  await handoffDialog.waitFor({ state: 'visible' });
-  const skillOffState = await page.evaluate(() => {
-    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    return {
-      skillHidden: sr.getElementById('handoff-skill-btn').hidden,
-      copyClass: sr.getElementById('handoff-copy-btn').className,
-      desc: sr.getElementById('handoff-dialog-desc').textContent,
-    };
-  });
-  assert.equal(skillOffState.skillHidden, true, 'disabling handoffSkill must hide skill action button');
-  assert.equal(skillOffState.copyClass, 'handoff-primary-btn', 'disabling handoffSkill must promote 0-token copy button to primary');
-  assert.match(skillOffState.desc, /停用内置 agy-handoff Skill/);
-  await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
-  await handoffDialog.waitFor({ state: 'hidden' });
-
-  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  assert.equal(await handoffBtn.isVisible(), false, 'disabling handoffSkill must hide inline handoff button');
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   assert.equal(await handoffBtn.isVisible(), false, 'disabling handoff must hide inline handoff button');
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="true"]').click();
-  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
 
   // 7e. 80% waterline bubble appears when >=80% and its Settings shortcut opens & highlights handoff row

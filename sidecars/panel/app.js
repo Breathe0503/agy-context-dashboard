@@ -1,4 +1,4 @@
-import { percent, rate, count, smallCount, elapsed, countdown, resetDate, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport, compositionDrilldownItems, buildHandoffDocument, buildHandoffSkillPrompt } from './format.mjs';
+import { percent, rate, count, smallCount, elapsed, countdown, resetDate, apportionContextCells, adjustCompositionWidths, extractTopContextItems, buildContextReport, compositionDrilldownItems, buildHandoffSkillPrompt } from './format.mjs';
 import { createI18n } from './i18n.js';
 import { createTheme } from './theme.js';
 function initPanel(){
@@ -1642,7 +1642,6 @@ async function loadAudit(force = false) {
     if (epoch === auditEpoch) {
       auditLoading = false;
       renderAuditSection();
-      renderHandoffPreview();
     }
   }
 }
@@ -3009,60 +3008,18 @@ $('comp-copy-report')?.addEventListener('click',async()=>{
   clearTimeout(compCopyTimer);
   compCopyTimer=setTimeout(()=>{if($('comp-copy-report'))$('comp-copy-report').textContent=t('compositionCopyReport');},1600);
 });
-let handoffOpen=false,handoffCopyTimer=null,handoffSkillTimer=null;
-function currentHandoffDoc(){
-  const labels=Object.fromEntries(Object.entries(COMP_LABELS).map(([k,v])=>[k,t(v)]));
-  const goal=$('handoff-goal-input')?.value||'';
-  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
-  const audit=auditData&&(!cid||auditConvId===cid)?auditData:null;
-  return buildHandoffDocument({
-    session:snapshot?.speed||null,
-    composition:snapshot?.speed?.contextComposition||null,
-    audit,
-    conversationId:cid||'',
-    goal,
-    locale:language.language,
-    labels,
-  });
-}
+let handoffOpen=false,handoffSkillTimer=null;
 function currentHandoffSkillPrompt(){
   const goal=$('handoff-goal-input')?.value||'';
   const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
   return buildHandoffSkillPrompt({conversationId:cid||'',goal,locale:language.language});
 }
-function renderHandoffPreview(){
-  if(!handoffOpen)return;
-  const input=$('handoff-goal-input');
-  if(input)setAttr(input,'placeholder',t('handoffGoalPlaceholder'));
-  const doc=currentHandoffDoc();
-  text('handoff-preview',doc);
-  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
-  const readyAudit=auditData&&(!cid||auditConvId===cid)?auditData:null;
-  if(auditLoading){
-    text('handoff-meta',t('handoffMetaLoading'));
-  }else if(readyAudit){
-    text('handoff-meta',t('handoffMetaFiles',{files:smallCount(readyAudit.files?.length||0),cmds:smallCount(readyAudit.commands?.length||0)}));
-  }else{
-    text('handoff-meta',t('handoffMetaFiles',{files:'0',cmds:'0'}));
-  }
-}
 function syncHandoffVisibility(){
   const enabled=handoffPref?handoffPref.enabled:true;
   const skillEnabled=handoffSkillPref?handoffSkillPref.enabled:true;
-  hidden('comp-handoff-btn',!enabled);
-  if(!enabled&&handoffOpen)closeHandoffModal();
-  const skillBtn=$('handoff-skill-btn'),copyBtn=$('handoff-copy-btn'),descEl=$('handoff-modal-desc');
-  if(skillBtn&&skillBtn.hidden===skillEnabled)skillBtn.hidden=!skillEnabled;
-  if(copyBtn){
-    copyBtn.classList.toggle('handoff-primary-btn',!skillEnabled);
-    copyBtn.classList.toggle('mini-pill-btn',skillEnabled);
-  }
-  if(descEl){
-    const key=skillEnabled?'handoffDesc':'handoffDescNoSkill';
-    if(descEl.dataset.i18n!==key)descEl.dataset.i18n=key;
-    const val=t(key);
-    if(descEl.textContent!==val)descEl.textContent=val;
-  }
+  const ready=enabled&&skillEnabled;
+  hidden('comp-handoff-btn',!ready);
+  if(!ready&&handoffOpen)closeHandoffModal();
   const settingsBtn=$('handoff-settings-btn');
   if(settingsBtn)setAttr(settingsBtn,'title',t('handoffHideTip'));
   for(const btn of document.querySelectorAll('[data-panel-handoff-choice]')){
@@ -3073,20 +3030,18 @@ function syncHandoffVisibility(){
   }
 }
 function openHandoffModal(){
-  if(handoffPref&&!handoffPref.enabled)return;
+  if((handoffPref&&!handoffPref.enabled)||(handoffSkillPref&&!handoffSkillPref.enabled))return;
   const modal=$('handoff-modal');
   if(!modal)return;
   handoffOpen=true;
   hideCompositionPopover();
   syncHandoffVisibility();
   modal.hidden=false;
-  const copyBtn=$('handoff-copy-btn'),skillBtn=$('handoff-skill-btn');
-  if(copyBtn)copyBtn.textContent=t('handoffCopyBtn');
+  const input=$('handoff-goal-input');
+  if(input)setAttr(input,'placeholder',t('handoffGoalPlaceholder'));
+  const skillBtn=$('handoff-skill-btn');
   if(skillBtn)skillBtn.textContent=t('handoffSkillBtn');
-  renderHandoffPreview();
-  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
-  if(cid&&(!auditData||auditConvId!==cid)&&!auditLoading)void loadAudit(false);
-  $('handoff-goal-input')?.focus();
+  input?.focus();
 }
 function closeHandoffModal(){
   const modal=$('handoff-modal');
@@ -3113,9 +3068,8 @@ for(const btn of document.querySelectorAll('[data-panel-handoff-skill-choice]'))
   btn.addEventListener('click',()=>void handoffSkillPref?.choose?.(btn.dataset.panelHandoffSkillChoice==='true'));
 }
 $('handoff-close-btn')?.addEventListener('click',closeHandoffModal);
-$('handoff-cancel-btn')?.addEventListener('click',closeHandoffModal);
 $('handoff-modal')?.addEventListener('click',e=>{if(e.target===$('handoff-modal'))closeHandoffModal();});
-$('handoff-goal-input')?.addEventListener('input',renderHandoffPreview);
+$('handoff-goal-input')?.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('handoff-skill-btn')?.click();}});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&handoffOpen)closeHandoffModal();});
 $('handoff-skill-btn')?.addEventListener('click',async()=>{
   const prompt=currentHandoffSkillPrompt(),btn=$('handoff-skill-btn');
@@ -3128,32 +3082,6 @@ $('handoff-skill-btn')?.addEventListener('click',async()=>{
   btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
   clearTimeout(handoffSkillTimer);
   handoffSkillTimer=setTimeout(()=>{if($('handoff-skill-btn'))$('handoff-skill-btn').textContent=t('handoffSkillBtn');},2200);
-});
-$('handoff-copy-btn')?.addEventListener('click',async()=>{
-  const doc=currentHandoffDoc();
-  const btn=$('handoff-copy-btn');
-  if(!doc||!btn)return;
-  let copied=false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(doc);copied=true;}}catch{}
-  if(!copied){
-    try{
-      const ta=document.createElement('textarea');ta.value=doc;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';
-      document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();
-    }catch{}
-  }
-  btn.textContent=t(copied?'handoffCopied':'compositionCopyFailed');
-  clearTimeout(handoffCopyTimer);
-  handoffCopyTimer=setTimeout(()=>{if($('handoff-copy-btn'))$('handoff-copy-btn').textContent=t('handoffCopyBtn');},1800);
-});
-$('handoff-download-btn')?.addEventListener('click',()=>{
-  const doc=currentHandoffDoc();
-  if(!doc)return;
-  const blob=new Blob([doc],{type:'text/markdown;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=`agy-handoff-${new Date().toISOString().slice(0,10)}.md`;
-  document.body.append(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 $('trend-mode-total')?.addEventListener('click',()=>{trendMode='total';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('trend-mode-delta')?.addEventListener('click',()=>{trendMode='delta';renderContextComposition(snapshot?.speed?.contextComposition||null);});

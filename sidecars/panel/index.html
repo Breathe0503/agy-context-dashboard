@@ -369,7 +369,7 @@
         <div class="handoff-head">
           <div>
             <h3 class="handoff-title" id="handoff-modal-title" data-i18n="handoffTitle">Handoff to new session</h3>
-            <p class="handoff-desc" id="handoff-modal-desc" data-i18n="handoffDesc">Optionally describe what the new session should finish. Generates a sanitized local handoff document (zero LLM calls, zero quota cost).</p>
+            <p class="handoff-desc" id="handoff-modal-desc" data-i18n="handoffDesc">Optionally describe what the new session should finish. Uses the bundled agy-handoff skill to generate a redacted handoff doc with source-session pointers.</p>
           </div>
           <div class="handoff-head-actions">
             <button class="mini-pill-btn handoff-settings-btn" id="handoff-settings-btn" type="button" aria-expanded="false" aria-controls="handoff-quick-settings" data-i18n="handoffHideBtn">Hide / Settings</button>
@@ -393,18 +393,9 @@
           </div>
         </div>
         <label class="handoff-label" for="handoff-goal-input" data-i18n="handoffGoalLabel">Handoff goal</label>
-        <textarea class="handoff-textarea" id="handoff-goal-input" rows="3"></textarea>
-        <div class="handoff-preview-head">
-          <span class="handoff-label" data-i18n="handoffPreviewLabel">Sanitized preview</span>
-          <span class="handoff-meta" id="handoff-meta"></span>
-        </div>
-        <pre class="handoff-preview" id="handoff-preview"></pre>
+        <textarea class="handoff-textarea" id="handoff-goal-input" rows="4"></textarea>
         <div class="handoff-actions">
-          <button class="mini-pill-btn" id="handoff-download-btn" type="button" data-i18n="handoffDownloadBtn">Export .md</button>
-          <button class="mini-pill-btn" id="handoff-copy-btn" type="button" data-i18n="handoffCopyBtn">Copy 0-token snapshot</button>
-          <span class="handoff-spacer"></span>
-          <button class="mini-pill-btn" id="handoff-cancel-btn" type="button" data-i18n="handoffCancelBtn">Cancel</button>
-          <button class="handoff-primary-btn" id="handoff-skill-btn" type="button" data-i18n="handoffSkillBtn">Run Handoff Skill</button>
+          <button class="handoff-primary-btn" id="handoff-skill-btn" type="button" data-i18n="handoffSkillBtn">Generate handoff doc</button>
         </div>
       </div>
     </div>

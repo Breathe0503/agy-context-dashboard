@@ -1747,13 +1747,11 @@ module.exports = function installAgPulseInlineWidget() {
       .comp-pop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
       .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
       .handoff-dialog{position:fixed;inset:0;z-index:2147483060;background:rgba(0,0,0,.52);display:flex;align-items:center;justify-content:center;padding:12px;color:var(--pulse-foreground)}.handoff-dialog[hidden]{display:none}
-      .handoff-surface{width:min(540px,100%);display:flex;flex-direction:column;gap:9px;padding:15px 17px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
+      .handoff-surface{width:min(460px,100%);display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:12px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 16px 40px var(--pulse-shadow);font-size:12px;line-height:1.45;color:var(--pulse-foreground);max-height:calc(100vh - 32px);box-sizing:border-box}
       .handoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.handoff-head-actions{display:inline-flex;align-items:center;gap:6px;flex:none}.handoff-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:3px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease}.handoff-settings-btn:hover{background:var(--pulse-hover);color:var(--pulse-foreground);border-color:var(--pulse-accent)}.handoff-title{margin:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--pulse-foreground)}.handoff-desc{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--pulse-muted)}
       .handoff-close{flex:none;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--pulse-muted);font-size:17px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.handoff-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
-      .handoff-label{font-size:11.5px;font-weight:600;color:var(--pulse-label)}.handoff-textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px;max-height:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.45}.handoff-textarea:focus{outline:none;border-color:var(--pulse-success)}
-      .handoff-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.handoff-meta{font-size:10.5px;color:var(--pulse-muted);font-variant-numeric:tabular-nums}
-      .handoff-preview{margin:0;padding:8px 10px;border-radius:8px;border:1px solid var(--pulse-separator);background:var(--pulse-background);color:var(--pulse-label);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;overflow-y:auto;max-height:190px;min-height:96px;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}
-      .handoff-actions{display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap}.handoff-spacer{flex:1 1 auto}
+      .handoff-label{font-size:11.5px;font-weight:600;color:var(--pulse-label)}.handoff-textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:92px;max-height:180px;padding:9px 11px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.5}.handoff-textarea:focus{outline:none;border-color:var(--pulse-success)}
+      .handoff-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px}
       .handoff-primary-btn{padding:6px 14px;border:0;border-radius:7px;background:var(--pulse-success);color:#fff;font:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer;transition:filter 120ms ease,transform 100ms ease}.handoff-primary-btn:hover{filter:brightness(1.08)}.handoff-primary-btn:active{transform:scale(.98)}
       .waterline-tip{position:fixed;z-index:2147483010;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;background:var(--pulse-card);border:1px solid color-mix(in srgb,var(--pulse-warning) 48%,var(--pulse-border));box-shadow:0 6px 20px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.3;white-space:nowrap}.waterline-tip[hidden]{display:none}
       .waterline-text{color:var(--pulse-warning);font-weight:600;font-variant-numeric:tabular-nums}
@@ -1900,18 +1898,11 @@ module.exports = function installAgPulseInlineWidget() {
     hHeadActs.append(hSettings,hClose);
     hHead.append(hHeadText,hHeadActs);
     const hGoalLbl=mkHandoffEl('label','handoff-label');hGoalLbl.setAttribute('for','handoff-goal-input');hGoalLbl.dataset.i18n='handoffGoalLabel';hGoalLbl.textContent=t('handoffGoalLabel');
-    const hGoalInput=mkHandoffEl('textarea','handoff-textarea','handoff-goal-input');hGoalInput.rows=3;
-    const hPrevHead=mkHandoffEl('div','handoff-preview-head'),hPrevLbl=mkHandoffEl('span','handoff-label'),hMeta=mkHandoffEl('span','handoff-meta','handoff-meta');
-    hPrevLbl.dataset.i18n='handoffPreviewLabel';hPrevLbl.textContent=t('handoffPreviewLabel');hPrevHead.append(hPrevLbl,hMeta);
-    const hPrev=mkHandoffEl('pre','handoff-preview','handoff-preview');
+    const hGoalInput=mkHandoffEl('textarea','handoff-textarea','handoff-goal-input');hGoalInput.rows=4;
     const hActs=mkHandoffEl('div','handoff-actions');
-    const hDl=mkHandoffEl('button','mini-pill-btn','handoff-download-btn');hDl.type='button';hDl.dataset.i18n='handoffDownloadBtn';hDl.textContent=t('handoffDownloadBtn');
-    const hCopy=mkHandoffEl('button','mini-pill-btn','handoff-copy-btn');hCopy.type='button';hCopy.dataset.i18n='handoffCopyBtn';hCopy.textContent=t('handoffCopyBtn');
-    const hSpacer=mkHandoffEl('span','handoff-spacer');
-    const hCancel=mkHandoffEl('button','mini-pill-btn','handoff-cancel-btn');hCancel.type='button';hCancel.dataset.i18n='handoffCancelBtn';hCancel.textContent=t('handoffCancelBtn');
     const hSkill=mkHandoffEl('button','handoff-primary-btn','handoff-skill-btn');hSkill.type='button';hSkill.dataset.i18n='handoffSkillBtn';hSkill.textContent=t('handoffSkillBtn');
-    hActs.append(hDl,hCopy,hSpacer,hCancel,hSkill);
-    hSurf.append(hHead,hGoalLbl,hGoalInput,hPrevHead,hPrev,hActs);
+    hActs.append(hSkill);
+    hSurf.append(hHead,hGoalLbl,hGoalInput,hActs);
     handoffDlg.append(hSurf);root.append(handoffDlg);
     const wlTip=mkHandoffEl('div','waterline-tip','context-waterline-tip');wlTip.setAttribute('role','status');wlTip.hidden=true;
     const wlText=mkHandoffEl('span','waterline-text','waterline-tip-text');
@@ -2040,12 +2031,9 @@ module.exports = function installAgPulseInlineWidget() {
     $('context-handoff-btn')?.addEventListener('click',()=>openInlineHandoff());
     $('handoff-settings-btn')?.addEventListener('click',e=>{closeInlineHandoff();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
     $('handoff-close-btn')?.addEventListener('click',()=>closeInlineHandoff());
-    $('handoff-cancel-btn')?.addEventListener('click',()=>closeInlineHandoff());
     $('handoff-dialog')?.addEventListener('click',e=>{if(e.target===$('handoff-dialog'))closeInlineHandoff();});
-    $('handoff-goal-input')?.addEventListener('input',()=>renderInlineHandoffPreview());
+    $('handoff-goal-input')?.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();void triggerInlineHandoffSkill();}});
     $('handoff-skill-btn')?.addEventListener('click',()=>triggerInlineHandoffSkill());
-    $('handoff-copy-btn')?.addEventListener('click',()=>copyInlineHandoffDoc());
-    $('handoff-download-btn')?.addEventListener('click',()=>downloadInlineHandoffDoc());
     $('waterline-compact-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerCompact();});
     $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();openInlineHandoff();});
     $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
@@ -2687,7 +2675,7 @@ module.exports = function installAgPulseInlineWidget() {
     }
     updateWaterlineTip(context,hasCapacity,isCompacting,Boolean(speed&&/RUNNING/i.test(String(speed.status||''))));
     const handoffBtn=$('context-handoff-btn');
-    const canHandoff=handoff.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
+    const canHandoff=handoff.enabled&&handoffSkill.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
     if(handoffBtn){
       hidden(handoffBtn,!canHandoff);
       text('context-handoff-btn-text',t('handoffButton'));
@@ -3788,7 +3776,7 @@ module.exports = function installAgPulseInlineWidget() {
       render();
     }).catch(()=>{});
   }
-  let handoffDialogOpen=false,handoffAudit=null,handoffAuditCid=null,handoffAuditLoading=false,handoffCopyTimer=null,handoffSkillTimer=null;
+  let handoffDialogOpen=false,handoffSkillTimer=null;
   const waterlineDismissedCids=new Set();
   function dismissWaterlineTip(){
     const cid=conversationId()||data?.speed?.conversationId||'_default';
@@ -3804,6 +3792,8 @@ module.exports = function installAgPulseInlineWidget() {
     if(blocked||!high||waterlineDismissedCids.has(cid)){hidden(tip,true);return;}
     const pctNum=Math.round(context.usedFraction*100);
     text('waterline-tip-text',t('waterlineTip',{pct:pctNum}));
+    const wlHandoffBtn=$('waterline-handoff-btn');
+    if(wlHandoffBtn)hidden(wlHandoffBtn,!handoffSkill.enabled);
     const wlSettingsBtn=$('waterline-settings-btn');
     if(wlSettingsBtn)attribute(wlSettingsBtn,'title',t('waterlineSettingsTip'));
     const wlCloseBtn=$('waterline-close-btn');
@@ -3815,13 +3805,6 @@ module.exports = function installAgPulseInlineWidget() {
     const top=rect.top-tRect.height-8>=8?rect.top-tRect.height-8:Math.min(vh-tRect.height-8,rect.bottom+8);
     style(tip,'left',`${Math.round(left)}px`);style(tip,'top',`${Math.round(top)}px`);
   }
-  const NOISE_FILE_RE=/(?:^|[\\/])(?:\.system_generated|node_modules)[\\/]|\/\.gemini\/antigravity\/brain\/[^/]+\/scratch\//i;
-  const NOISE_CMD_RE=/^(?:ls|pwd|which|echo|cat|head|tail|mkdir|ln|cd|rm\s+-rf?\s+node_modules)\b|--help\b/i;
-  const sanitizeHandoffPath=raw=>{
-    const s=String(raw||'').trim();if(!s)return '';
-    const m=s.match(/^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)([\\/].*)$/);
-    return m?`~${m[1]}`:s;
-  };
   const redactHandoffText=raw=>String(raw||'')
     .replace(/(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi,'$1[REDACTED]')
     .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g,'[REDACTED]')
@@ -3837,116 +3820,18 @@ module.exports = function installAgPulseInlineWidget() {
     if(cid)parts.push(`${pick('原会话锚点','Source session','原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
     return parts.join('\n');
   }
-  function buildInlineHandoffDoc(){
-    const speed=data?.speed||null,comp=speed?.contextComposition||null,ctx=speed?.context||null;
-    const isTw=language.language==='zh-TW',isZh=language.language==='zh-CN'||isTw;
-    const pick=(cn,en,tw)=>isTw&&tw?tw:(isZh?cn:en);
-    const fmt=n=>Number(n).toLocaleString('en-US');
-    const goal=redactHandoffText($('handoff-goal-input')?.value?.trim()||'');
-    const cid=conversationId()||speed?.conversationId||'';
-    const audit=handoffAudit&&(!cid||handoffAuditCid===cid)?handoffAudit:null;
-    const lines=[
-      pick('# 会话交接快照（0-Token 兜底）','# Session Handoff Snapshot (0-Token Fallback)','# 工作階段交接快照（0-Token 備援）'),'',
-      pick('> 由 Antigravity Dashboard 本地零额度生成并完成路径与凭据脱敏。需要完整决策脉络时请使用内置 `agy-handoff` Skill 或按下方原会话指针回溯。','> Generated locally with zero LLM calls (paths & secrets redacted). For settled decisions or missing context, use the bundled `agy-handoff` skill or backtrack via the source session pointers below.','> 由 Antigravity Dashboard 本機零額度產生並完成路徑與憑證去敏。需要完整決策脈絡時請使用內建 `agy-handoff` Skill 或依下方原工作階段指標回溯。'),'',
-      pick('## 1. 交接目的','## 1. Handoff Goal','## 1. 交接目的'),
-      goal||pick('接续上一会话的未完成工作，基于下方已记录的文件改动、验证状态与原会话指针继续推进。','Continue unfinished work from the previous session using the touched files, verification checks, and source-session pointers below.','接續上一工作階段的未完成工作，依下方已記錄的檔案改動、驗證狀態與原工作階段指標繼續推進。'),'',
-    ];
-    const model=String(ctx?.model||speed?.model||'').replace(/[\r\n]+/g,' ').trim();
-    const used=Number.isFinite(comp?.usedTokens)?comp.usedTokens:(Number.isFinite(ctx?.usedTokens)?ctx.usedTokens:null);
-    const max=Number.isFinite(comp?.maxTokens)&&comp.maxTokens>0?comp.maxTokens:(Number.isFinite(ctx?.maxTokens)&&ctx.maxTokens>0?ctx.maxTokens:null);
-    const hit=typeof speed?.cache?.hitRate==='number'&&Number.isFinite(speed.cache.hitRate)?`${(speed.cache.hitRate*100).toFixed(1)}%`:null;
-    const rounds=Number.isInteger(speed?.stepBreakdown?.turns)?speed.stepBreakdown.turns:null;
-    const compactions=Number.isInteger(speed?.transcriptStats?.compactionMarkers)?speed.transcriptStats.compactionMarkers:null;
-    const cwdRaw=audit?.commands?.find(c=>c?.cwd)?.cwd||'';
-    const workspace=cwdRaw?sanitizeHandoffPath(cwdRaw).split(/[\\/]/).filter(Boolean).at(-1):'';
-    lines.push(pick('## 2. 原会话溯源与快照','## 2. Source Session & Backtrack Pointers','## 2. 原工作階段溯源與快照'));
-    if(cid){
-      lines.push(`- ${pick('会话 ID','Session ID','工作階段 ID')}: \`${cid}\``);
-      lines.push(`- ${pick('原会话链接','Conversation URI','原工作階段連結')}: \`conversation://${cid}\``);
-      lines.push(`- ${pick('原始日志回溯','Transcript Log','原始日誌回溯')}: \`~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl\``);
-    }
-    if(workspace)lines.push(`- ${pick('工作区','Workspace','工作區')}: \`${workspace}\``);
-    if(model)lines.push(`- ${pick('模型','Model','模型')}: ${model}`);
-    if(used!==null&&max){
-      const extras=[];
-      if(rounds!==null)extras.push(pick(`${rounds} 轮`,`${rounds} turns`,`${rounds} 輪`));
-      if(compactions)extras.push(pick(`压缩 ${compactions} 次`,`${compactions} compactions`,`壓縮 ${compactions} 次`));
-      lines.push(`- ${pick('上下文水位','Context Window','上下文水位')}: ${fmt(used)} / ${fmt(max)} tokens (${((used/max)*100).toFixed(1)}%)${extras.length?` · ${extras.join(' · ')}`:''}`);
-    }
-    if(hit)lines.push(`- ${pick('缓存命中率','Cache Hit Rate','快取命中率')}: ${hit}`);
-    lines.push('');
-    const rawFiles=Array.isArray(audit?.files)?audit.files:[];
-    const cleanFiles=rawFiles.filter(f=>f&&!NOISE_FILE_RE.test(String(f.path||f.name||'')));
-    const modified=cleanFiles.filter(f=>(f?.edits||0)>0||(f?.writes||0)>0);
-    const chosen=(modified.length?modified:cleanFiles).slice(0,modified.length?10:5);
-    if(chosen.length){
-      lines.push(pick(modified.length?'## 3. 已改动文件':'## 3. 近期查阅文件',modified.length?'## 3. Modified Files':'## 3. Key Read Files',modified.length?'## 3. 已改動檔案':'## 3. 近期查閱檔案'));
-      for(const f of chosen){
-        const p=sanitizeHandoffPath(f.path||f.name);
-        const ops=[];if(f.edits>0)ops.push(`edit ×${f.edits}`);if(f.writes>0)ops.push(`write ×${f.writes}`);if(!modified.length&&f.reads>0)ops.push(`read ×${f.reads}`);
-        const diff=[];if(f.additions>0)diff.push(`+${f.additions}`);if(f.deletions>0)diff.push(`-${f.deletions}`);
-        const meta=[...ops,...(diff.length?[diff.join('/')]:[])].join(', ');
-        lines.push(`- \`${p}\`${meta?` (${meta})`:''}`);
-      }
-      lines.push('');
-    }
-    const rawCmds=Array.isArray(audit?.commands)?audit.commands:[];
-    const usefulCmds=rawCmds.filter(c=>{const ct=String(c?.command||'').trim();return ct&&!NOISE_CMD_RE.test(ct);}).slice(-6);
-    if(usefulCmds.length){
-      lines.push(pick('## 4. 关键命令与验证','## 4. Key Commands & Verification','## 4. 關鍵指令與驗證'));
-      for(const c of usefulCmds){
-        const status=c.exitCode===0?'exit 0':(c.exitCode!==null&&c.exitCode!==undefined?`exit ${c.exitCode}`:(c.status||'unknown'));
-        const cmdText=redactHandoffText(String(c.command||'').replace(/[\r\n]+/g,' ').trim()).slice(0,140);
-        if(cmdText)lines.push(`- \`[${status}]\` \`${cmdText}\``);
-      }
-      lines.push('');
-    }
-    lines.push(pick('## 5. 接盘指引','## 5. Pickup Instructions','## 5. 接手指引'));
-    lines.push(pick('1. 动码前先运行 `git status` 与 `git log -n 3` 复核当前分支与工作区真态。\n2. 若需要原会话里的具体讨论细节或决策依据，请按第 2 节的 `transcript.jsonl` 路径精准检索。\n3. 聚焦第 1 节「交接目的」继续推进。','1. Run `git status` and `git log -n 3` to verify live workspace state before editing.\n2. If any earlier decision or detail is missing, inspect the `transcript.jsonl` pointer in Section 2.\n3. Focus directly on the Handoff Goal in Section 1.','1. 動碼前先執行 `git status` 與 `git log -n 3` 複核目前分支與工作區真態。\n2. 若需要原工作階段裡的具體討論細節或決策依據，請依第 2 節的 `transcript.jsonl` 路徑精準檢索。\n3. 聚焦第 1 節「交接目的」繼續推進。'));
-    return lines.join('\n').trim()+'\n';
-  }
-  function renderInlineHandoffPreview(){
-    if(!handoffDialogOpen)return;
-    const input=$('handoff-goal-input');
-    if(input)attribute(input,'placeholder',t('handoffGoalPlaceholder'));
-    text('handoff-preview',buildInlineHandoffDoc());
-    const cid=conversationId()||data?.speed?.conversationId||null;
-    const ready=handoffAudit&&(!cid||handoffAuditCid===cid)?handoffAudit:null;
-    if(handoffAuditLoading)text('handoff-meta',t('handoffMetaLoading'));
-    else text('handoff-meta',t('handoffMetaFiles',{files:smallCount(ready?.files?.length||0),cmds:smallCount(ready?.commands?.length||0)}));
-  }
-  function syncInlineHandoffSkillState(){
-    const enabled=handoffSkill.enabled;
-    const skillBtn=$('handoff-skill-btn'),copyBtn=$('handoff-copy-btn'),descEl=$('handoff-dialog-desc');
-    if(skillBtn)hidden(skillBtn,!enabled);
-    if(copyBtn)attribute(copyBtn,'class',enabled?'mini-pill-btn':'handoff-primary-btn');
-    if(descEl){
-      const key=enabled?'handoffDesc':'handoffDescNoSkill';
-      if(descEl.dataset.i18n!==key)descEl.dataset.i18n=key;
-      text('handoff-dialog-desc',t(key));
-    }
-  }
   function openInlineHandoff(){
     const dlg=$('handoff-dialog');
-    if(!dlg||!handoff.enabled)return;
+    if(!dlg||!handoff.enabled||!handoffSkill.enabled)return;
     hide({force:true});
     const wl=$('context-waterline-tip');if(wl)hidden(wl,true);
     handoffDialogOpen=true;
-    syncInlineHandoffSkillState();
     localize();
+    const input=$('handoff-goal-input');
+    if(input)attribute(input,'placeholder',t('handoffGoalPlaceholder'));
     text('handoff-skill-btn',t('handoffSkillBtn'));
-    text('handoff-copy-btn',t('handoffCopyBtn'));
     hidden(dlg,false);
-    renderInlineHandoffPreview();
-    $('handoff-goal-input')?.focus();
-    const cid=conversationId()||data?.speed?.conversationId||null;
-    if(cid&&typeof window.agPulseHost?.getSessionAudit==='function'&&(!handoffAudit||handoffAuditCid!==cid)&&!handoffAuditLoading){
-      handoffAuditLoading=true;renderInlineHandoffPreview();
-      void window.agPulseHost.getSessionAudit({conversationId:cid}).then(res=>{
-        if(disposed||instDisposed)return;
-        if(res&&!res.error&&Array.isArray(res.files)){handoffAudit=res;handoffAuditCid=cid;}
-      }).catch(()=>{}).finally(()=>{handoffAuditLoading=false;renderInlineHandoffPreview();});
-    }
+    input?.focus();
   }
   function closeInlineHandoff(){
     const dlg=$('handoff-dialog');
@@ -3978,25 +3863,9 @@ module.exports = function installAgPulseInlineWidget() {
       if(res?.ok)return;
     }
     const copied=await copyTextHelper(prompt);
-    btn.textContent=t(copied?(isRunningTurn||readText().length>0?'handoffSkillCopied':'handoffSkillCopied'):'compositionCopyFailed');
+    btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
     clearTimeout(handoffSkillTimer);
     handoffSkillTimer=setTimeout(()=>{if($('handoff-skill-btn'))$('handoff-skill-btn').textContent=t('handoffSkillBtn');},2200);
-  }
-  async function copyInlineHandoffDoc(){
-    const doc=buildInlineHandoffDoc(),btn=$('handoff-copy-btn');
-    if(!doc||!btn)return;
-    const copied=await copyTextHelper(doc);
-    btn.textContent=t(copied?'handoffCopied':'compositionCopyFailed');
-    clearTimeout(handoffCopyTimer);
-    handoffCopyTimer=setTimeout(()=>{if($('handoff-copy-btn'))$('handoff-copy-btn').textContent=t('handoffCopyBtn');},1800);
-  }
-  function downloadInlineHandoffDoc(){
-    const doc=buildInlineHandoffDoc();if(!doc)return;
-    const blob=new Blob([doc],{type:'text/markdown;charset=utf-8'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=`agy-handoff-${new Date().toISOString().slice(0,10)}.md`;
-    document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   async function triggerCompact(){
     const editor=composer?.editor;
@@ -4122,7 +3991,7 @@ module.exports = function installAgPulseInlineWidget() {
     onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
     onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();render();fit();}},
     onActivityMiniGameChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}},
-    onHandoffChanged(){if(root){if(!handoff.enabled&&handoffDialogOpen)closeInlineHandoff();syncInlineHandoffSkillState();localize();if(settingsOpen)renderSettingsModal();render();fit();}},
+    onHandoffChanged(){if(root){if((!handoff.enabled||!handoffSkill.enabled)&&handoffDialogOpen)closeInlineHandoff();localize();if(settingsOpen)renderSettingsModal();render();fit();}},
     onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},

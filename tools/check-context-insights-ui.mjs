@@ -1221,16 +1221,22 @@ try {
   assert.match(copied, /Breakdown:/);
   assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
 
-  // Issue #214: Handoff to New Session modal opens, updates sanitized preview with goal, copies, and closes on Escape
+  // Issue #214: Minimal Handoff to New Session modal opens, copies redacted skill prompt, reveals quick settings, and closes on Escape
   await widePage.locator('#comp-handoff-btn').click();
   await widePage.locator('#handoff-modal').waitFor({ state: 'visible' });
-  await widePage.locator('#handoff-goal-input').fill('Verify handoff modal and add regression checks');
-  const previewText = await widePage.locator('#handoff-preview').textContent();
-  assert.match(previewText, /Verify handoff modal and add regression checks/);
-  assert.doesNotMatch(previewText, /\/Users\/mac\//, 'Handoff preview must redact raw home paths');
+  assert.equal(await widePage.locator('#handoff-preview').count(), 0, '0-token preview must be removed');
+  assert.equal(await widePage.locator('#handoff-copy-btn').count(), 0, '0-token copy button must be removed');
+  await widePage.locator('#handoff-goal-input').fill('Verify handoff modal in /Users/mac/secret.env token=sk-1234567890abcdef');
   await widePage.evaluate(() => { window.__copiedReport = ''; });
-  await widePage.locator('#handoff-copy-btn').click();
-  await widePage.waitForFunction(() => window.__copiedReport.includes('Verify handoff modal and add regression checks'));
+  await widePage.locator('#handoff-skill-btn').click();
+  await widePage.waitForFunction(() => window.__copiedReport.includes('agy-handoff'));
+  const copiedSkill = await widePage.evaluate(() => window.__copiedReport);
+  assert.match(copiedSkill, /agy-handoff/);
+  assert.match(copiedSkill, /conversation:\/\//);
+  assert.match(copiedSkill, /transcript\.jsonl/);
+  assert.doesNotMatch(copiedSkill, /\/Users\/mac\/|sk-1234567890abcdef/, 'Handoff skill prompt must redact raw home paths and secrets');
+  await widePage.locator('#handoff-settings-btn').click();
+  await widePage.locator('#handoff-quick-settings').waitFor({ state: 'visible' });
   await widePage.keyboard.press('Escape');
   await widePage.locator('#handoff-modal').waitFor({ state: 'hidden' });
 
