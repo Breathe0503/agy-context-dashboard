@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18 — 2026-12-05
+
+- **First-run pill-style switch tip & clearer Live Running Sessions hide shortcut (`compat/{inline-widget.cjs,i18n.cjs}`, `sidecars/panel/tests/live-sessions.test.mjs`, `tools/check-bar-customize-ui.mjs`, [#205](https://github.com/wycocoyu/agy-context-dashboard/issues/205), [#203](https://github.com/wycocoyu/agy-context-dashboard/issues/203))**: Added a compact, permanently dismissible footer tip (`#pill-style-tip`) under the default `pill` style that jumps directly to **Bar style** (`barVisualStyle`) in Settings and highlights the row for `2.8s` (auto-dismissing once clicked, dismissed, or switched to `classic`), and updated the Live Running Sessions popover header action (`#live-settings-btn`) to a clearer `Hide / Settings` (`隐藏 / 设置` / `隱藏 / 設定`) highlight-jump button with localized tooltip.
+
 ## 1.0.17 — 2026-12-05
 
 - **Unified rounded pill bar, decoupled placement (`inline` / `footer` / `topbar`) & amber Lightning (`bolt`) speed style (`compat/{inline-widget.cjs,host-settings.cjs,preferences.mjs,ipc-host.cjs,runtime-ui.mjs,i18n.cjs}`, `sidecars/panel/{app.js,index.html,styles.css}`, [#205](https://github.com/wycocoyu/agy-context-dashboard/issues/205))**: Decoupled `barPlacement` (`inline` default / `footer` / `topbar`) from `barVisualStyle` (`pill` default / `classic`), widened pill chip padding and hairline divider spacing with narrow-width floors, fixed the `sameMount` `cssText` flicker loop preserving `--pulse-native-room`, and added the amber **Lightning (`bolt`)** speed card style across the inline widget and dashboard panel.
