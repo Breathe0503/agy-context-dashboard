@@ -95,12 +95,12 @@ async function checkSurfaces(page,scope,inline){
         const wideBento=await scope.evaluate(el=>el.getBoundingClientRect().width>=720);
         assert.deepEqual(state.widget,surface,'Sidebar uses the flat host background');
         assert.deepEqual(state.sticky,surface,'Sticky header uses the flat host background');
-        assert.deepEqual(state.context,{color:wideBento?state.card:'rgba(0, 0, 0, 0)',image:'none'},wideBento?'Wide Bento context card uses the flat host card surface':'Context details inherit the sidebar surface visually');
+        assert.deepEqual(state.context,{color:state.card,image:'none'},'Sidebar stacked context card uses the flat host card surface');
         if(wideBento){
           const prevVp=page.viewportSize();
           await page.setViewportSize({width:420,height:prevVp?.height||800});
           const narrow=await inspect();
-          assert.deepEqual(narrow.context,{color:'rgba(0, 0, 0, 0)',image:'none'},'Narrow sidebar context details inherit the sidebar surface visually');
+          assert.deepEqual(narrow.context,{color:narrow.card,image:'none'},'Narrow sidebar stacked context card uses the flat host card surface');
           if(prevVp)await page.setViewportSize(prevVp);
         }
       }
