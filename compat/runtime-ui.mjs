@@ -192,6 +192,7 @@ function rendererBridge(binding, allowNested = false) {
     setPreferences: input => call('preferences', input),
     getHostI18nOverrides: () => call('host-i18n', {}),
     compactChat: () => call('compact-chat', {}),
+    getSessionAudit: input => call('session-audit', input),
     report: input => { void call('diagnostic', input); },
   };
 }
@@ -218,8 +219,8 @@ const frameHref = frame => typeof frame?.url === 'string'
 
 export class RuntimeUi {
   constructor({ snapshot, source, profile = platformPaths().profile,
-    dataDir, preferences, overrideFiles = null, updater=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
-    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled;
+    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
+    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit;
     this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.onTargetInvalidated = onTargetInvalidated; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
     this.targetOrigin=targetOrigin;
     this.sourceForTarget=sourceForTarget;
@@ -353,6 +354,12 @@ export class RuntimeUi {
         result = await this.enabled()
           ? await readHostI18nOverrides(this.overrideFiles ?? this.defaultOverrideFiles())
           : { overrides: {}, hash: 'disabled' };
+      }
+      else if (input.type === 'session-audit') {
+        const cid = typeof input.input?.conversationId === 'string' && GUID.test(input.input.conversationId) ? input.input.conversationId : null;
+        result = await this.enabled() && typeof this.sessionAudit === 'function'
+          ? await this.sessionAudit({ conversationId: cid, force: input.input?.force === true })
+          : null;
       }
       else if (input.type === 'compact-chat') {
         await connection.command('Input.insertText', { text: '/compact' });

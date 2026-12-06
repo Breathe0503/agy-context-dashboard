@@ -352,6 +352,19 @@ try {
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
+  // 7c. Inline Handoff button next to Compact opens top-layer dialog modal with sanitized preview (#214)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
+  await handoffBtn.waitFor({ state: 'visible' });
+  await handoffBtn.click();
+  const handoffDialog = page.locator('#ag-pulse-status-bar').locator('#handoff-dialog');
+  await handoffDialog.waitFor({ state: 'visible' });
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input').fill('继续修复脱敏交接逻辑');
+  const handoffText = await page.locator('#ag-pulse-status-bar').locator('#handoff-preview').textContent();
+  assert.match(handoffText, /继续修复脱敏交接逻辑/);
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
+  await handoffDialog.waitFor({ state: 'hidden' });
+
   // 8. Composition segment colors stay distinct per category in both themes (#196)
   const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
   const SEG_SETS = { host: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'plugins', 'mcp'], steps: ['chat', 'tool', 'system', 'rules', 'skills', 'subagents', 'mcp', 'thinking', 'reply', 'other'] };

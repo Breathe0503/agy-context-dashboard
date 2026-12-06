@@ -350,6 +350,7 @@ const integration = new RuntimeUi({
   },
   preferences,
   updater,
+  sessionAudit,
   owner:ownership?.token,owns:()=>ownership?ownership.isOwner():true,
   source: rendererSource(),
   sourceForTarget: rendererSource,
