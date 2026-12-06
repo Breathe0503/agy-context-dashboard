@@ -239,6 +239,7 @@ Run these commands from the project directory (use `python3` on Linux / macOS):
 | Disable | `python manage.py disable` | Disable the plugin and hide the strip on its next poll |
 | Enable | `python manage.py enable` | Start the plugin and show the strip again |
 | Inspect | `python manage.py status` | Check installation, enabled state, runtime health, `debugPortAvailable`, `launcher`, and `debugPortHint` |
+| Health diagnostics | `python manage.py doctor` | Read-only checks across runtime, installation, sidecar, files, updates, CLI and platform, each with evidence and a fix command |
 | Uninstall | `python manage.py uninstall` | Remove this plugin and any owned debug launcher; retain saved statistics and verified legacy backups |
 
 First installation, plugin code updates, and uninstall require a full app restart. Enable and disable do not require reinstalling or rewriting the archive. `./uninstall.ps1` runs the uninstall command.
@@ -246,6 +247,21 @@ First installation, plugin code updates, and uninstall require a full app restar
 **Recovery files stay available.** Original archives live in `%LOCALAPPDATA%/AntigravityPulseBackups/<timestamp>/`. Uninstall retains backups and diagnostic logs. If the archive has unknown modifications, the uninstaller refuses to overwrite it.
 
 `python manage.py install --panel-only` disables inline attachment and installs only the sidecar panel. It requires native UI Extensions to be available on the account and does not provide the inline strip.
+
+### Health diagnostics (doctor)
+
+`python manage.py doctor` walks the runtime, installation, sidecar, filesystem, update, CLI and platform layers and prints one line per check with its evidence and a runnable fix command. It is read-only end to end: no user data is written, no process is started or stopped, lifecycle locks and backups are only probed non-blockingly (never deleted), only 127.0.0.1 endpoints are contacted, and the output never contains emails, credentials or conversation text.
+
+```sh
+python manage.py doctor                 # human readable, 32 checks by default
+python manage.py doctor --scope all     # add the ide/release/dev scopes, 36 checks
+python manage.py doctor --json          # one schema v1 document for scripts and reports
+python manage.py doctor --strict        # let warn rows count as a failure
+python manage.py doctor --check fs.integration-state,sidecar.http
+python manage.py doctor --output report.json --timeout 20
+```
+
+`--scope` accepts a comma-separated mix of `core,desktop,cli,update,ide,release,dev` or `all`. `--quiet` prints only fail/warn rows plus the summary, `--no-color` (or `NO_COLOR` / `TERM=dumb`) turns off ANSI colors, and `--no-logs` skips the host log readability check. Exit codes: `0` with no failures, `1` when a check fails (with `--strict`, also on warnings), `2` for an unsupported platform, a bad argument, an internal error, or an output write failure. `npm run doctor` runs the same command. A missing tool (such as `lsof` / `netstat`) is recorded as `skip` with a reason instead of a false failure, and an ambiguous multi-instance setup is refused rather than guessed. Field definitions and acceptance criteria: [docs/health-check-diagnostics-requirements.md](docs/health-check-diagnostics-requirements.md).
 
 ### Remote SSH Window Support
 

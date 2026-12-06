@@ -232,6 +232,7 @@ python manage.py install --with-launcher
 | 停用 | `python manage.py disable` | 关闭插件，缩略条在下一次轮询隐藏 |
 | 启用 | `python manage.py enable` | 启动插件并重新显示控件 |
 | 查看状态 | `python manage.py status` | 检查安装、开关、控件连接状态，以及 `debugPortAvailable`、`launcher` 与 `debugPortHint` |
+| 健康检查诊断 | `python manage.py doctor` | 只读排查安装、运行时、文件与更新链路，逐项给出结论、证据与修复命令 |
 | 卸载 | `python manage.py uninstall` | 移除本插件目录及由本插件创建的调试启动器，保留历史统计与旧版备份 |
 
 首次安装、更新插件代码或卸载之后需要完整重启 App。启停开关不需要重装或再次修改归档。`./uninstall.ps1` 等同于卸载命令。
@@ -239,6 +240,21 @@ python manage.py install --with-launcher
 **恢复资料会保留。** 原始归档在 `%LOCALAPPDATA%/AntigravityPulseBackups/<时间戳>/`；卸载保留备份与诊断日志。遇到 App 升级或其他修改时，卸载器拒绝覆盖未知文件，不强行恢复旧版 App。
 
 `python manage.py install --panel-only` 关闭内嵌挂载，只安装原生 sidecar 面板。需要账号原生 UI Extensions 已开放；这个模式不能保证出现模型旁的缩略条。
+
+### 健康检查诊断（doctor）
+
+`python manage.py doctor` 逐项排查运行时、安装挂载、sidecar、文件系统、更新链路、CLI 与平台环境，每行给出结论、证据和可直接执行的修复命令。整个过程只读：不写用户数据，不启停进程，不删锁与备份（生命周期锁只做非阻塞探测），只访问 127.0.0.1 回环端口，输出不含邮箱、凭据与会话正文。
+
+```sh
+python manage.py doctor                 # 人类可读，默认 32 项
+python manage.py doctor --scope all     # 追加 ide/release/dev 作用域，共 36 项
+python manage.py doctor --json          # schema v1 单文档，供脚本与上报使用
+python manage.py doctor --strict        # 让 warn 也计入失败
+python manage.py doctor --check fs.integration-state,sidecar.http
+python manage.py doctor --output report.json --timeout 20
+```
+
+`--scope` 接受 `core,desktop,cli,update,ide,release,dev` 的逗号组合或 `all`；`--quiet` 只打印 fail/warn 行与汇总；`--no-color`（或 `NO_COLOR`、`TERM=dumb`）关闭颜色；`--no-logs` 跳过宿主日志可读性检查。退出码：`0` 无失败、`1` 存在 fail（`--strict` 时含 warn）、`2` 平台不支持、参数错误、内部异常或输出写入失败。`npm run doctor` 是同一条命令。工具缺失（如 `lsof`/`netstat` 不可用）记为 `skip` 并附原因，不会误判为失败；多实例并存时拒绝猜测归属。字段与验收口径见 [docs/health-check-diagnostics-requirements.md](docs/health-check-diagnostics-requirements.md)。
 
 ### Remote SSH 远程窗口支持
 
