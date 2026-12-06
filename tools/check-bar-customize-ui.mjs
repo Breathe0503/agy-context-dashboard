@@ -87,8 +87,16 @@ try {
   assert.equal(await s.locator('#context-rounds').isVisible(), true);
   assert.equal(await s.locator('[data-card=context] .context-label').isVisible(), false);
 
-  // Open Context card and click Settings button to open non-modal anchored Settings popover above the bar
+  // Open Context card: verify first-run pill style tip jumps to Settings and highlights barVisualStyle, then dismisses permanently
   await s.locator('[data-card=context]').click();
+  await s.locator('#pill-style-tip').waitFor({ state: 'visible' });
+  await s.locator('#pill-style-tip-btn').click();
+  await s.locator('#pulse-settings-dialog').waitFor({ state: 'visible' });
+  assert.equal(await s.locator('[data-setting-key="barVisualStyle"]').getAttribute('data-highlighted'), 'true');
+  assert.equal(await s.locator('#pill-style-tip').isVisible(), false);
+  await s.locator('#pulse-settings-close').click();
+  await s.locator('[data-card=context]').click();
+  assert.equal(await s.locator('#pill-style-tip').isVisible(), false);
   await s.locator('#pulse-settings-toggle').click();
   await s.locator('#pulse-settings-dialog').waitFor({ state: 'visible' });
   assert.equal(await s.locator('#pulse-settings-dialog').getAttribute('data-open'), 'true');
