@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { extractLiveActivity, buildRunningSessions } from '../live-sessions.mjs';
+import { extractLiveActivity, buildRunningSessions, LIVE_TAIL_PROJECTION } from '../live-sessions.mjs';
+import { TrajectoryJson } from '../trajectory-json.mjs';
 import { validatedInput } from '../../../compat/runtime-ui.mjs';
 import { PreferencesStore } from '../../../compat/preferences.mjs';
 
@@ -137,4 +138,83 @@ test('PreferencesStore persists liveSessions and quotaForecast boolean toggles i
   assert.equal(saved.quotaForecast, false);
   await assert.rejects(store.set({ liveSessions: 'off' }));
   await assert.rejects(store.set({ quotaForecast: 'on' }));
+});
+
+test('LIVE_TAIL_PROJECTION survives oversized write_file argumentsJson and extracts checklist, blockers, and background processes (issue #211)', () => {
+  const hugeContent = 'x'.repeat(24 * 1024);
+  const rawResponse = JSON.stringify({
+    steps: [
+      {
+        type: 'CORTEX_STEP_TYPE_RUN_COMMAND',
+        status: 'CORTEX_STEP_STATUS_RUNNING',
+        runCommand: { commandLine: 'npm run dev -- --port 3000', isDaemon: true },
+        metadata: { toolCall: { name: 'run_command', argumentsJson: JSON.stringify({ CommandLine: 'npm run dev -- --port 3000', IsDaemon: true }) } },
+      },
+      {
+        type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE',
+        status: 'CORTEX_STEP_STATUS_DONE',
+        plannerResponse: {
+          toolCalls: [
+            { name: 'write_file', argumentsJson: JSON.stringify({ Path: '/tmp/big.txt', Content: hugeContent }) },
+            {
+              name: 'update_steps',
+              argumentsJson: JSON.stringify({
+                steps: [
+                  { title: 'Add projection', status: 'done' },
+                  { title: 'Verify tail extraction', status: 'in_progress' },
+                  { title: 'Run UI suite', status: 'pending' },
+                ],
+              }),
+            },
+          ],
+        },
+      },
+      {
+        type: 'CORTEX_STEP_TYPE_SCHEDULE',
+        status: 'CORTEX_STEP_STATUS_RUNNING',
+        metadata: { toolCall: { name: 'schedule', argumentsJson: JSON.stringify({ CronExpression: '*/5 * * * *', Prompt: 'Check deploy health' }) } },
+      },
+      {
+        type: 'CORTEX_STEP_TYPE_ASK_QUESTION',
+        status: 'CORTEX_STEP_STATUS_WAITING',
+        metadata: { toolCall: { name: 'ask_question', argumentsJson: JSON.stringify({ questions: [{ question: 'Should we deploy to staging now?' }] }) } },
+      },
+    ],
+  });
+
+  const parser = new TrajectoryJson({ projection: LIVE_TAIL_PROJECTION, maxRetainedBytes: 256 * 1024 });
+  parser.write(rawResponse);
+  const projected = parser.end();
+  assert.equal(projected.steps.length, 4);
+  const writeCall = projected.steps[1].plannerResponse.toolCalls[0];
+  assert.ok(writeCall.argumentsJson.length <= 2048, 'snippet mode caps huge strings without throwing budgetError');
+
+  const extracted = extractLiveActivity(projected.steps);
+  assert.equal(extracted.activity.kind, 'waiting');
+  assert.match(extracted.activity.detail, /deploy to staging/);
+  assert.equal(extracted.waitingBlocker?.kind, 'question');
+  assert.equal(extracted.waitingBlocker?.detail, 'Should we deploy to staging now?');
+  assert.deepEqual(extracted.stepProgress, { done: 1, total: 3, current: 'Verify tail extraction' });
+  assert.equal(extracted.backgroundProcesses.length, 2);
+  const daemonProc = extracted.backgroundProcesses.find(p => p.kind === 'daemon');
+  const schedProc = extracted.backgroundProcesses.find(p => p.kind === 'schedule');
+  assert.ok(daemonProc && /npm run dev/.test(daemonProc.label));
+  assert.ok(schedProc && /\*\/5 \* \* \* \*/.test(schedProc.label));
+});
+
+test('extractLiveActivity detects approval blocker and ignores trailing system messages (issue #211)', () => {
+  const extracted = extractLiveActivity([
+    {
+      type: 'CORTEX_STEP_TYPE_RUN_COMMAND',
+      status: 'CORTEX_STEP_STATUS_WAITING',
+      runCommand: { commandLine: 'rm -rf /tmp/build-cache' },
+    },
+    {
+      type: 'CORTEX_STEP_TYPE_SYSTEM_MESSAGE',
+      status: 'CORTEX_STEP_STATUS_DONE',
+    },
+  ]);
+  assert.equal(extracted.activity.kind, 'waiting');
+  assert.equal(extracted.waitingBlocker?.kind, 'approval');
+  assert.match(extracted.waitingBlocker?.detail || '', /rm -rf/);
 });

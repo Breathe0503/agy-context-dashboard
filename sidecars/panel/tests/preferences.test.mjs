@@ -299,3 +299,61 @@ test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves
   const savedOnDisk=JSON.parse(await readFile(file,'utf8'));
   assert.equal(Object.hasOwn(savedOnDisk,'compactAdvisor'),false);
 });
+
+test('Issue 212 thinkingStatus, thinkingLoader, thinkingMessages and activityMiniGame default off, validate strictly and whitelist across bridges',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create('zh-CN');
+  const initial=await store.get();
+  for(const key of ['thinkingStatus','thinkingLoader','thinkingMessages','activityMiniGame']){
+    assert.equal(Object.hasOwn(initial,key),false);
+  }
+  assert.equal(language.normalizeThinkingStatus(undefined),false);
+  assert.equal(language.normalizeThinkingLoader(undefined),'matrix');
+  assert.equal(language.normalizeThinkingLoader('bad'),'matrix');
+  assert.equal(language.normalizeActivityMiniGame(undefined),'off');
+  assert.equal(language.normalizeActivityMiniGame('tetris'),'off');
+  assert.deepEqual(language.normalizeThinkingMessages(null),{});
+
+  await store.set({
+    thinkingStatus:true,
+    thinkingLoader:'fish',
+    thinkingMessages:{zh:['正在梳理思路…','核对调用链中…'],en:['Tracing call graph…']},
+    activityMiniGame:'blocks',
+  });
+  const saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.thinkingStatus,true);
+  assert.equal(saved.thinkingLoader,'fish');
+  assert.deepEqual(saved.thinkingMessages,{zh:['正在梳理思路…','核对调用链中…'],en:['Tracing call graph…']});
+  assert.equal(saved.activityMiniGame,'blocks');
+
+  for(const bad of [
+    {thinkingStatus:'yes'},
+    {thinkingLoader:'spinner'},
+    {activityMiniGame:'chess'},
+    {thinkingMessages:{zh:['ok'],fr:['nope']}},
+    {thinkingMessages:{en:Array.from({length:11},(_,i)=>`msg ${i}`)}},
+    {thinkingMessages:{en:['x'.repeat(65)]}},
+    {thinkingMessages:{en:['bad\u0007bell']}},
+  ])await assert.rejects(store.set(bad));
+
+  let revision=10;
+  const msgCtrl=language.connectThinkingMessages({
+    initial:null,
+    write:async input=>({language:'zh-CN',thinkingMessages:input.thinkingMessages,revision:++revision}),
+  });
+  assert.ok(msgCtrl.listFor('zh-CN').length>=3,'falls back to default zh phrases');
+  assert.ok(msgCtrl.listFor('en').length>=3,'falls back to default en phrases');
+  await msgCtrl.save({zh:['自定义A','自定义B']});
+  assert.deepEqual(msgCtrl.listFor('zh-CN'),['自定义A','自定义B']);
+  assert.equal(msgCtrl.error,false);
+  await msgCtrl.reset();
+  assert.deepEqual(msgCtrl.messages,{});
+  msgCtrl.dispose();
+
+  for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
+    const src=await readFile(new URL(rel,import.meta.url),'utf8');
+    for(const key of ['thinkingStatus','thinkingLoader','thinkingMessages','activityMiniGame']){
+      assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
+    }
+  }
+});

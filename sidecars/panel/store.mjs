@@ -15,7 +15,7 @@ import {delegatedIds} from './delegation.mjs';
 import {classifyAgentRole} from './swarm.mjs';
 import {contextMetrics} from './context.mjs';
 import {QuotaSnapshotStore, maskAccountEmail, extractAccountPlanTag} from './quota-snapshots.mjs';
-import {extractLiveActivity, buildRunningSessions, isRunningStatus} from './live-sessions.mjs';
+import {extractLiveActivity, buildRunningSessions, isRunningStatus, LIVE_TAIL_PROJECTION} from './live-sessions.mjs';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated').digest('hex');
@@ -443,8 +443,8 @@ export class MetricsStore {
       if (prev && now - prev.checkedAt < 3500) continue;
       const epoch = this.epoch;
       this.liveTailPending.add(key);
-      const offset = Math.max(0, s.stepCount - 8);
-      void this.client.call('GetCascadeTrajectorySteps', { cascadeId: s.id, stepOffset: offset, trajectoryVerbosity: 3 })
+      const offset = Math.max(0, s.stepCount - 16);
+      void this.client.call('GetCascadeTrajectorySteps', { cascadeId: s.id, stepOffset: offset, trajectoryVerbosity: 3 }, true, { projection: LIVE_TAIL_PROJECTION, maxRetainedBytes: 256 * 1024 })
         .then(res => {
           if (!this.owned() || epoch !== this.epoch) return;
           const steps = Array.isArray(res?.steps) ? res.steps : [];
