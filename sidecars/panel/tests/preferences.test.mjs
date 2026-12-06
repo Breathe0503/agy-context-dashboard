@@ -300,14 +300,15 @@ test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves
   assert.equal(Object.hasOwn(savedOnDisk,'compactAdvisor'),false);
 });
 
-test('Issue 212 thinkingStatus, thinkingLoader and activityMiniGame default off, validate strictly and whitelist across bridges',async t=>{
+test('Issue 212 thinkingStatus defaults on while activityMiniGame defaults off, validate strictly and whitelist across bridges',async t=>{
   const {file,store}=await fixture(t);
   const language=create('zh-CN');
   const initial=await store.get();
   for(const key of ['thinkingStatus','thinkingLoader','activityMiniGame']){
     assert.equal(Object.hasOwn(initial,key),false);
   }
-  assert.equal(language.normalizeThinkingStatus(undefined),false);
+  assert.equal(language.normalizeThinkingStatus(undefined),true);
+  assert.equal(language.normalizeThinkingStatus(false),false);
   assert.equal(language.normalizeThinkingLoader(undefined),'matrix');
   assert.equal(language.normalizeThinkingLoader('bad'),'matrix');
   assert.equal(language.normalizeActivityMiniGame(undefined),'off');

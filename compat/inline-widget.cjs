@@ -170,7 +170,7 @@ module.exports = function installAgPulseInlineWidget() {
   });
   const storedThinkingStatus=localGet('ag-pulse-thinking-status');
   const thinkingStatus=language.connectThinkingStatus({
-    initial:storedThinkingStatus==='true'?true:storedThinkingStatus==='false'?false:null,
+    initial:storedThinkingStatus==='false'?false:storedThinkingStatus==='true'?true:null,
     cache:value=>localSet('ag-pulse-thinking-status',value?'true':'false'),
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onThinkingStatusChanged?.();hostSettings?.sync();},
   });
@@ -1254,8 +1254,9 @@ module.exports = function installAgPulseInlineWidget() {
           const lbl=document.createElement('span');lbl.className='bar-think-label';lbl.textContent=t('liveActThinking');
           barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick),lbl);
         }
-        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')}`;
+        const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')} · ${t('thinkingBarTip')}`;
         attribute(barThinkEl,'title',loaderTitle);
+        attribute(barThinkEl,'aria-label',loaderTitle);
       }else if(barThinkEl.dataset.loader){
         delete barThinkEl.dataset.loader;
         delete barThinkEl.dataset.loaderKey;
@@ -1754,7 +1755,7 @@ module.exports = function installAgPulseInlineWidget() {
       .settings-tone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px;font-size:11px;color:var(--pulse-muted)}
       .settings-hint{margin:0;font-size:10px;line-height:1.4;color:var(--pulse-muted)}
       .settings-kv-list{display:grid;gap:7px}.settings-kv{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--pulse-muted);border-radius:7px;transition:background-color 300ms ease,box-shadow 300ms ease,color 200ms ease}.settings-kv>span{white-space:nowrap;flex-shrink:0}.settings-kv .language-options{flex:none}.settings-kv.is-highlight{padding:4px 6px;margin:-4px -6px;background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pulse-accent) 70%,transparent);color:var(--pulse-foreground)}
-      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:18px;padding:0 7px 0 5px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);font-size:10.5px;font-weight:550;line-height:16px;white-space:nowrap;flex:none}.bar-think-pill[hidden]{display:none!important}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-pill{padding:0 5px}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-label{display:none}
+      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:18px;padding:0 7px 0 5px;border:0;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);font:inherit;font-size:10.5px;font-weight:550;line-height:16px;white-space:nowrap;flex:none;cursor:pointer;transition:background-color 120ms ease}.bar-think-pill:hover{background:color-mix(in srgb,var(--pulse-accent) 22%,transparent)}.bar-think-pill[hidden]{display:none!important}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-pill{padding:0 5px}:host(:is(.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-label{display:none}
       .bar-customize-reset{border:0;background:none;padding:0;color:var(--pulse-muted);font:inherit;font-size:10.5px;cursor:pointer}.bar-customize-reset:hover{color:var(--pulse-foreground);text-decoration:underline}
       .bar-customize-section{display:grid;gap:4px}.bar-customize-label{font-size:10.5px;color:var(--pulse-muted)}
       .bar-ctx-modes{display:grid;grid-template-columns:repeat(3,1fr)}.bar-ctx-modes .segmented-button{text-align:center;font-size:10.5px;padding:2px 4px}
@@ -1816,7 +1817,7 @@ module.exports = function installAgPulseInlineWidget() {
     </style><div class="bar" data-i18n-aria="strip" aria-label="Dashboard statistics">
       <button type="button" class="strip-toggle" id="strip-toggle" aria-expanded="true" aria-label="Collapse to minimal bar" title="Collapse to minimal bar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button>
       <span class="dot" id="dot" title="Connecting"></span>
-      <span class="bar-think-pill" id="bar-thinking-indicator" aria-hidden="true" hidden></span>
+      <button type="button" class="bar-think-pill" id="bar-thinking-indicator" aria-haspopup="dialog" aria-controls="pulse-settings-dialog" hidden></button>
       <button type="button" class="chip live-chip" id="live-sessions-chip" data-live-chip="true" data-i18n-aria="liveSessionsTitle" aria-controls="live-card" aria-expanded="false" hidden><span class="live-dot" id="live-sessions-dot" aria-hidden="true"></span><span class="live-chip-loader" id="live-sessions-loader" aria-hidden="true" hidden></span><span id="live-sessions-label">0</span></button>
       <button class="chip" data-card="speed" data-i18n-aria="session" aria-controls="speed-card" aria-expanded="false"><svg class="cat-badge" id="strip-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span class="rounds dim" id="rounds"></span><strong id="tps">—</strong><span>tok/s</span></button>
       <button class="chip" data-card="cache" data-i18n-aria="panelCache" aria-controls="cache-card" aria-expanded="false">${svg('cache')}<svg class="collection-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6v4m0 2v.1"/></svg><svg class="collection-processing" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M8 1v3m3-2v3"/></svg><span class="collection-label"></span><span class="cache-total" id="cache-total"><span id="cache-total-num">—</span><span class="cache-unit"> tok</span></span><span class="cache-hit" id="cache-hit" hidden></span></button>
@@ -1903,7 +1904,7 @@ module.exports = function installAgPulseInlineWidget() {
       void speedStyle.choose('minimal');
       void barPlacement.choose('inline');
       void barVisualStyle.choose('pill');
-      void thinkingStatus.choose(false);
+      void thinkingStatus.choose(true);
       void thinkingLoader.choose('matrix');
       void activityMiniGame.choose('off');
     });
@@ -1952,6 +1953,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('live-sessions-chip')?.addEventListener('click',()=>{if(cardName==='live')hide({force:true});else show('live');});
     $('live-pin-btn')?.addEventListener('click',()=>{livePinned=!livePinned;renderLiveSessions();});
     $('live-settings-btn')?.addEventListener('click',e=>openSettingsModal(e.currentTarget,{focusSetting:'liveSessions'}));
+    $('bar-thinking-indicator')?.addEventListener('click',e=>openSettingsModal(e.currentTarget,{focusSetting:'thinkingStatus'}));
     $('pill-style-tip-btn')?.addEventListener('click',e=>{dismissPillStyleTip();openSettingsModal(e.currentTarget,{focusSetting:'barVisualStyle'});});
     $('pill-style-tip-close')?.addEventListener('click',()=>{dismissPillStyleTip();position();});
     $('strip-toggle')?.addEventListener('click',()=>{hide({force:true});void stripMode.choose(stripMode.mode==='minimal'?'full':'minimal');});
