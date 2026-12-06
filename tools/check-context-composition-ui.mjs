@@ -21,7 +21,11 @@ const cidB = '22222222-2222-2222-2222-222222222222';
 const tokenBase = tokenBaseMetrics({
   customizationTokenBase: {
     totalTokens: 16500,
-    groups: [{ name: 'Rules', numTokens: 6600 }, { name: 'Skills', numTokens: 9300 }, { name: 'Mcp Tools', numTokens: 600 }],
+    groups: [
+      { name: 'Rules', numTokens: 6600, children: [{ name: '/repo/.rules/global.md', numTokens: 4600 }, { name: '/repo/.rules/style.md', numTokens: 2000 }] },
+      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 9300 }] },
+      { name: 'Mcp Tools', numTokens: 600 },
+    ],
   },
   customizationBudget: 20000,
   remainingBudget: 3500,
@@ -81,7 +85,7 @@ const attach=(comp)=>{
   for(const [id,val] of comp.parts)if(val>0)segs.push({id,tokens:val,fraction:(val*scale)/max});
   const filled=segs.reduce((n,s)=>n+s.fraction,0);
   segs.push({id:'remaining',tokens:Math.max(0,max-used),fraction:Math.max(0,1-filled)});
-  return {...comp,customization:{available:true,tokens:custom,budget:tokenBase.budget,remainingBudget:tokenBase.remainingBudget,groups:tokenBase.groups},segments:segs};
+  return {...comp,customization:{available:true,tokens:custom,budget:tokenBase.budget,remainingBudget:tokenBase.remainingBudget,groups:tokenBase.groups,drilldown:tokenBase.drilldown},segments:segs};
 };
 const windows={'5h':{remaining:0.874,available:true,resetAt:new Date(Date.now()+3600000).toISOString()},weekly:{remaining:0.399,available:true,resetAt:new Date(Date.now()+86400000).toISOString()}};
 window.agPulseHost={
@@ -317,6 +321,21 @@ try {
   });
   assert.equal(zhCompaction.text, '压缩 1 次');
   assert.equal(zhCompaction.hasSvg, false);
+
+  // 7b. Hovering a drilldown-capable category shows the scrollable item popover (#204)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  const inlineDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="rules"]');
+  assert.equal(await inlineDrillTarget.count(), 1, 'Rules legend item exposes hover drilldown');
+  assert.equal(await inlineDrillTarget.locator('.has-drilldown').count(), 1);
+  await inlineDrillTarget.hover();
+  const inlinePopover = page.locator('#ag-pulse-status-bar').locator('#composition-drilldown-popover');
+  await inlinePopover.waitFor({ state: 'visible' });
+  const inlinePopText = await inlinePopover.textContent();
+  assert.match(inlinePopText, /global\.md/);
+  assert.match(inlinePopText, /style\.md/);
+  await page.keyboard.press('Escape');
+  await inlinePopover.waitFor({ state: 'hidden' });
 
   // 8. Composition segment colors stay distinct per category in both themes (#196)
   const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
