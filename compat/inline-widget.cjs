@@ -184,6 +184,18 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-activity-mini-game',value),
     write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onActivityMiniGameChanged?.();hostSettings?.sync();},
   });
+  const storedHandoff=localGet('ag-pulse-handoff');
+  const handoff=language.connectHandoff({
+    initial:storedHandoff==='false'?false:storedHandoff==='true'?true:null,
+    cache:value=>localSet('ag-pulse-handoff',value?'true':'false'),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onHandoffChanged?.();hostSettings?.sync();},
+  });
+  const storedHandoffSkill=localGet('ag-pulse-handoff-skill');
+  const handoffSkill=language.connectHandoffSkill({
+    initial:storedHandoffSkill==='false'?false:storedHandoffSkill==='true'?true:null,
+    cache:value=>localSet('ag-pulse-handoff-skill',value?'true':'false'),
+    write:input=>window.agPulseHost.setPreferences(input),changed:()=>{for(const inst of instances)inst.onHandoffChanged?.();hostSettings?.sync();},
+  });
   async function syncHostUiLocalizationState(){
     if(disposed||!hostI18n)return;
     const epoch=++hostI18nEpoch;
@@ -199,7 +211,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(!disposed&&epoch===hostI18nEpoch&&hostUiLocalization.enabled)hostI18n.setEnabled(true);
   }
   if(hostUiLocalization.enabled)void syncHostUiLocalizationState();
-  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);quotaForecast.sync(value);thinkingStatus.sync(value);thinkingLoader.sync(value);activityMiniGame.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
+  function syncGuide(value){speedStyle.sync(value);usageScope.sync(value);quotaDisplay.sync(value);hostUiLocalization.sync(value);inlineCacheHit.sync(value);cacheChipMode.sync(value);barColorsPref.sync(value);themeModePref.sync(value);cacheHitTone.sync(value);cacheHitTiers.sync(value);barPrefs.sync(value);stripMode.sync(value);barPlacement.sync(value);barVisualStyle.sync(value);turnFooter.sync(value);sidebarDashboard.sync(value);quotaFetch.sync(value);liveSessions.sync(value);quotaForecast.sync(value);thinkingStatus.sync(value);thinkingLoader.sync(value);activityMiniGame.sync(value);handoff.sync(value);handoffSkill.sync(value);if(value?.languageGuideDismissed===true)guideDismissed=true;if(value?.usageGuideDismissed===true){usageGuideDismissed=true;for(const inst of instances)inst.syncUsageGuide();}hostSettings?.sync();}
   window.__agPulseOnPreferences=value=>{if(!disposed&&value&&!value.error){syncGuide(value);preferences.sync(value);hostSettings?.sync();}};
   const preferences=language.connectPreferences({
     read:async()=>{const value=await window.agPulseHost.getPreferences();syncGuide(value);return value;},
@@ -207,7 +219,7 @@ module.exports = function installAgPulseInlineWidget() {
     cache:value=>localSet('ag-pulse-language',value),changed:()=>{for(const inst of instances)inst.onLocaleChanged();hostSettings?.sync();},
   });
   hostSettings=typeof window.__agPulseHostSettingsFactory==='function'?window.__agPulseHostSettingsFactory({
-    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,thinkingStatus,thinkingLoader,activityMiniGame,
+    language,theme,preferences,barPrefs,barColorsPref,themeModePref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,thinkingStatus,thinkingLoader,activityMiniGame,handoff,handoffSkill,
     panelUrl:typeof window.__agPulsePanelUrl==='string'?window.__agPulsePanelUrl:'',
     version:typeof window.__agPulseVersion==='string'?window.__agPulseVersion:'',
     allowNested:window.__agPulseAllowNested===true,
@@ -655,7 +667,7 @@ module.exports = function installAgPulseInlineWidget() {
     for(const e of root.querySelectorAll('[data-i18n-aria]:not([data-card=cache]):not([data-card=quota])'))attribute(e,'aria-label',t(e.dataset.i18nAria));
     for(const e of root.querySelectorAll('[data-i18n-aria][title]:not([data-card])'))attribute(e,'title',t(e.dataset.i18nAria));
     for(const button of root.querySelectorAll('[data-language-choice]')){attribute(button,'aria-pressed',button.dataset.languageChoice===language.language);attribute(button,'data-save-failed',preferences.error);attribute(button,'title',preferences.error?t('languageSaveFailed'):(button.getAttribute('aria-label')||button.textContent));}
-    const saveErrorText=preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):thinkingStatus.error?t('thinkingStatusSaveFailed'):thinkingLoader.error?t('thinkingLoaderSaveFailed'):activityMiniGame.error?t('activityMiniGameSaveFailed'):'';
+    const saveErrorText=preferences.error?t('languageSaveFailed'):hostUiLocalization.error?t('hostUiLocalizationSaveFailed'):themeModePref.error?t('themeModeSaveFailed'):barColorsPref.error?t('barColorsSaveFailed'):cacheHitTone.error?t('cacheHitToneSaveFailed'):cacheHitTiers.error?t('cacheHitTiersSaveFailed'):cacheChipMode.error?t('cacheChipModeSaveFailed'):barPrefs.error?t('barSaveFailed'):stripMode.error?t('stripModeSaveFailed'):barPlacement.error?t('barPlacementSaveFailed'):barVisualStyle.error?t('barVisualStyleSaveFailed'):turnFooter.error?t('turnFooterSaveFailed'):sidebarDashboard.error?t('sidebarDashboardSaveFailed'):quotaFetch.error?t('quotaFetchSaveFailed'):liveSessions.error?t('liveSessionsSaveFailed'):quotaForecast.error?t('quotaForecastSaveFailed'):thinkingStatus.error?t('thinkingStatusSaveFailed'):thinkingLoader.error?t('thinkingLoaderSaveFailed'):activityMiniGame.error?t('activityMiniGameSaveFailed'):handoff.error?t('handoffSaveFailed'):handoffSkill.error?t('handoffSkillSaveFailed'):'';
     text('language-save-note',saveErrorText);
     text('settings-save-note',saveErrorText);
     const toggleBtn=$('strip-toggle');
@@ -1746,6 +1758,7 @@ module.exports = function installAgPulseInlineWidget() {
       .waterline-text{color:var(--pulse-warning);font-weight:600;font-variant-numeric:tabular-nums}
       .waterline-act{padding:2px 7px;border:1px solid var(--pulse-border);border-radius:5px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer}.waterline-act:hover{background:var(--pulse-hover);border-color:var(--pulse-accent)}
       .waterline-act.is-handoff{color:var(--pulse-success);border-color:color-mix(in srgb,var(--pulse-success) 38%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-success) 10%,var(--pulse-control))}
+      .waterline-act.is-muted{color:var(--pulse-muted);border-color:transparent;background:transparent;padding:2px 5px}.waterline-act.is-muted:hover{color:var(--pulse-foreground);background:var(--pulse-control)}
       .waterline-close{border:0;background:transparent;color:var(--pulse-muted);width:18px;height:18px;padding:0;border-radius:4px;font-size:13px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}.waterline-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .context-cache-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator);font-size:11px;color:var(--pulse-muted)}.context-cache-row[hidden]{display:none}.context-cache-row strong{font-size:11px;font-weight:600;color:var(--pulse-foreground);font-variant-numeric:tabular-nums}
       .context-trend-section{margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator)}.context-trend-section[hidden]{display:none}.context-trend-section .composition-head{margin-top:0}
@@ -1900,8 +1913,9 @@ module.exports = function installAgPulseInlineWidget() {
     const wlText=mkHandoffEl('span','waterline-text','waterline-tip-text');
     const wlCompact=mkHandoffEl('button','waterline-act','waterline-compact-btn');wlCompact.type='button';wlCompact.dataset.i18n='contextCompactBtn';wlCompact.textContent=t('contextCompactBtn');
     const wlHandoff=mkHandoffEl('button','waterline-act is-handoff','waterline-handoff-btn');wlHandoff.type='button';wlHandoff.dataset.i18n='handoffButton';wlHandoff.textContent=t('handoffButton');
+    const wlSettings=mkHandoffEl('button','waterline-act is-muted','waterline-settings-btn');wlSettings.type='button';wlSettings.dataset.i18n='waterlineSettingsBtn';wlSettings.textContent=t('waterlineSettingsBtn');
     const wlClose=mkHandoffEl('button','waterline-close','waterline-close-btn');wlClose.type='button';wlClose.textContent='×';
-    wlTip.append(wlText,wlCompact,wlHandoff,wlClose);root.append(wlTip);
+    wlTip.append(wlText,wlCompact,wlHandoff,wlSettings,wlClose);root.append(wlTip);
     if(targetPlacement==='topbar'){
       if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
       else targetParent.append(node);
@@ -1957,6 +1971,8 @@ module.exports = function installAgPulseInlineWidget() {
       void thinkingStatus.choose(true);
       void thinkingLoader.choose('matrix');
       void activityMiniGame.choose('off');
+      void handoff.choose(true);
+      void handoffSkill.choose(true);
     });
     const guide=document.createElement('section');guide.className='language-guide';guide.id='language-guide';guide.hidden=true;guide.setAttribute('role','region');guide.setAttribute('aria-label','Language / 語言 / 语言');
     setMarkup(guide,'<div class="guide-heading"><strong>Language <span>/ 语言</span></strong><button type="button" id="guide-close" aria-label="Dismiss language tip / 关闭语言提示" title="Dismiss / 关闭">×</button></div><button type="button" id="guide-open"><span><span>Switch in context details</span><span lang="zh-CN">在上下文详情中切换语言</span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button><p class="footnote" id="guide-save-note"></p>');
@@ -2027,6 +2043,7 @@ module.exports = function installAgPulseInlineWidget() {
     $('handoff-download-btn')?.addEventListener('click',()=>downloadInlineHandoffDoc());
     $('waterline-compact-btn')?.addEventListener('click',()=>{dismissWaterlineTip();void triggerCompact();});
     $('waterline-handoff-btn')?.addEventListener('click',()=>{dismissWaterlineTip();openInlineHandoff();});
+    $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:'handoff'});});
     $('waterline-close-btn')?.addEventListener('click',()=>dismissWaterlineTip());
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
     const cacheHitRow=document.createElement('div');cacheHitRow.className='quota-display-row';cacheHitRow.id='cache-inline-hit-row';
@@ -2160,7 +2177,7 @@ module.exports = function installAgPulseInlineWidget() {
     const order=barPrefs.order,hiddenSet=new Set(barPrefs.hidden),ctxMode=barPrefs.contextChipMode;
     const activeScheme=node?.dataset.pulseTheme==='light'?'light':'dark';
     const colors=barColorsPref.colors;
-    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,thinkingStatus.enabled,thinkingStatus.error,thinkingLoader.variant,thinkingLoader.error,activityMiniGame.mode,activityMiniGame.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
+    const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,thinkingStatus.enabled,thinkingStatus.error,thinkingLoader.variant,thinkingLoader.error,activityMiniGame.mode,activityMiniGame.error,handoff.enabled,handoff.error,handoffSkill.enabled,handoffSkill.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
     if(lastSettingsSig===sig)return;
     lastSettingsSig=sig;
     const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
@@ -2348,6 +2365,14 @@ module.exports = function installAgPulseInlineWidget() {
       {label:t('activityMiniGameBlocks'),attrs:{'data-mini-game-choice':'blocks'},active:activityMiniGame.mode==='blocks',onClick:()=>void activityMiniGame.choose('blocks')},
       {label:t('activityMiniGameRandom'),attrs:{'data-mini-game-choice':'random'},active:activityMiniGame.mode==='random',onClick:()=>void activityMiniGame.choose('random')},
     ]),null,'activityMiniGame');
+    addKv(t('handoffToggle'),segGroup('handoffToggle',[
+      {label:t('handoffOff'),attrs:{'data-handoff-choice':'false'},active:!handoff.enabled,onClick:()=>void handoff.choose(false)},
+      {label:t('handoffOn'),attrs:{'data-handoff-choice':'true'},active:handoff.enabled,onClick:()=>void handoff.choose(true)},
+    ]),null,'handoff');
+    addKv(t('handoffSkillToggle'),segGroup('handoffSkillToggle',[
+      {label:t('handoffSkillOff'),attrs:{'data-handoff-skill-choice':'false'},active:!handoffSkill.enabled,onClick:()=>void handoffSkill.choose(false)},
+      {label:t('handoffSkillOn'),attrs:{'data-handoff-skill-choice':'true'},active:handoffSkill.enabled,onClick:()=>void handoffSkill.choose(true)},
+    ]),null,'handoffSkill');
     addKv(t('speedStyle'),segGroup('speedStyle',[
       {label:t('styleMinimal'),attrs:{'data-speed-style-choice':'minimal'},active:speedStyle.style==='minimal',onClick:()=>void speedStyle.choose('minimal')},
       {label:t('styleBolt'),attrs:{'data-speed-style-choice':'bolt'},active:speedStyle.style==='bolt',onClick:()=>void speedStyle.choose('bolt')},
@@ -2657,7 +2682,7 @@ module.exports = function installAgPulseInlineWidget() {
     }
     updateWaterlineTip(context,hasCapacity,isCompacting,Boolean(speed&&/RUNNING/i.test(String(speed.status||''))));
     const handoffBtn=$('context-handoff-btn');
-    const canHandoff=Boolean(speed&&(roundCount!==null||speed.context));
+    const canHandoff=handoff.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
     if(handoffBtn){
       hidden(handoffBtn,!canHandoff);
       text('context-handoff-btn-text',t('handoffButton'));
@@ -3769,13 +3794,15 @@ module.exports = function installAgPulseInlineWidget() {
     const tip=$('context-waterline-tip');if(!tip)return;
     const cid=conversationId()||data?.speed?.conversationId||'_default';
     const ctxChip=root?.querySelector('[data-card="context"]');
-    const blocked=Boolean(cardName||settingsOpen||handoffDialogOpen||usageDashboard?.isOpen||isCompacting||isRunningTurn||!node?.isConnected||parked||!ctxChip||ctxChip.hidden);
+    const blocked=Boolean(!handoff.enabled||cardName||settingsOpen||handoffDialogOpen||usageDashboard?.isOpen||isCompacting||isRunningTurn||!node?.isConnected||parked||!ctxChip||ctxChip.hidden);
     const high=Boolean(hasCapacity&&context&&context.usedFraction>=0.80);
     if(blocked||!high||waterlineDismissedCids.has(cid)){hidden(tip,true);return;}
     const pctNum=Math.round(context.usedFraction*100);
     text('waterline-tip-text',t('waterlineTip',{pct:pctNum}));
-    attribute($('waterline-close-btn'),'aria-label',t('waterlineDismiss'));
-    attribute($('waterline-close-btn'),'title',t('waterlineDismiss'));
+    const wlSettingsBtn=$('waterline-settings-btn');
+    if(wlSettingsBtn)attribute(wlSettingsBtn,'title',t('waterlineSettingsTip'));
+    const wlCloseBtn=$('waterline-close-btn');
+    if(wlCloseBtn){attribute(wlCloseBtn,'aria-label',t('waterlineDismiss'));attribute(wlCloseBtn,'title',t('waterlineDismiss'));}
     hidden(tip,false);
     const rect=ctxChip.getBoundingClientRect(),tRect=tip.getBoundingClientRect();
     const vw=window.innerWidth||800,vh=window.innerHeight||600;
@@ -3883,12 +3910,24 @@ module.exports = function installAgPulseInlineWidget() {
     if(handoffAuditLoading)text('handoff-meta',t('handoffMetaLoading'));
     else text('handoff-meta',t('handoffMetaFiles',{files:smallCount(ready?.files?.length||0),cmds:smallCount(ready?.commands?.length||0)}));
   }
+  function syncInlineHandoffSkillState(){
+    const enabled=handoffSkill.enabled;
+    const skillBtn=$('handoff-skill-btn'),copyBtn=$('handoff-copy-btn'),descEl=$('handoff-dialog-desc');
+    if(skillBtn)hidden(skillBtn,!enabled);
+    if(copyBtn)attribute(copyBtn,'class',enabled?'mini-pill-btn':'handoff-primary-btn');
+    if(descEl){
+      const key=enabled?'handoffDesc':'handoffDescNoSkill';
+      if(descEl.dataset.i18n!==key)descEl.dataset.i18n=key;
+      text('handoff-dialog-desc',t(key));
+    }
+  }
   function openInlineHandoff(){
     const dlg=$('handoff-dialog');
-    if(!dlg)return;
+    if(!dlg||!handoff.enabled)return;
     hide({force:true});
     const wl=$('context-waterline-tip');if(wl)hidden(wl,true);
     handoffDialogOpen=true;
+    syncInlineHandoffSkillState();
     localize();
     text('handoff-skill-btn',t('handoffSkillBtn'));
     text('handoff-copy-btn',t('handoffCopyBtn'));
@@ -4078,6 +4117,7 @@ module.exports = function installAgPulseInlineWidget() {
     onQuotaForecastChanged(){if(settingsOpen)renderSettingsModal();render();},
     onThinkingStatusChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();renderLiveSessions();render();fit();}},
     onActivityMiniGameChanged(){if(root){localize();if(settingsOpen)renderSettingsModal();usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}},
+    onHandoffChanged(){if(root){if(!handoff.enabled&&handoffDialogOpen)closeInlineHandoff();syncInlineHandoffSkillState();localize();if(settingsOpen)renderSettingsModal();render();fit();}},
     onQuotaBarModeChanged(){if(root){for(const b of root.querySelectorAll('[data-quota-bar-mode]'))attribute(b,'aria-pressed',b.dataset.quotaBarMode===quotaBarMode);}render();},
     onStripModeChanged(){if(root){if(stripMode.mode==='minimal'&&cardName&&cardName!=='context')hide();localize();densityProbe=null;if(!parked&&composer){fit();position();}}},
     onBarPlacementChanged(){if(!root)return;stopDensityMotion();densityFrame=null;densityProbe=null;if(!parked&&composer)mountTo(composer);if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);localize();if(settingsOpen)renderSettingsModal();if(!parked&&composer){render();fit();position();}},

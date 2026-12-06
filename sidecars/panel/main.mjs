@@ -408,6 +408,7 @@ const relaunchHost = async reason => {
 if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   const { SidecarApp, Response } = await loadSidecarSdk();
   if(!await ownership.claim())process.exit(0);
+  void preferences.syncBundledHandoffSkill?.().catch(() => {});
   if (!isRemoteHeadlessHost({ server: store.client?.server, hasLocalHostApp: Boolean(resolveHostResources()) })) {
     void syncLaunchConfig(true).catch(() => {});
   }

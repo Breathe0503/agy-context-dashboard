@@ -52,13 +52,17 @@ const host = window.sidecar;
 if (!host) document.body.classList.add('standalone');
 const transportFetch=(url,init)=>(host?.fetch?host.fetch.bind(host):fetch)(url,init);
 let usageDashboard=null;
-let activityMiniGame=null;
+let activityMiniGame=null,handoffPref=null,handoffSkillPref=null;
 const syncUsageGuide=value=>{
   if(value?.usageGuideDismissed===true){
     usageGuideDismissed=true;
     usageDashboard?.syncGuideDismissed();
   }
-  if(value&&typeof value==='object')activityMiniGame?.sync(value);
+  if(value&&typeof value==='object'){
+    activityMiniGame?.sync(value);
+    handoffPref?.sync(value);
+    handoffSkillPref?.sync(value);
+  }
 };
 const preferenceRequest=async(input)=>{
   const response=await transportFetch('/api/preferences',input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:{cache:'no-store'});
@@ -86,6 +90,12 @@ const usageScope=language.connectUsageScope({initial:localGet('ag-pulse-usage-sc
   changed:()=>{usageDashboard?.renderIfVisible?.();}});
 activityMiniGame=language.connectActivityMiniGame({initial:localGet('ag-pulse-activity-mini-game'),cache:value=>localSet('ag-pulse-activity-mini-game',value),write:preferenceRequest,
   changed:()=>{usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}});
+const storedHandoffPref=localGet('ag-pulse-handoff');
+handoffPref=language.connectHandoff({initial:storedHandoffPref==='false'?false:storedHandoffPref==='true'?true:null,cache:value=>localSet('ag-pulse-handoff',value?'true':'false'),write:preferenceRequest,
+  changed:()=>{syncHandoffVisibility();}});
+const storedHandoffSkillPref=localGet('ag-pulse-handoff-skill');
+handoffSkillPref=language.connectHandoffSkill({initial:storedHandoffSkillPref==='false'?false:storedHandoffSkillPref==='true'?true:null,cache:value=>localSet('ag-pulse-handoff-skill',value?'true':'false'),write:preferenceRequest,
+  changed:()=>{syncHandoffVisibility();}});
 const usageFactory=typeof createUsageDashboard==='function'?createUsageDashboard:window.__agPulseUsageFactory;
 const usagePanelRoot=$('usage-panel-view');
 if(usageFactory&&usagePanelRoot){
@@ -261,6 +271,7 @@ function localize(){
     hostI18nToggle.dataset.saveFailed=String(hostUiLocalization.error);
   }
   usageDashboard?.renderIfVisible?.();
+  syncHandoffVisibility();
 }
 
 function chooseGroup(groups, speed, composerModel) {
@@ -3035,11 +3046,31 @@ function renderHandoffPreview(){
     text('handoff-meta',t('handoffMetaFiles',{files:'0',cmds:'0'}));
   }
 }
+function syncHandoffVisibility(){
+  const enabled=handoffPref?handoffPref.enabled:true;
+  const skillEnabled=handoffSkillPref?handoffSkillPref.enabled:true;
+  hidden('comp-handoff-btn',!enabled);
+  if(!enabled&&handoffOpen)closeHandoffModal();
+  const skillBtn=$('handoff-skill-btn'),copyBtn=$('handoff-copy-btn'),descEl=$('handoff-modal-desc');
+  if(skillBtn&&skillBtn.hidden===skillEnabled)skillBtn.hidden=!skillEnabled;
+  if(copyBtn){
+    copyBtn.classList.toggle('handoff-primary-btn',!skillEnabled);
+    copyBtn.classList.toggle('mini-pill-btn',skillEnabled);
+  }
+  if(descEl){
+    const key=skillEnabled?'handoffDesc':'handoffDescNoSkill';
+    if(descEl.dataset.i18n!==key)descEl.dataset.i18n=key;
+    const val=t(key);
+    if(descEl.textContent!==val)descEl.textContent=val;
+  }
+}
 function openHandoffModal(){
+  if(handoffPref&&!handoffPref.enabled)return;
   const modal=$('handoff-modal');
   if(!modal)return;
   handoffOpen=true;
   hideCompositionPopover();
+  syncHandoffVisibility();
   modal.hidden=false;
   const copyBtn=$('handoff-copy-btn'),skillBtn=$('handoff-skill-btn');
   if(copyBtn)copyBtn.textContent=t('handoffCopyBtn');
@@ -3229,7 +3260,7 @@ window.addEventListener('pagehide',()=>{
   window.removeEventListener('resize',syncStickyHeadHeight);
   document.removeEventListener('visibilitychange',onVisibilityChange);
   stickyObserver?.disconnect();stickyObserver=null;
-  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();usageDashboard?.dispose();languagePicker.close(false);
+  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();activityMiniGame?.dispose?.();handoffPref?.dispose?.();handoffSkillPref?.dispose?.();usageDashboard?.dispose();languagePicker.close(false);
 });
 window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;

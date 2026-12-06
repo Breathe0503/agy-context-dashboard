@@ -4,7 +4,7 @@ import {mkdtemp,readFile,writeFile,mkdir,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
-import {PreferencesStore} from '../../../compat/preferences.mjs';
+import {PreferencesStore,syncBundledHandoffSkill} from '../../../compat/preferences.mjs';
 const create=createRequire(import.meta.url)('../../../compat/i18n.cjs');
 async function fixture(t) {
   const directory=await mkdtemp(join(tmpdir(),'pulse-preferences-'));t.after(()=>rm(directory,{recursive:true,force:true}));
@@ -334,6 +334,73 @@ test('Issue 212 thinkingStatus defaults on while activityMiniGame defaults off, 
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
     for(const key of ['thinkingStatus','thinkingLoader','activityMiniGame']){
+      assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
+    }
+  }
+});
+
+test('Issue 214 handoff and handoffSkill default on, validate strictly, whitelist across bridges, and toggle SKILL.md safely',async t=>{
+  const {directory,file}=await fixture(t);
+  const pluginRoot=join(directory,'installed-plugin');
+  const skillDir=join(pluginRoot,'skills','agy-handoff');
+  const activeSkill=join(skillDir,'SKILL.md');
+  const disabledSkill=join(skillDir,'SKILL.md.disabled');
+  await mkdir(skillDir,{recursive:true});
+  await writeFile(activeSkill,'# v1 skill\n','utf8');
+
+  const store=new PreferencesStore({file,pluginRoot});
+  const language=create('zh-CN');
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'handoff'),false);
+  assert.equal(Object.hasOwn(initial,'handoffSkill'),false);
+  assert.equal(language.normalizeHandoff(undefined),true);
+  assert.equal(language.normalizeHandoff(false),false);
+  assert.equal(language.normalizeHandoffSkill(undefined),true);
+  assert.equal(language.normalizeHandoffSkill(false),false);
+
+  for(const bad of [{handoff:'false'},{handoff:0},{handoffSkill:'off'},{handoffSkill:null}]){
+    await assert.rejects(store.set(bad));
+  }
+
+  await store.set({handoff:false,handoffSkill:false});
+  const saved=await new PreferencesStore({file,pluginRoot}).get();
+  assert.equal(saved.handoff,false);
+  assert.equal(saved.handoffSkill,false);
+  assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md.disabled']);
+  assert.equal(await readFile(disabledSkill,'utf8'),'# v1 skill\n');
+
+  // Idempotent when already disabled
+  assert.deepEqual(await syncBundledHandoffSkill(false,{pluginRoot}),{changed:false,enabled:false});
+
+  // Upgrade drops fresh SKILL.md next to SKILL.md.disabled while user keeps skill disabled
+  await writeFile(activeSkill,'# v2 skill\n','utf8');
+  assert.deepEqual(await syncBundledHandoffSkill(false,{pluginRoot}),{changed:true,enabled:false});
+  assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md.disabled']);
+  assert.equal(await readFile(disabledSkill,'utf8'),'# v2 skill\n');
+
+  // Re-enabling restores SKILL.md cleanly
+  await store.set({handoffSkill:true});
+  assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md']);
+  assert.equal(await readFile(activeSkill,'utf8'),'# v2 skill\n');
+
+  // If both exist when re-enabled, keep fresh SKILL.md and clean stale .disabled
+  await writeFile(disabledSkill,'# stale\n','utf8');
+  assert.deepEqual(await syncBundledHandoffSkill(true,{pluginRoot}),{changed:true,enabled:true});
+  assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md']);
+  assert.equal(await readFile(activeSkill,'utf8'),'# v2 skill\n');
+
+  // Source checkout guard: never rename inside a git repository/worktree
+  const gitRoot=join(directory,'source-checkout');
+  const gitSkillDir=join(gitRoot,'skills','agy-handoff');
+  await mkdir(gitSkillDir,{recursive:true});
+  await writeFile(join(gitRoot,'.git'),'gitdir: /tmp/fake\n','utf8');
+  await writeFile(join(gitSkillDir,'SKILL.md'),'# repo skill\n','utf8');
+  assert.deepEqual(await syncBundledHandoffSkill(false,{pluginRoot:gitRoot}),{changed:false,skipped:'source-repo'});
+  assert.deepEqual((await readdir(gitSkillDir)).sort(),['SKILL.md']);
+
+  for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
+    const src=await readFile(new URL(rel,import.meta.url),'utf8');
+    for(const key of ['handoff','handoffSkill']){
       assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
     }
   }

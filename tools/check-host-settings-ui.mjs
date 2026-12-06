@@ -199,6 +199,16 @@ try {
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard Settings');
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
 
+  // Toggle Handoff & bundled Handoff Skill independently from sidebar settings (#214)
+  await panel.locator('[data-handoff-choice="false"]').click();
+  assert.equal(prefs.handoff, false);
+  await panel.locator('[data-handoff-skill-choice="false"]').click();
+  assert.equal(prefs.handoffSkill, false);
+  await panel.locator('[data-handoff-choice="true"]').click();
+  assert.equal(prefs.handoff, true);
+  await panel.locator('[data-handoff-skill-choice="true"]').click();
+  assert.equal(prefs.handoffSkill, true);
+
   // Switch back to Customizations link -> native workspace restores cleanly, our panel hides
   await page.locator('a[href="/customizations"]').click();
   assert.equal(await page.locator('#native-workspace-pane').isVisible(), true);

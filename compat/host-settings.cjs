@@ -25,6 +25,8 @@ module.exports = function createHostSettings({
   thinkingStatus,
   thinkingLoader,
   activityMiniGame,
+  handoff,
+  handoffSkill,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -437,6 +439,8 @@ module.exports = function createHostSettings({
     if (thinkingStatus?.error) return t('thinkingStatusSaveFailed');
     if (thinkingLoader?.error) return t('thinkingLoaderSaveFailed');
     if (activityMiniGame?.error) return t('activityMiniGameSaveFailed');
+    if (handoff?.error) return t('handoffSaveFailed');
+    if (handoffSkill?.error) return t('handoffSkillSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -494,6 +498,8 @@ module.exports = function createHostSettings({
     void thinkingStatus?.choose?.(true);
     void thinkingLoader?.choose?.('matrix');
     void activityMiniGame?.choose?.('off');
+    void handoff?.choose?.(true);
+    void handoffSkill?.choose?.(true);
   }
 
   function resolvePanelBaseUrl() {
@@ -614,8 +620,9 @@ module.exports = function createHostSettings({
     return g;
   }
 
-  function addRow(parent, title, ctrl, hint = '') {
+  function addRow(parent, title, ctrl, hint = '', settingKey = '') {
     const row = el('div', 'hs-row');
+    if (settingKey) row.setAttribute('data-setting-key', settingKey);
     const lbl = el('div', 'hs-row-label');
     lbl.appendChild(el('span', 'hs-row-title', title));
     if (hint) lbl.appendChild(el('span', 'hs-row-hint', hint));
@@ -712,6 +719,8 @@ module.exports = function createHostSettings({
       thinkingStatus?.enabled,
       thinkingLoader?.variant,
       activityMiniGame?.mode,
+      handoff?.enabled,
+      handoffSkill?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -1308,6 +1317,50 @@ module.exports = function createHostSettings({
         },
       ]),
       t('activityMiniGameHint')
+    );
+    addRow(
+      secBar,
+      t('handoffToggle'),
+      segGroup(t('handoffToggle'), [
+        {
+          label: t('handoffOff'),
+          attrs: { 'data-handoff-choice': 'false' },
+          active: handoff?.enabled === false,
+          failed: Boolean(handoff?.error && handoff?.enabled === false),
+          onClick: () => void handoff?.choose?.(false),
+        },
+        {
+          label: t('handoffOn'),
+          attrs: { 'data-handoff-choice': 'true' },
+          active: handoff?.enabled !== false,
+          failed: Boolean(handoff?.error && handoff?.enabled !== false),
+          onClick: () => void handoff?.choose?.(true),
+        },
+      ]),
+      t('handoffHint'),
+      'handoff'
+    );
+    addRow(
+      secBar,
+      t('handoffSkillToggle'),
+      segGroup(t('handoffSkillToggle'), [
+        {
+          label: t('handoffSkillOff'),
+          attrs: { 'data-handoff-skill-choice': 'false' },
+          active: handoffSkill?.enabled === false,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled === false),
+          onClick: () => void handoffSkill?.choose?.(false),
+        },
+        {
+          label: t('handoffSkillOn'),
+          attrs: { 'data-handoff-skill-choice': 'true' },
+          active: handoffSkill?.enabled !== false,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled !== false),
+          onClick: () => void handoffSkill?.choose?.(true),
+        },
+      ]),
+      t('handoffSkillHint'),
+      'handoffSkill'
     );
     addRow(
       secBar,

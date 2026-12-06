@@ -72,6 +72,7 @@ window.testOwner=owner;
 window.testPrefs={language:'en',languageGuideDismissed:true,quotaDisplay:'both',revision:1};
 window.testTokenBaseBroken=false;
 window.testTokenBaseFetched=false;
+window.testContextFractionOverride=null;
 window.testRequests=[];
 const samples=${JSON.stringify({ [cidA]: sampleA, [cidB]: sampleB })};
 const tokenBase=${JSON.stringify(tokenBase)};
@@ -95,12 +96,13 @@ window.agPulseHost={
     window.testRequests.push({conversationId:input.conversationId||null,contextDetail:input.contextDetail===true});
     if(input.contextDetail===true&&!window.testTokenBaseBroken)window.testTokenBaseFetched=true;
     const s=samples[input.conversationId];
+    const baseSpeed=s?(window.testContextFractionOverride!=null?{...s.base,context:{...s.base.context,usedFraction:window.testContextFractionOverride}}:s.base):null;
     return {
       connection:'live',
       preferences:window.testPrefs,
       groups:[{id:'gemini',name:'Gemini',windows}],
       quotaUpdatedAt:'2026-11-21T08:00:00Z',
-      speed:s?{...s.base,contextComposition:attach(s.comp)}:null,
+      speed:baseSpeed?{...baseSpeed,contextComposition:attach(s.comp)}:null,
     };
   },
 };
@@ -368,6 +370,57 @@ try {
   assert.equal(await page.locator('#ag-pulse-status-bar').locator('#handoff-skill-btn').isVisible(), true);
   await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
   await handoffDialog.waitFor({ state: 'hidden' });
+
+  // 7d. Settings toggles independently disable bundled agy-handoff skill & Handoff UI (#214)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await handoffBtn.click();
+  await handoffDialog.waitFor({ state: 'visible' });
+  const skillOffState = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      skillHidden: sr.getElementById('handoff-skill-btn').hidden,
+      copyClass: sr.getElementById('handoff-copy-btn').className,
+      desc: sr.getElementById('handoff-dialog-desc').textContent,
+    };
+  });
+  assert.equal(skillOffState.skillHidden, true, 'disabling handoffSkill must hide skill action button');
+  assert.equal(skillOffState.copyClass, 'handoff-primary-btn', 'disabling handoffSkill must promote 0-token copy button to primary');
+  assert.match(skillOffState.desc, /停用内置 agy-handoff Skill/);
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-close-btn').click();
+  await handoffDialog.waitFor({ state: 'hidden' });
+
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="false"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  assert.equal(await handoffBtn.isVisible(), false, 'disabling handoff must hide inline handoff button');
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="true"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+
+  // 7e. 80% waterline bubble appears when >=80% and its Settings shortcut opens & highlights handoff row
+  await page.evaluate(() => { window.testContextFractionOverride = 0.85; });
+  const wlTip = page.locator('#ag-pulse-status-bar').locator('#context-waterline-tip');
+  await wlTip.waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('#ag-pulse-status-bar').locator('#waterline-settings-btn').click();
+  await wlTip.waitFor({ state: 'hidden' });
+  const highlighted = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const row = sr.querySelector('[data-setting-key="handoff"]');
+    return {
+      settingsOpen: sr.getElementById('pulse-settings-dialog')?.getAttribute('data-open'),
+      highlighted: row?.getAttribute('data-highlighted'),
+    };
+  });
+  assert.deepEqual(highlighted, { settingsOpen: 'true', highlighted: 'true' });
+  await page.evaluate(() => { window.testContextFractionOverride = null; });
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
 
   // 8. Composition segment colors stay distinct per category in both themes (#196)
   const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
