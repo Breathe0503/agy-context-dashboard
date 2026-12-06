@@ -1371,11 +1371,14 @@ module.exports = function installAgPulseInlineWidget() {
       :host{flex:0 999 auto;color-scheme:var(--pulse-scheme);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground);font-size:11px}*{box-sizing:border-box}[hidden]{display:none!important}button,select{font:inherit}button{cursor:pointer}svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;flex:none}button:focus-visible,select:focus-visible{outline:2px solid var(--pulse-accent);outline-offset:2px}
       :host([data-placement=footer]){flex:0 0 auto;width:100%}:host([data-placement=footer]) .bar{justify-content:center;gap:6px;min-height:24px;padding:3px 6px 0;border-top:1px solid var(--pulse-separator)}:host([data-placement=footer].icons-only) .bar{gap:4px}
       :host([data-placement=topbar]){flex:0 0 auto;width:auto}
-      :host([data-visual-style=pill]) .bar{width:auto;min-height:24px;height:24px;padding:0 6px;gap:0;border-radius:999px;border:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);background:color-mix(in srgb,var(--pulse-card) 80%,var(--pulse-control));box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 32%,transparent);transition:border-color 140ms ease,background-color 140ms ease}
+      :host([data-visual-style=pill]) .bar{width:auto;min-height:25px;height:25px;padding:0 8px;gap:0;border-radius:999px;border:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);background:color-mix(in srgb,var(--pulse-card) 80%,var(--pulse-control));box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 32%,transparent);transition:border-color 140ms ease,background-color 140ms ease}
       :host([data-visual-style=pill]) .bar:hover{border-color:color-mix(in srgb,var(--pulse-accent) 52%,var(--pulse-border))}
-      :host([data-visual-style=pill]) .chip{padding:1px 4.5px;gap:2.5px;border-radius:999px;line-height:16px}
-      :host([data-visual-style=pill]:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){position:relative;margin-left:1px}
-      :host([data-visual-style=pill]:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{content:'';position:absolute;left:-0.5px;top:50%;width:1px;height:10px;transform:translateY(-50%);background:color-mix(in srgb,var(--pulse-border) 78%,transparent);pointer-events:none}
+      :host([data-visual-style=pill]) .chip{padding:1px 7.5px;gap:4px;border-radius:999px;line-height:16px}
+      :host([data-visual-style=pill]:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){position:relative;margin-left:6px}
+      :host([data-visual-style=pill]:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{content:'';position:absolute;left:-3.5px;top:50%;width:1px;height:10px;transform:translateY(-50%);background:color-mix(in srgb,var(--pulse-border) 78%,transparent);pointer-events:none}
+      :host([data-visual-style=pill].narrow:not(.icons-only)) .chip{padding:1px 6px;gap:3px}
+      :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:5px}
+      :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-3px}
       :host([data-visual-style=pill][data-placement=footer]) .bar{border-top:1px solid color-mix(in srgb,var(--pulse-border) 92%,transparent);padding:0 9px;gap:0}
       :host([data-visual-style=pill].icons-only) .bar{padding:0 3px;gap:1px}
       :host([data-visual-style=pill].icons-only) .chip{flex:0 0 20px;width:20px;min-width:20px;height:20px}
