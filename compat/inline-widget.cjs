@@ -474,7 +474,7 @@ module.exports = function installAgPulseInlineWidget() {
       if(!getComputedStyle(parent).display.includes('flex'))return null;
       return {parent,anchor:tb,mode:'titlebar'};
     };
-    for(let el=start,hops=0;el&&el!==document.body&&el!==document.documentElement&&hops<16;el=el.parentElement,hops++){
+    for(let el=start,hops=0;el&&el!==document.body&&el!==document.documentElement&&hops<48;el=el.parentElement,hops++){
       const list=el.querySelectorAll('[data-testid="pane-titlebar-toolbar"]');
       if(list.length===1){const hit=validToolbar(list[0]);if(hit)return hit;}
       else if(list.length>1)break;
@@ -490,12 +490,12 @@ module.exports = function installAgPulseInlineWidget() {
     if(mode==='topbar'){
       if(topbarMode==='titlebar'){
         node.dataset.topbarMode='titlebar';
-        node.style.cssText='display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:min(480px,62%);height:28px;margin:0 8px 0 auto;position:relative;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;';
+        node.style.cssText='display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:calc(100% - 140px);height:28px;margin:0 8px 0 auto;position:relative;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;';
       }else{
         node.dataset.topbarMode='fixed';
         const bounds=paneBounds();
         const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
-        node.style.cssText=`position:fixed;top:6px;right:${rightInset}px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:min(460px,calc(100vw - 260px));height:28px;margin:0;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;`;
+        node.style.cssText=`position:fixed;top:6px;right:${rightInset}px;z-index:2147482000;display:flex;align-items:center;width:auto;min-width:0;max-width:calc(100vw - 260px);height:28px;margin:0;box-sizing:border-box;-webkit-app-region:no-drag;app-region:no-drag;`;
       }
       return;
     }
@@ -786,23 +786,39 @@ module.exports = function installAgPulseInlineWidget() {
       const bar=root.querySelector('.bar');
       const DENSITY_CLASSES=['icons-only','compact-text','snug-rounds','mini-rounds','tight-text','trim-hit','dense-text','minimal','minimal-tight','minimal-icon','minimal-empty'];
       const kept=Array.from(node.classList).filter(cls=>!DENSITY_CLASSES.includes(cls));
-      let nextExtra=[],nextDensity='full';
-      if(stripMode.mode==='minimal'){
-        nextExtra=['minimal','icons-only'];nextDensity='minimal';
-      }else if(node.dataset.topbarMode==='titlebar'&&node.parentElement){
-        const pr=node.parentElement.getBoundingClientRect();
-        const tr=node.nextElementSibling?.getBoundingClientRect();
-        const avail=pr.width-(tr?.width||100)-160;
-        if(avail<210){nextExtra=['icons-only'];nextDensity='icons';}
-        else if(avail<360){nextExtra=['compact-text'];nextDensity='compact-text';}
-      }else if(node.dataset.topbarMode==='fixed'){
+      const setClasses=(extra,density)=>{
+        const nextClass=[...kept,...extra].join(' ');
+        if(node.className!==nextClass)node.className=nextClass;
+        if(node.dataset.density!==density)node.dataset.density=density;
+      };
+      if(node.dataset.topbarMode==='fixed'){
         const bounds=paneBounds();
         const rightInset=Math.max(112,Math.round((window.innerWidth||0)-bounds.right)+112);
         if(node.style.right!==`${rightInset}px`)node.style.right=`${rightInset}px`;
       }
-      const nextClass=[...kept,...nextExtra].join(' ');
-      if(node.className!==nextClass)node.className=nextClass;
-      if(node.dataset.density!==nextDensity)node.dataset.density=nextDensity;
+      if(stripMode.mode==='minimal'){
+        setClasses(['minimal','icons-only'],'minimal');
+      }else if(bar){
+        const titlebarW=node.dataset.topbarMode==='titlebar'&&node.parentElement?node.parentElement.getBoundingClientRect().width:0;
+        const toolbarW=node.dataset.topbarMode==='titlebar'?(node.nextElementSibling?.getBoundingClientRect().width||80):0;
+        const maxAllowed=titlebarW>0?Math.max(120,titlebarW-toolbarW-140):Infinity;
+        const tiers=[
+          {name:'full',classes:[]},
+          {name:'compact-text',classes:['compact-text']},
+          {name:'tight-text',classes:['compact-text','snug-rounds','tight-text']},
+          {name:'trim-hit',classes:['compact-text','snug-rounds','tight-text','trim-hit']},
+          {name:'dense-text',classes:['compact-text','snug-rounds','tight-text','trim-hit','dense-text']},
+          {name:'icons',classes:['icons-only']},
+        ];
+        for(const tier of tiers){
+          setClasses(tier.classes,tier.name);
+          const br=bar.getBoundingClientRect();
+          const fitsBar=bar.scrollWidth<=bar.clientWidth+1&&br.width<=maxAllowed+1;
+          if(fitsBar||tier.name==='icons')break;
+        }
+      }else{
+        setClasses([],'full');
+      }
       if(node.dataset.layout!=='ready'){node.dataset.layout='ready';node.inert=false;}
       if(bar&&bar.style.visibility)bar.style.visibility='';
       return;

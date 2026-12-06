@@ -232,6 +232,7 @@ try {
     const titlebar = document.querySelector('.pane-titlebar');
     const toolbar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
     const br = bar.getBoundingClientRect(), tr = toolbar.getBoundingClientRect(), pr = titlebar.getBoundingClientRect();
+    const innerBar = bar.shadowRoot.querySelector('.bar');
     return {
       topbarMode: bar.dataset.topbarMode,
       inTitlebar: bar.parentElement === titlebar,
@@ -240,12 +241,14 @@ try {
       toolbarLeft: tr.left,
       titlebarRight: pr.right,
       noDrag: bar.style.cssText.includes('no-drag'),
+      clipped: innerBar.scrollWidth > innerBar.clientWidth + 1,
     };
   });
   assert.equal(topbarCheck.topbarMode, 'titlebar');
   assert.equal(topbarCheck.inTitlebar, true);
   assert.equal(topbarCheck.beforeToolbar, true);
   assert.equal(topbarCheck.noDrag, true);
+  assert.equal(topbarCheck.clipped, false, 'topbar pill must never clip text');
   assert.ok(topbarCheck.barRight <= topbarCheck.toolbarLeft + 1, `topbar pill (${topbarCheck.barRight}) must sit left of native toolbar (${topbarCheck.toolbarLeft})`);
   assert.ok(topbarCheck.barRight <= topbarCheck.titlebarRight + 1, 'topbar pill must stay inside conversation pane titlebar');
   await s.locator('#pulse-settings-close').click();
