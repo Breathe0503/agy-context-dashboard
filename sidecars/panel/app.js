@@ -1749,7 +1749,7 @@ async function loadInsights(force = false) {
   }
 }
 
-function renderDistList(id, items, { tone, metric, formatVal }) {
+function renderDistList(id, items, { tone, metric, formatVal, mono = false }) {
   const el = $(id);
   if (!el) return;
   const list = Array.isArray(items) ? items : [];
@@ -1761,22 +1761,31 @@ function renderDistList(id, items, { tone, metric, formatVal }) {
   const maxMetric = Math.max(1, ...top.map(item => Number(metric(item)) || 0));
   el.replaceChildren(...top.map(item => {
     const wrap = document.createElement('div'); wrap.className = 'dist-item';
-    const row = document.createElement('div'); row.className = 'dist-row';
-    const nameWrap = document.createElement('span'); nameWrap.className = 'dist-name-wrap';
-    const dot = document.createElement('i'); dot.className = `dist-dot dist-tone-${tone}`; dot.setAttribute('aria-hidden', 'true');
-    const name = Object.assign(document.createElement('span'), { className: 'dist-name', textContent: item.name });
-    setAttr(name, 'title', item.name);
-    nameWrap.append(dot, name);
-    const valText = formatVal(item);
-    const val = Object.assign(document.createElement('span'), { className: 'dist-val', textContent: valText });
-    setAttr(val, 'title', valText);
-    row.append(nameWrap, val);
     const bar = document.createElement('div'); bar.className = 'dist-bar'; bar.setAttribute('aria-hidden', 'true');
     const rawVal = Math.max(0, Number(metric(item)) || 0);
-    const pct = rawVal > 0 ? Math.max(2, Math.min(100, (rawVal / maxMetric) * 100)) : 0;
+    const pct = rawVal > 0 ? Math.max(4, Math.min(100, (rawVal / maxMetric) * 100)) : 0;
     const fill = document.createElement('i'); fill.className = `dist-tone-${tone}`; fill.style.width = `${pct.toFixed(1)}%`;
     bar.append(fill);
-    wrap.append(row, bar);
+    const row = document.createElement('div'); row.className = 'dist-row';
+    const nameWrap = document.createElement('span'); nameWrap.className = 'dist-name-wrap';
+    const name = Object.assign(document.createElement('span'), { className: mono ? 'dist-name is-mono' : 'dist-name', textContent: item.name });
+    setAttr(name, 'title', item.name);
+    nameWrap.append(name);
+    const formatted = formatVal(item);
+    const val = document.createElement('span'); val.className = 'dist-val';
+    if (typeof formatted === 'string') {
+      val.append(Object.assign(document.createElement('span'), { className: 'dist-val-strong', textContent: formatted }));
+      setAttr(val, 'title', formatted);
+    } else {
+      const parts = [];
+      if (formatted.prefix) parts.push(Object.assign(document.createElement('span'), { textContent: formatted.prefix }));
+      if (formatted.strong) parts.push(Object.assign(document.createElement('span'), { className: 'dist-val-strong', textContent: formatted.strong }));
+      if (formatted.suffix) parts.push(Object.assign(document.createElement('span'), { textContent: formatted.suffix }));
+      val.append(...parts);
+      setAttr(val, 'title', [formatted.prefix, formatted.strong, formatted.suffix].filter(Boolean).join(''));
+    }
+    row.append(nameWrap, val);
+    wrap.append(bar, row);
     return wrap;
   }));
 }
@@ -1930,9 +1939,13 @@ function renderInsightsView() {
     }));
     compLegend.replaceChildren(...compParts.map(p => {
       const item = document.createElement('span'); item.className = 'composition-legend-item';
+      const left = document.createElement('span'); left.className = 'composition-legend-left';
       const dot = document.createElement('i'); dot.className = `composition-legend-dot composition-seg-${p.id}`;
+      const name = Object.assign(document.createElement('span'), { className: 'composition-legend-name', textContent: p.label });
+      left.append(dot, name);
       const pct = Math.round((p.val / (compSum || 1)) * 100);
-      item.append(dot, Object.assign(document.createElement('span'), { textContent: `${p.label} ${pct}%` }));
+      const val = Object.assign(document.createElement('span'), { className: 'composition-legend-val', textContent: `${compact(p.val)} · ${pct}%` });
+      item.append(left, val);
       setAttr(item, 'title', `${p.label}: ${count(p.val)}`);
       return item;
     }));
@@ -1956,20 +1969,22 @@ function renderInsightsView() {
   renderDistList('insights-dist-projects', projects, {
     tone: 'projects',
     metric: p => p.tokens || p.sessions || 0,
-    formatVal: p => `${t('insightsUnitSessions', { n: smallCount(p.sessions) })} · ${compact(p.tokens)} toks`,
+    formatVal: p => ({ prefix: `${t('insightsUnitSessions', { n: smallCount(p.sessions) })} · `, strong: `${compact(p.tokens)} toks` }),
   });
   renderDistList('insights-dist-skills', skills, {
     tone: 'skills',
     metric: s => s.count || 0,
-    formatVal: s => `${t('insightsUnitRuns', { n: smallCount(s.count) })} · ${t('insightsUnitSessions', { n: smallCount(s.sessions) })}`,
+    formatVal: s => ({ strong: t('insightsUnitRuns', { n: smallCount(s.count) }), suffix: ` · ${t('insightsUnitSessions', { n: smallCount(s.sessions) })}` }),
   });
   renderDistList('insights-dist-tools', tools, {
     tone: 'tools',
+    mono: true,
     metric: item => item.count || 0,
     formatVal: item => t('insightsUnitCalls', { n: count(item.count) }),
   });
   renderDistList('insights-dist-commands', commands, {
     tone: 'commands',
+    mono: true,
     metric: item => item.count || 0,
     formatVal: item => t('insightsUnitRuns', { n: count(item.count) }),
   });

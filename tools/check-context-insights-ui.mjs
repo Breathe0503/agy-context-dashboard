@@ -749,6 +749,18 @@ try {
   assert.ok(distEn.barWidths.length === 6 && distEn.barWidths.every(w => w > 0), `Expected positive dist-bar widths in en: ${JSON.stringify(distEn.barWidths)}`);
 
   assert.equal(await page.locator('#insights-heatmap-section').count(), 0, 'Redundant activity heatmap removed from Insights tab');
+  const compLegendGeom = await page.locator('#insights-comp-legend .composition-legend-item').evaluateAll(items => items.map(el => {
+    const dot = el.querySelector('.composition-legend-dot')?.getBoundingClientRect();
+    const name = el.querySelector('.composition-legend-name')?.getBoundingClientRect();
+    const val = el.querySelector('.composition-legend-val')?.getBoundingClientRect();
+    return {
+      dotGap: dot && name ? Math.round(name.left - dot.right) : 999,
+      valGap: name && val ? Math.round(val.left - name.right) : 999,
+      text: el.textContent?.trim() || '',
+    };
+  }));
+  assert.ok(compLegendGeom.length >= 2, `Expected insights token composition legend items: ${JSON.stringify(compLegendGeom)}`);
+  assert.ok(compLegendGeom.every(g => g.dotGap >= 0 && g.dotGap <= 12 && g.valGap >= 0 && g.valGap <= 16), `Expected tight dot-label-value alignment in #insights-comp-legend: ${JSON.stringify(compLegendGeom)}`);
   assert.equal(await page.locator('#insights-view #insights-sessions-list').count(), 0, 'Sessions list moved out of Insights tab into dedicated Sessions tab');
 
   // 4b. Dedicated Sessions tab shares cached /api/insights payload & supports pagination/filter/sort
