@@ -1687,7 +1687,7 @@ module.exports = function installAgPulseInlineWidget() {
       .settings-tone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px;font-size:11px;color:var(--pulse-muted)}
       .settings-hint{margin:0;font-size:10px;line-height:1.4;color:var(--pulse-muted)}
       .settings-kv-list{display:grid;gap:7px}.settings-kv{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--pulse-muted);border-radius:7px;transition:background-color 300ms ease,box-shadow 300ms ease,color 200ms ease}.settings-kv>span{white-space:nowrap;flex-shrink:0}.settings-kv .language-options{flex:none}.settings-kv.is-highlight{padding:4px 6px;margin:-4px -6px;background:color-mix(in srgb,var(--pulse-accent) 16%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pulse-accent) 70%,transparent);color:var(--pulse-foreground)}
-      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);flex:none}.bar-think-pill[hidden]{display:none!important}
+      .settings-subblock{display:grid;gap:6px;padding:7px 8px;border-radius:7px;background:var(--pulse-background);border:1px solid var(--pulse-separator)}.settings-subblock .language-options{flex-wrap:wrap}.settings-think-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings-think-preview{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-card));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));color:var(--pulse-accent);font-size:10.5px;font-weight:500}.bar-think-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:18px;padding:0 7px 0 5px;border-radius:999px;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);color:var(--pulse-accent);font-size:10.5px;font-weight:550;line-height:16px;white-space:nowrap;flex:none}.bar-think-pill[hidden]{display:none!important}:host(:is(.compact-text,.snug-rounds,.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-pill{padding:0 5px}:host(:is(.compact-text,.snug-rounds,.tight-text,.trim-hit,.dense-text,.icons-only,.minimal)) .bar-think-label{display:none}
       .bar-customize-reset{border:0;background:none;padding:0;color:var(--pulse-muted);font:inherit;font-size:10.5px;cursor:pointer}.bar-customize-reset:hover{color:var(--pulse-foreground);text-decoration:underline}
       .bar-customize-section{display:grid;gap:4px}.bar-customize-label{font-size:10.5px;color:var(--pulse-muted)}
       .bar-ctx-modes{display:grid;grid-template-columns:repeat(3,1fr)}.bar-ctx-modes .segmented-button{text-align:center;font-size:10.5px;padding:2px 4px}
@@ -2636,22 +2636,27 @@ module.exports = function installAgPulseInlineWidget() {
     const stripRate=!speed||legacyRate?null:!statusRate&&isFiniteRate(speed.latestTps)?speed.latestTps:isFiniteRate(speed.tps)?speed.tps:null;
     const isRunning=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
     const barThinkEl=$('bar-thinking-indicator');
+    const prevBarThink=barThinkActive;
     barThinkActive=Boolean(thinkingStatus.enabled&&isRunning);
     if(barThinkEl){
       hidden(barThinkEl,!barThinkActive);
       if(barThinkActive){
-        const v=thinkingLoader.variant;
-        if(barThinkEl.dataset.loader!==v||!barThinkEl.firstElementChild){
+        const v=thinkingLoader.variant,thinkKey=`${v}|${language.language}`;
+        if(barThinkEl.dataset.loaderKey!==thinkKey||!barThinkEl.firstElementChild){
           barThinkEl.dataset.loader=v;
-          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick));
+          barThinkEl.dataset.loaderKey=thinkKey;
+          const lbl=document.createElement('span');lbl.className='bar-think-label';lbl.textContent=t('liveActThinking');
+          barThinkEl.replaceChildren(buildThinkingLoaderNode(v,liveThinkTick),lbl);
         }
         const loaderTitle=`${t('thinkingLoaderLabel')}: ${t(THINKING_LOADER_KEYS[v]||'thinkingLoaderMatrix')}`;
         attribute(barThinkEl,'title',loaderTitle);
       }else if(barThinkEl.dataset.loader){
         delete barThinkEl.dataset.loader;
+        delete barThinkEl.dataset.loaderKey;
         barThinkEl.replaceChildren();
       }
     }
+    if(prevBarThink!==barThinkActive){densityProbe=null;scheduleLayout();}
     syncLiveThinkingTimer();
     const trailSamples=speed&&!legacyRate?(Array.isArray(speed.recentTps)&&speed.recentTps.length?speed.recentTps.filter(v=>isFiniteRate(v)&&v>0):stripRate>0?[Math.round(stripRate*10)/10]:[]):[];
     const relSpeed=trailSamples.length>=2?(()=>{const mean=trailSamples.reduce((a,b)=>a+b,0)/trailSamples.length;return mean>0?trailSamples[trailSamples.length-1]/mean:1;})():1;
