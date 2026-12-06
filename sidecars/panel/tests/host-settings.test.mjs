@@ -446,6 +446,11 @@ test('dashboardLanguage exposes trilingual label for settings panels', () => {
   assert.equal(createDashboardI18n('zh-CN').t('turnFooterCache'), '缓存');
   assert.equal(createDashboardI18n('zh-CN').t('turnFooterSpeed'), '均速');
   assert.equal(createDashboardI18n('en').t('turnFooterSpeed'), 'Avg');
+  assert.equal(createDashboardI18n('zh-CN').t('turnFooterDuration'), '耗时');
+  assert.equal(createDashboardI18n('zh-TW').t('turnFooterDuration'), '耗時');
+  assert.equal(createDashboardI18n('en').t('turnFooterDuration'), 'Took');
+  assert.equal(createDashboardI18n('zh-CN').t('turnPopTitle', { n: 2 }), '第 2 轮');
+  assert.equal(createDashboardI18n('en').t('turnPopTitle', { n: 2 }), 'Turn 2');
 });
 
 test('host-settings toggles barPlacement to footer and resets back to inline', async t => {
