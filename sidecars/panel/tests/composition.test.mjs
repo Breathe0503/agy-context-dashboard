@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tokenBaseMetrics, parseTruncatedTokenBase, compositionMetrics, attachTokenBase, hostContextMetrics, attachHostContextUsage } from '../composition.mjs';
-import { compositionDrilldownItems } from '../format.mjs';
+import { compositionDrilldownItems, buildHandoffDocument } from '../format.mjs';
 import { MetricsStore } from '../store.mjs';
 import { SessionHistory, reconcileMetrics, safeMetrics } from '../history.mjs';
 import { TrajectoryJson } from '../trajectory-json.mjs';
@@ -511,4 +511,30 @@ test('compositionDrilldownItems resolves static groups, aliases, MCP child count
 
   assert.equal(compositionDrilldownItems(comp,'systemTools'),null);
   assert.equal(compositionDrilldownItems(null,'rules'),null);
+});
+
+test('buildHandoffDocument generates sanitized trilingual handoff markdown without leaking paths or secrets (#214)',()=>{
+  const docZh=buildHandoffDocument({
+    session:{model:'Gemini 4 Neon (High)',context:{usedTokens:142000,maxTokens:512000},cache:{hitRate:0.864},stepBreakdown:{turns:12},transcriptStats:{compactionMarkers:1}},
+    composition:{usedTokens:142000,maxTokens:512000,segments:[{id:'chatMessages',tokens:86500,fraction:0.169},{id:'remaining',tokens:370000,fraction:0.723}]},
+    audit:{
+      files:[{path:'/Users/alice/Code/app/src/index.js',name:'index.js',edits:3,reads:2,additions:40,deletions:5}],
+      commands:[{command:'curl -H "Authorization: Bearer supersecret12345" https://api.example.com --token=sk-1234567890abcdef',exitCode:0,cwd:'/Users/alice/Code/app'}],
+    },
+    goal:'验证交接文档生成逻辑并检查 /Users/alice/.env 中 api_key=mysecretvalue99 是否已脱敏',
+    locale:'zh-CN',
+    labels:{chatMessages:'对话消息'},
+  });
+  assert.match(docZh,/# 会话交接文档/);
+  assert.match(docZh,/## 1\. 交接目的/);
+  assert.match(docZh,/Gemini 4 Neon \(High\)/);
+  assert.match(docZh,/86\.4%/);
+  assert.match(docZh,/`~\/Code\/app\/src\/index\.js`/);
+  assert.match(docZh,/\[REDACTED\]/);
+  assert.doesNotMatch(docZh,/\/Users\/alice/);
+  assert.doesNotMatch(docZh,/supersecret12345|sk-1234567890abcdef|mysecretvalue99/);
+
+  const docEn=buildHandoffDocument({session:null,composition:null,audit:null,goal:'',locale:'en'});
+  assert.match(docEn,/# Session Handoff/);
+  assert.match(docEn,/Continue unfinished work/);
 });

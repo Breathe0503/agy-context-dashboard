@@ -180,6 +180,7 @@
                 <button class="mini-seg-btn" id="comp-view-map" type="button" aria-pressed="false" data-i18n="compositionViewMap">Map</button>
               </span>
               <button class="mini-pill-btn" id="comp-copy-report" type="button" data-i18n="compositionCopyReport">Copy /context</button>
+              <button class="mini-pill-btn handoff-trigger-btn" id="comp-handoff-btn" type="button" data-i18n="handoffButton">Handoff</button>
             </span>
           </div>
           <div class="composition-meter" id="panel-composition-meter" aria-hidden="true"></div>
@@ -363,6 +364,30 @@
     <div class="health-note" id="health-note" role="status">Waiting for the first update</div>
     <div class="health-note" id="integration-note" role="status"></div>
     <div class="composition-drilldown-popover" id="panel-composition-popover" role="tooltip" hidden></div>
+    <div class="handoff-backdrop" id="handoff-modal" role="dialog" aria-modal="true" aria-labelledby="handoff-modal-title" hidden>
+      <div class="handoff-dialog">
+        <div class="handoff-head">
+          <div>
+            <h3 class="handoff-title" id="handoff-modal-title" data-i18n="handoffTitle">Handoff to new session</h3>
+            <p class="handoff-desc" id="handoff-modal-desc" data-i18n="handoffDesc">Optionally describe what the new session should finish. Generates a sanitized local handoff document (zero LLM calls, zero quota cost).</p>
+          </div>
+          <button class="handoff-close" id="handoff-close-btn" type="button" aria-label="Close">×</button>
+        </div>
+        <label class="handoff-label" for="handoff-goal-input" data-i18n="handoffGoalLabel">Handoff goal</label>
+        <textarea class="handoff-textarea" id="handoff-goal-input" rows="3"></textarea>
+        <div class="handoff-preview-head">
+          <span class="handoff-label" data-i18n="handoffPreviewLabel">Sanitized preview</span>
+          <span class="handoff-meta" id="handoff-meta"></span>
+        </div>
+        <pre class="handoff-preview" id="handoff-preview"></pre>
+        <div class="handoff-actions">
+          <button class="mini-pill-btn" id="handoff-download-btn" type="button" data-i18n="handoffDownloadBtn">Export .md</button>
+          <span class="handoff-spacer"></span>
+          <button class="mini-pill-btn" id="handoff-cancel-btn" type="button" data-i18n="handoffCancelBtn">Cancel</button>
+          <button class="handoff-primary-btn" id="handoff-copy-btn" type="button" data-i18n="handoffCopyBtn">Generate &amp; copy handoff doc</button>
+        </div>
+      </div>
+    </div>
   </main>
 </body>
 </html>

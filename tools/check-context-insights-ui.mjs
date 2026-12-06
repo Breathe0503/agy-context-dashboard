@@ -1220,6 +1220,20 @@ try {
   assert.match(copied, /Context Report · Gemini 4 Neon/);
   assert.match(copied, /Breakdown:/);
   assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
+
+  // Issue #214: Handoff to New Session modal opens, updates sanitized preview with goal, copies, and closes on Escape
+  await widePage.locator('#comp-handoff-btn').click();
+  await widePage.locator('#handoff-modal').waitFor({ state: 'visible' });
+  await widePage.locator('#handoff-goal-input').fill('Verify handoff modal and add regression checks');
+  const previewText = await widePage.locator('#handoff-preview').textContent();
+  assert.match(previewText, /Verify handoff modal and add regression checks/);
+  assert.doesNotMatch(previewText, /\/Users\/mac\//, 'Handoff preview must redact raw home paths');
+  await widePage.evaluate(() => { window.__copiedReport = ''; });
+  await widePage.locator('#handoff-copy-btn').click();
+  await widePage.waitForFunction(() => window.__copiedReport.includes('Verify handoff modal and add regression checks'));
+  await widePage.keyboard.press('Escape');
+  await widePage.locator('#handoff-modal').waitFor({ state: 'hidden' });
+
   sessions[cidA] = origSessionA;
   await widePage.close();
 

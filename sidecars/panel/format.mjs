@@ -223,3 +223,121 @@ export function compositionDrilldownItems(composition, categoryId) {
   }
   return null;
 }
+
+function sanitizeHandoffPath(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)([\\/].*)$/);
+  return m ? `~${m[1]}` : s;
+}
+
+function redactHandoffText(raw) {
+  return String(raw || '')
+    .replace(/(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[REDACTED]')
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g, '[REDACTED]')
+    .replace(/(\b(?:api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*["']?)[^\s"';,&]{6,}/gi, '$1[REDACTED]')
+    .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g, '~');
+}
+
+export function buildHandoffDocument({ session = null, composition = null, audit = null, goal = '', locale = 'en', labels = {} } = {}) {
+  const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
+  const pick = (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
+  const fmt = n => Number(n).toLocaleString('en-US');
+  const lines = [];
+  lines.push(pick('# 会话交接文档', '# Session Handoff', '# 工作階段交接文件'));
+  lines.push('');
+  lines.push(pick(
+    '> 由 Antigravity Dashboard 在本地零额度自动生成并完成路径与凭据脱敏。动手前请先核对当前工作区状态。',
+    '> Generated locally by Antigravity Dashboard (zero LLM calls, paths & secrets redacted). Verify workspace state before making edits.',
+    '> 由 Antigravity Dashboard 於本機零額度自動產生並完成路徑與憑證去敏。動手前請先核對目前工作區狀態。',
+  ));
+  lines.push('');
+
+  const cleanGoal = redactHandoffText(String(goal || '').trim());
+  lines.push(pick('## 1. 交接目的', '## 1. Handoff Goal', '## 1. 交接目的'));
+  lines.push(cleanGoal || pick(
+    '接续上一会话的未完成工作，基于下方已记录的文件改动与验证状态继续推进。',
+    'Continue unfinished work from the previous session using the touched files and verification context below.',
+    '接續上一工作階段的未完成工作，依下方已記錄的檔案改動與驗證狀態繼續推進。',
+  ));
+  lines.push('');
+
+  const ctx = session?.context || null;
+  const model = String(ctx?.model || session?.model || '').replace(/[\r\n]+/g, ' ').trim();
+  const used = Number.isFinite(composition?.usedTokens) ? composition.usedTokens : (Number.isFinite(ctx?.usedTokens) ? ctx.usedTokens : null);
+  const max = Number.isFinite(composition?.maxTokens) && composition.maxTokens > 0 ? composition.maxTokens : (Number.isFinite(ctx?.maxTokens) && ctx.maxTokens > 0 ? ctx.maxTokens : null);
+  const pct = used !== null && max ? `${((used / max) * 100).toFixed(1)}%` : null;
+  const hitRate = typeof session?.cache?.hitRate === 'number' && Number.isFinite(session.cache.hitRate) ? `${(session.cache.hitRate * 100).toFixed(1)}%` : null;
+  const rounds = Number.isInteger(session?.stepBreakdown?.turns) ? session.stepBreakdown.turns : null;
+  const compactions = Number.isInteger(session?.transcriptStats?.compactionMarkers) ? session.transcriptStats.compactionMarkers : null;
+  const cwdRaw = audit?.commands?.find(c => c?.cwd)?.cwd || '';
+  const workspace = cwdRaw ? sanitizeHandoffPath(cwdRaw).split(/[\\/]/).filter(Boolean).at(-1) : '';
+
+  lines.push(pick('## 2. 会话快照', '## 2. Session Snapshot', '## 2. 工作階段快照'));
+  if (model) lines.push(`- ${pick('模型', 'Model', '模型')}: ${model}`);
+  if (used !== null && max) {
+    const extras = [];
+    if (rounds !== null) extras.push(pick(`${rounds} 轮`, `${rounds} turns`, `${rounds} 輪`));
+    if (compactions) extras.push(pick(`压缩 ${compactions} 次`, `${compactions} compactions`, `壓縮 ${compactions} 次`));
+    lines.push(`- ${pick('上下文水位', 'Context Window', '上下文水位')}: ${fmt(used)} / ${fmt(max)} tokens (${pct})${extras.length ? ` · ${extras.join(' · ')}` : ''}`);
+  }
+  if (hitRate) lines.push(`- ${pick('缓存命中率', 'Cache Hit Rate', '快取命中率')}: ${hitRate}`);
+  if (workspace) lines.push(`- ${pick('工作区', 'Workspace', '工作區')}: \`${workspace}\``);
+  lines.push('');
+
+  const files = Array.isArray(audit?.files) ? audit.files : [];
+  if (files.length) {
+    const modified = files.filter(f => (f?.edits || 0) > 0 || (f?.writes || 0) > 0);
+    const chosen = (modified.length ? [...modified, ...files.filter(f => !modified.includes(f))] : files).slice(0, 12);
+    lines.push(pick('## 3. 涉及文件', '## 3. Touched Files', '## 3. 涉及檔案'));
+    for (const f of chosen) {
+      const p = sanitizeHandoffPath(f.path || f.name);
+      const ops = [];
+      if (f.edits > 0) ops.push(`edit ×${f.edits}`);
+      if (f.writes > 0) ops.push(`write ×${f.writes}`);
+      if (f.reads > 0) ops.push(`read ×${f.reads}`);
+      const diffParts = [];
+      if (f.additions > 0) diffParts.push(`+${f.additions}`);
+      if (f.deletions > 0) diffParts.push(`-${f.deletions}`);
+      const meta = [...ops, ...(diffParts.length ? [diffParts.join('/')] : [])].join(', ');
+      lines.push(`- \`${p}\`${meta ? ` (${meta})` : ''}`);
+    }
+    lines.push('');
+  }
+
+  const cmds = Array.isArray(audit?.commands) ? audit.commands : [];
+  if (cmds.length) {
+    lines.push(pick('## 4. 近期命令与验证', '## 4. Recent Commands & Checks', '## 4. 近期指令與驗證'));
+    for (const c of cmds.slice(-8)) {
+      const status = c.exitCode === 0 ? 'exit 0' : (c.exitCode !== null && c.exitCode !== undefined ? `exit ${c.exitCode}` : (c.status || 'unknown'));
+      const cmdText = redactHandoffText(String(c.command || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 140);
+      if (!cmdText) continue;
+      lines.push(`- \`[${status}]\` \`${cmdText}\``);
+    }
+    lines.push('');
+  }
+
+  const segs = Array.isArray(composition?.segments) ? composition.segments.filter(s => s && s.id !== 'remaining' && s.tokens > 0).sort((a, b) => b.tokens - a.tokens).slice(0, 5) : [];
+  const topCfg = extractTopContextItems(composition, 3);
+  if (segs.length || topCfg.length) {
+    lines.push(pick('## 5. 上下文占用要点', '## 5. Context Highlights', '## 5. 上下文佔用要點'));
+    for (const s of segs) {
+      const label = labels[s.id] || s.id;
+      const sp = s.fraction > 0 ? `${(s.fraction * 100).toFixed(1)}%` : '<0.1%';
+      lines.push(`- ${label}: ${fmt(s.tokens)} (${sp})`);
+    }
+    if (topCfg.length) {
+      const topLine = topCfg.map(it => `[${labels[it.groupId] || it.groupId}] ${it.name} (${fmt(it.tokens)})`).join(', ');
+      lines.push(`- ${pick('主要静态配置', 'Top static config', '主要靜態設定')}: ${topLine}`);
+    }
+    lines.push('');
+  }
+
+  lines.push(pick('## 6. 续跑指引', '## 6. Continuation Instructions', '## 6. 續跑指引'));
+  lines.push(pick(
+    '1. 先运行 `git status` 或快速查看涉及文件确认当前工作区真态，不要盲信旧上下文猜测。\n2. 聚焦上方「交接目的」继续推进；除非改动了对应代码，否则无需重复已通过的检查。',
+    '1. Check `git status` and inspect touched files to confirm current workspace state before acting.\n2. Focus on the Handoff Goal above without re-running passing checks unless relevant files changed.',
+    '1. 先執行 `git status` 或快速檢視涉及檔案確認目前工作區真態，切勿盲信舊上下文猜測。\n2. 聚焦上方「交接目的」繼續推進；除非改動了對應程式碼，否則無需重複已通過的檢查。',
+  ));
+  return lines.join('\n').trim() + '\n';
+}
