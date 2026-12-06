@@ -144,12 +144,17 @@ try {
   const degraded = await page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const rows = [...sr.querySelectorAll('#composition-list .composition-row')];
-    const pcts = rows.map(r => parseFloat(r.querySelector('.composition-row-pct').textContent));
+    const pcts = rows.map(r => {
+      const m = r.querySelector('.composition-row-pct').textContent.match(/(\d+(?:\.\d+)?)%$/);
+      return m ? parseFloat(m[1]) : 0;
+    });
+    const viewOrder = [...sr.querySelectorAll('[data-composition-view]')].map(b => b.dataset.compositionView);
     return {
       source: sr.getElementById('composition-source').textContent,
       trackHidden: sr.getElementById('context-track').hidden,
       listHidden: sr.getElementById('composition-list').hidden,
       legendHidden: sr.getElementById('composition-legend').hidden,
+      viewOrder,
       rowLabels: rows.map(r => r.querySelector('.composition-row-label').textContent),
       descending: pcts.every((v, i) => i === 0 || pcts[i - 1] >= v),
       compactionPillText: sr.getElementById('context-compaction-pill').textContent,
@@ -163,8 +168,9 @@ try {
   });
   assert.equal(degraded.source, 'Config — · steps + logged text');
   assert.equal(degraded.trackHidden, true, 'Plain track is hidden when composition meter is active');
-  assert.equal(degraded.listHidden, false, 'List mode is active by default');
-  assert.equal(degraded.legendHidden, true);
+  assert.deepEqual(degraded.viewOrder, ['bar', 'list'], 'Bar button must appear before List button');
+  assert.equal(degraded.listHidden, true, 'List mode is hidden when Bar mode is active by default');
+  assert.equal(degraded.legendHidden, false, 'Bar 2-col legend is active by default');
   assert.equal(degraded.descending, true, 'List rows must be sorted descending by share');
   assert.equal(degraded.compactionPillText, '1× compacted');
   assert.equal(degraded.compactionPillSvg, null, 'Compaction pill must be plain text with no SVG icon');
@@ -193,7 +199,10 @@ try {
   assert.match(enrichedList.skillsTitle, /^Skills: 9,300 toks .* · exact$/);
   assert.ok(enrichedList.meterClasses.includes('composition-seg-group-skills'));
 
-  // 4. Toggle List -> Bar -> List and verify persistence in localStorage
+  // 4. Toggle Bar -> List -> Bar and verify persistence in localStorage
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
   await page.waitForTimeout(250);
   const barState = await page.evaluate(() => {
@@ -215,7 +224,7 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
 
-  // 4b. Value segmented buttons switch percent / tokens / both directly with persistence
+  // 4b. Value segmented buttons default to both and switch percent / tokens / both with persistence
   const readValueMode = () => page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     const group = sr.getElementById('composition-value-toggle');
@@ -229,12 +238,18 @@ try {
       values: [...sr.querySelectorAll('#composition-list .composition-row-pct')].map(n => n.textContent),
     };
   });
+  const defaultBothState = await readValueMode();
+  assert.equal(defaultBothState.mode, 'both');
+  assert.equal(defaultBothState.label, 'Both');
+  assert.equal(defaultBothState.stored, null, 'Value mode must default to both without a stored preference');
+  assert.ok(defaultBothState.title && defaultBothState.aria, 'Value toggle group must expose a tooltip and accessible label');
+  assert.ok(defaultBothState.values.length >= 6 && defaultBothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected by default, got ${JSON.stringify(defaultBothState.values)}`);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="pct"]').click();
   const pctState = await readValueMode();
   assert.equal(pctState.mode, 'pct');
   assert.equal(pctState.label, 'Percent');
-  assert.equal(pctState.stored, null, 'Value mode must default to percent without a stored preference');
-  assert.ok(pctState.title && pctState.aria, 'Value toggle group must expose a tooltip and accessible label');
-  assert.ok(pctState.values.length >= 6 && pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
+  assert.equal(pctState.stored, 'pct');
+  assert.ok(pctState.values.every(v => /^(\d+(\.\d+)?|<0\.1)%$/.test(v)), `percent values expected, got ${JSON.stringify(pctState.values)}`);
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-value-mode="tokens"]').click();
   const tokensState = await readValueMode();
   assert.equal(tokensState.mode, 'tokens');
@@ -246,7 +261,7 @@ try {
   assert.equal(bothState.mode, 'both');
   assert.equal(bothState.label, 'Both');
   assert.equal(bothState.stored, 'both');
-  assert.ok(bothState.values.every(v => /^[\d.]+[KMB]? · (\d+(\.\d+)?|<0\.1)%$/.test(v)), `token + percent values expected, got ${JSON.stringify(bothState.values)}`);
+  assert.deepEqual(bothState.values, defaultBothState.values);
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
   await page.waitForTimeout(250);
   const barChips = await page.evaluate(() => {
