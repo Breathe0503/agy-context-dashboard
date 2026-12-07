@@ -118,7 +118,7 @@ test('dashboard-cli status reports redacted runtime state and detects plugin con
   assert.equal(status.helpSkillActive, true);
   assert.equal(status.handoffSkillActive, false);
   assert.deepEqual(status.conflictingPluginDirectories, ['agy-context-dashboard-dup']);
-  assert.equal(status.preferencesFile, '~/.local/share/AntigravityPulse/preferences.json');
+  assert.equal(status.preferencesFile.replaceAll('\\', '/'), '~/.local/share/AntigravityPulse/preferences.json');
   assert.equal(status.inlineIntegration.message, 'Attached at ~/workspace');
   assert.equal(JSON.stringify(status).includes(home), false);
 
