@@ -712,6 +712,7 @@ module.exports = function installAgPulseInlineWidget() {
     for(const button of root.querySelectorAll('[data-bar-color-preset]')){const slot=button.dataset.barColorSlot,hex=button.dataset.barColorPreset,active=curColors[slot]===hex;attribute(button,'aria-pressed',active);attribute(button,'data-save-failed',barColorsPref.error&&active);}
     const hpInput=$('handoff-goal-input');if(hpInput){attribute(hpInput,'placeholder',t('handoffGoalPlaceholder'));attribute(hpInput,'aria-label',t('handoffGoalPlaceholder'));}
     const hpClose=$('handoff-pop-close');if(hpClose){attribute(hpClose,'aria-label',t('handoffCloseLabel'));attribute(hpClose,'title',t('handoffCloseLabel'));}
+    if(handoffModelMenuOpen){renderHandoffModelMenuRows();const subHead=$('handoff-model-submenu')?.querySelector('.handoff-model-menu-head');if(subHead&&handoffSubmenuGroup)subHead.textContent=handoffSubmenuGroup.isEffortGroup?t('handoffThinkingEffort'):t('handoffModelVariant');}
     const zh=language.language==='zh-CN',tw=language.language==='zh-TW';
     text('usage-today-label',tw?'今日用量':(zh?'今日用量':'Today'));text('usage-month-label',tw?'本月用量':(zh?'本月用量':'This month'));
     text('usage-open-label',tw?'檢視用量統計':(zh?'查看用量统计':'View token usage'));updateMenu?.localize();
@@ -884,9 +885,11 @@ module.exports = function installAgPulseInlineWidget() {
         const tiers=[
           {name:'full',classes:[]},
           {name:'compact-text',classes:['compact-text']},
-          {name:'tight-text',classes:['compact-text','snug-rounds','tight-text']},
-          {name:'trim-hit',classes:['compact-text','snug-rounds','tight-text','trim-hit']},
-          {name:'dense-text',classes:['compact-text','snug-rounds','tight-text','trim-hit','dense-text']},
+          {name:'snug-rounds',classes:['compact-text','snug-rounds']},
+          {name:'mini-rounds',classes:['compact-text','snug-rounds','mini-rounds']},
+          {name:'tight-text',classes:['compact-text','snug-rounds','mini-rounds','tight-text']},
+          {name:'trim-hit',classes:['compact-text','snug-rounds','mini-rounds','tight-text','trim-hit']},
+          {name:'dense-text',classes:['compact-text','snug-rounds','mini-rounds','tight-text','trim-hit','dense-text']},
           {name:'icons',classes:['icons-only']},
         ];
         for(const tier of tiers){
@@ -1632,9 +1635,16 @@ module.exports = function installAgPulseInlineWidget() {
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip{padding:1px 5px;gap:3px}
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:4px}
       :host([data-visual-style=pill].narrow:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2.5px}
-      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip{padding:1px 4.5px;gap:2.5px}
-      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:4px}
-      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2.5px}
+      :host([data-visual-style=pill].compact-text:not(.icons-only)) .bar{padding:0 4px;gap:0}
+      :host([data-visual-style=pill].compact-text:not(.icons-only)) .chip{padding:1px 4px;gap:3px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .bar{padding:0 2px;gap:0}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip{padding:1px 2.5px;gap:2px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:3px}
+      :host([data-visual-style=pill].snug-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2px}
+      :host([data-visual-style=pill].mini-rounds:not(.icons-only)) .bar{padding:0 1px;gap:0}
+      :host([data-visual-style=pill].mini-rounds:not(.icons-only)) .chip{padding:1px 1.5px;gap:1.5px}
+      :host([data-visual-style=pill].mini-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden]){margin-left:3px}
+      :host([data-visual-style=pill].mini-rounds:not(.icons-only)) .chip:not([hidden]) ~ .chip:not([hidden])::before{left:-2px}
       :host([data-visual-style=pill][data-placement=footer]) .bar{border-top:1px solid var(--pulse-separator);border-radius:0;padding:0 9px;gap:0}
       :host([data-visual-style=pill].icons-only) .bar{min-height:26px;height:26px;padding:0 2px;gap:1px}
       .bar{display:flex;justify-content:flex-start;width:100%;align-items:center;gap:4px;min-height:28px;padding:0;border:0;background:none;overflow:clip;min-width:0;max-width:100%}.chip{display:flex;flex:0 0 auto;align-items:center;gap:3.5px;color:var(--pulse-chip);background:none;border:0;border-radius:6px;padding:2px 4px;font-size:11px;white-space:nowrap;line-height:18px;transition:background-color 140ms ease,color 140ms ease}.chip:hover,.chip[aria-expanded=true]{background:var(--pulse-hover);color:var(--pulse-hover-text)}.chip strong{font-weight:550;font-variant-numeric:tabular-nums}.dim{color:var(--pulse-muted)}.countdown{font-size:11px;font-variant-numeric:tabular-nums}.dot{width:4px;height:4px;background:var(--pulse-dot);border-radius:50%;flex:none}.dot.live{background:var(--pulse-success)}.dot.stale{background:var(--pulse-warning)}.group{color:var(--pulse-muted);font-size:11px;margin-right:1px}
@@ -1749,10 +1759,10 @@ module.exports = function installAgPulseInlineWidget() {
       .composition-seg-user,.composition-seg-chatMessages{background:var(--pulse-seg-chat)}.composition-seg-tool,.composition-seg-tools,.composition-seg-systemTools{background:var(--pulse-seg-tool)}.composition-seg-system,.composition-seg-systemPrompt,.composition-seg-compactionSummary{background:var(--pulse-seg-system)}.composition-seg-customization,.composition-seg-group-rules,.composition-seg-rules{background:var(--pulse-seg-rules)}.composition-seg-group-skills,.composition-seg-skills{background:var(--pulse-seg-skills)}.composition-seg-group-subagents,.composition-seg-subagents,.composition-seg-subagentNotifications{background:var(--pulse-seg-subagents)}.composition-seg-plugins{background:var(--pulse-seg-plugins)}.composition-seg-group-mcp,.composition-seg-mcpTools{background:var(--pulse-seg-mcp)}.composition-seg-thinking{background:var(--pulse-seg-thinking)}.composition-seg-reply{background:var(--pulse-seg-reply)}.composition-seg-assistant{background:var(--pulse-seg-assistant)}.composition-seg-other{background:var(--pulse-seg-other)}.composition-seg-remaining{background:var(--pulse-track)}
       .composition-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}.composition-list[hidden]{display:none}.composition-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35}.composition-row-label{display:inline-flex;align-items:center;gap:7px;color:var(--pulse-label);min-width:0}.composition-row-dot{width:7px;height:7px;border-radius:50%;flex:none}.composition-row-pct{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:500;white-space:nowrap}
       .composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:9px;font-size:12px;line-height:1.35;color:var(--pulse-label);font-variant-numeric:tabular-nums}.composition-legend[hidden]{display:none}.composition-legend-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.composition-legend-left{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden}.composition-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.has-drilldown{border-bottom:1px dotted color-mix(in srgb,currentColor 55%,transparent);cursor:help}.composition-legend-item[data-drilldown-id]:focus-visible,.composition-row[data-drilldown-id]:focus-visible{outline:1.5px solid var(--pulse-accent);outline-offset:2px;border-radius:4px}.composition-legend-val{font-size:12.5px;color:var(--pulse-foreground);font-weight:600;white-space:nowrap;flex:none}.composition-legend-dot{width:8px;height:8px;border-radius:2.5px;flex:none}
-      .comp-drilldown-popover{position:fixed;inset:auto;margin:0;z-index:2147483050;width:min(280px,calc(100vw - 16px));max-height:220px;display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:9px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 8px 24px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}.comp-drilldown-popover::backdrop{background:transparent;pointer-events:none}.comp-drilldown-popover[hidden]{display:none}
+      .comp-drilldown-popover{position:fixed;inset:auto;margin:0;z-index:2147483050;width:min(288px,calc(100vw - 16px));max-height:260px;display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 8px 24px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}.comp-drilldown-popover::backdrop{background:transparent;pointer-events:none}.comp-drilldown-popover[hidden]{display:none}
       .comp-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:5px;border-bottom:1px solid var(--pulse-separator);flex:none}.comp-pop-title{display:inline-flex;align-items:center;gap:5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.comp-pop-meta{color:var(--pulse-muted);font-size:10px;white-space:nowrap;flex:none}
-      .comp-pop-list{display:grid;gap:3px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}
-      .comp-pop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
+      .comp-pop-list{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}.comp-pop-list::-webkit-scrollbar{width:5px}.comp-pop-list::-webkit-scrollbar-track{background:transparent}.comp-pop-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-border) 82%,transparent);border-radius:999px}
+      .comp-pop-row{position:relative;flex:0 0 auto;min-height:22px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
       .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
       .waterline-tip{position:fixed;inset:auto;margin:0;z-index:2147483010;display:inline-flex;align-items:center;gap:7px;padding:6px 8px 6px 10px;border-radius:10px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 8px 24px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.3;white-space:nowrap}.waterline-tip::backdrop{background:transparent;pointer-events:none}.waterline-tip[hidden]{display:none}
       .waterline-text{display:inline-flex;align-items:center;gap:6px;color:var(--pulse-foreground);font-weight:550;font-variant-numeric:tabular-nums}.waterline-text::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--pulse-warning);flex:none}
@@ -1767,11 +1777,19 @@ module.exports = function installAgPulseInlineWidget() {
       .handoff-model-trigger{flex:1 1 auto;min-width:0;height:28px;padding:0 8px 0 10px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;border-radius:8px;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);font:inherit;font-size:11.5px;text-align:left;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}.handoff-model-trigger:hover,.handoff-model-trigger[aria-expanded=true]{background:var(--pulse-hover);border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}.handoff-model-trigger:focus-visible{outline:2px solid color-mix(in srgb,var(--pulse-accent) 65%,transparent);outline-offset:1px}.handoff-model-trigger:disabled{opacity:.55;cursor:wait}
       .handoff-model-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .handoff-model-chevron{width:12px;height:12px;flex:none;fill:none;stroke:var(--pulse-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.handoff-model-trigger[aria-expanded=true] .handoff-model-chevron{transform:rotate(180deg)}
-      .handoff-model-menu{position:fixed;inset:auto;margin:0;z-index:2147483060;padding:4px;max-height:224px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--pulse-border);border-radius:10px;background:var(--pulse-menu,var(--pulse-card));color:var(--pulse-foreground);box-shadow:0 10px 28px var(--pulse-shadow);scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}.handoff-model-menu::backdrop{background:transparent;pointer-events:none}.handoff-model-menu[hidden]{display:none}
-      .handoff-model-menu::-webkit-scrollbar{width:6px;height:6px}.handoff-model-menu::-webkit-scrollbar-track{background:transparent}.handoff-model-menu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-border) 82%,transparent);border-radius:999px}
-      .handoff-model-option{width:100%;border:0;border-radius:6px;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;color:var(--pulse-foreground);font:inherit;font-size:11.5px;line-height:1.35;text-align:left;cursor:pointer;transition:background-color 110ms ease}.handoff-model-option:hover,.handoff-model-option:focus-visible{background:var(--pulse-hover);outline:none}.handoff-model-option[aria-selected=true]{background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-menu,var(--pulse-card)));font-weight:550}
-      .handoff-model-opt-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .handoff-model-check{width:12px;height:12px;flex:none;fill:none;stroke:var(--pulse-accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:0}.handoff-model-option[aria-selected=true] .handoff-model-check{opacity:1}
+      .handoff-model-menu{position:fixed;inset:auto;margin:0;z-index:2147483060;min-width:268px;max-width:min(340px,calc(100vw - 16px));padding:5px;max-height:280px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--pulse-border);border-radius:12px;background:var(--pulse-menu,var(--pulse-card));color:var(--pulse-foreground);box-shadow:0 10px 28px var(--pulse-shadow);scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}.handoff-model-menu::backdrop,.handoff-model-submenu::backdrop{background:transparent;pointer-events:none}.handoff-model-menu[hidden],.handoff-model-submenu[hidden]{display:none}
+      .handoff-model-submenu{position:fixed;inset:auto;margin:0;z-index:2147483070;min-width:160px;max-width:min(230px,calc(100vw - 16px));padding:5px;max-height:240px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--pulse-border);border-radius:12px;background:var(--pulse-menu,var(--pulse-card));color:var(--pulse-foreground);box-shadow:0 10px 28px var(--pulse-shadow);scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}
+      .handoff-model-menu::-webkit-scrollbar,.handoff-model-submenu::-webkit-scrollbar{width:6px;height:6px}.handoff-model-menu::-webkit-scrollbar-track,.handoff-model-submenu::-webkit-scrollbar-track{background:transparent}.handoff-model-menu::-webkit-scrollbar-thumb,.handoff-model-submenu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-border) 82%,transparent);border-radius:999px}
+      .handoff-model-menu-head{padding:4px 8px 5px;font-size:11px;font-weight:550;color:var(--pulse-muted);user-select:none}
+      .handoff-model-option{width:100%;border:0;border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;color:var(--pulse-foreground);font:inherit;font-size:12px;line-height:1.3;text-align:left;cursor:pointer;transition:background-color 110ms ease}.handoff-model-option:hover:not(:disabled),.handoff-model-option:focus-visible:not(:disabled),.handoff-model-option.is-sub-open{background:var(--pulse-hover);outline:none}.handoff-model-option:disabled{opacity:.42;cursor:not-allowed}
+      .handoff-model-opt-main{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto}
+      .handoff-model-icon{width:14px;height:14px;flex:none;display:inline-grid;place-items:center}.handoff-model-icon svg{width:13px;height:13px;display:block}
+      .handoff-model-opt-label{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .handoff-model-opt-tier{color:var(--pulse-muted);font-weight:400;font-size:11.5px;white-space:nowrap;flex:none}
+      .handoff-model-opt-tag{padding:1px 6px;border-radius:999px;background:var(--pulse-control);color:var(--pulse-muted);font-size:10px;font-weight:500;line-height:14px;white-space:nowrap;flex:none}
+      .handoff-model-opt-right{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+      .handoff-model-check{width:12px;height:12px;flex:none;fill:none;stroke:var(--pulse-foreground);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:0}.handoff-model-option[aria-selected=true] .handoff-model-check{opacity:1}
+      .handoff-model-arrow{width:11px;height:11px;flex:none;fill:none;stroke:var(--pulse-muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
       .handoff-pop-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:1px}
       .handoff-pop-quick{padding:4px 10px;border-radius:7px;border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-label);font:inherit;font-size:11px;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease}.handoff-pop-quick:hover{background:var(--pulse-hover);color:var(--pulse-foreground);border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}
       .handoff-pop-send{padding:5px 13px;border-radius:7px;border:1px solid color-mix(in srgb,var(--pulse-accent) 55%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-accent) 16%,var(--pulse-control));color:var(--pulse-foreground);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease}.handoff-pop-send:hover{background:color-mix(in srgb,var(--pulse-accent) 26%,var(--pulse-control));border-color:var(--pulse-accent)}.handoff-pop-send:disabled,.handoff-pop-quick:disabled{opacity:.55;cursor:wait}
@@ -1929,6 +1947,7 @@ module.exports = function installAgPulseInlineWidget() {
     hpModelTrigger.append(hpModelValue,hpModelChev);
     hpModelRow.append(hpModelLbl,hpModelTrigger);
     const hpModelMenu=mkWlEl('div','handoff-model-menu','handoff-model-menu');hpModelMenu.setAttribute('role','listbox');hpModelMenu.hidden=true;
+    const hpModelSubmenu=mkWlEl('div','handoff-model-submenu','handoff-model-submenu');hpModelSubmenu.setAttribute('role','listbox');hpModelSubmenu.hidden=true;
     const hpActs=mkWlEl('div','handoff-pop-actions');
     const hpQuick=mkWlEl('button','handoff-pop-quick','handoff-quick-continue');hpQuick.type='button';hpQuick.dataset.i18n='handoffDefaultGoal';hpQuick.textContent=t('handoffDefaultGoal');
     const hpSend=mkWlEl('button','handoff-pop-send','handoff-send-btn');hpSend.type='button';hpSend.dataset.i18n='handoffSendBtn';hpSend.textContent=t('handoffSendBtn');
@@ -1942,7 +1961,7 @@ module.exports = function installAgPulseInlineWidget() {
     const hpCopyFallbackBtn=mkWlEl('button','handoff-pop-quick','handoff-copy-fallback-btn');hpCopyFallbackBtn.type='button';hpCopyFallbackBtn.dataset.i18n='handoffCopyFallback';hpCopyFallbackBtn.textContent=t('handoffCopyFallback');hpCopyFallbackBtn.hidden=true;
     hpResActs.append(hpOpenBtn,hpCopyLinkBtn,hpCopyFallbackBtn);
     hpRes.append(hpStatus,hpResActs);
-    hpPop.append(hpHead,hpInput,hpModelRow,hpActs,hpNote,hpRes);root.append(hpPop,hpModelMenu);
+    hpPop.append(hpHead,hpInput,hpModelRow,hpActs,hpNote,hpRes);root.append(hpPop,hpModelMenu,hpModelSubmenu);
     if(targetPlacement==='topbar'){
       if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
       else targetParent.append(node);
@@ -2020,6 +2039,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(typeof wlTip.showPopover==='function')wlTip.setAttribute('popover','manual');
     if(typeof hpPop.showPopover==='function')hpPop.setAttribute('popover','manual');
     if(typeof hpModelMenu.showPopover==='function')hpModelMenu.setAttribute('popover','manual');
+    if(typeof hpModelSubmenu.showPopover==='function')hpModelSubmenu.setAttribute('popover','manual');
     themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
     themeController.setThemeMode?.(themeModePref.value);
     themeController.setBarColors?.(barColorsPref.colors);
@@ -2071,17 +2091,30 @@ module.exports = function installAgPulseInlineWidget() {
     $('waterline-settings-btn')?.addEventListener('click',e=>{dismissWaterlineTip();openSettingsModal(e.currentTarget,{focusSetting:['handoff','handoffSkill']});});
     $('waterline-close-btn')?.addEventListener('click',()=>dismissWaterlineTip());
     $('handoff-pop-close')?.addEventListener('click',()=>closeHandoffPopover());
-    $('handoff-popover')?.addEventListener('pointerdown',e=>{const path=e.composedPath();if(!path.includes($('handoff-model-trigger'))&&!path.includes($('handoff-model-menu')))closeHandoffModelMenu(false);});
+    $('handoff-popover')?.addEventListener('pointerdown',e=>{const path=e.composedPath();if(!path.includes($('handoff-model-trigger'))&&!path.includes($('handoff-model-menu'))&&!path.includes($('handoff-model-submenu')))closeHandoffModelMenu(false);});
     $('handoff-model-trigger')?.addEventListener('click',()=>{if(handoffModelMenuOpen)closeHandoffModelMenu(true);else openHandoffModelMenu();});
     $('handoff-model-trigger')?.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();openHandoffModelMenu(e.key==='End'?'end':'start');}else if(e.key==='Escape'&&handoffModelMenuOpen){e.stopPropagation();closeHandoffModelMenu(true);}});
+    $('handoff-model-submenu')?.addEventListener('pointerenter',()=>{clearTimeout(handoffSubmenuHideTimer);handoffSubmenuHideTimer=null;});
+    $('handoff-model-submenu')?.addEventListener('pointerleave',()=>scheduleCloseHandoffSubmenu());
     $('handoff-model-menu')?.addEventListener('keydown',e=>{
-      const opts=[...($('handoff-model-menu')?.children||[])];if(!opts.length)return;
+      const opts=[...($('handoff-model-menu')?.querySelectorAll('button.handoff-model-option:not(:disabled)')||[])];if(!opts.length)return;
       const idx=opts.indexOf(root?.activeElement);
       if(e.key==='ArrowDown'){e.preventDefault();opts[(idx+1+opts.length)%opts.length]?.focus({preventScroll:true});}
       else if(e.key==='ArrowUp'){e.preventDefault();opts[(idx-1+opts.length)%opts.length]?.focus({preventScroll:true});}
       else if(e.key==='Home'){e.preventDefault();opts[0]?.focus({preventScroll:true});}
       else if(e.key==='End'){e.preventDefault();opts[opts.length-1]?.focus({preventScroll:true});}
+      else if(e.key==='ArrowRight'){const cur=opts[idx];if(cur?.dataset.familyKey){const grp=handoffModelGroups.find(g=>g.key===cur.dataset.familyKey);if(grp&&grp.variants.length>1){e.preventDefault();openHandoffModelSubmenu(grp,cur,true);}}}
       else if(e.key==='Escape'){e.stopPropagation();closeHandoffModelMenu(true);}
+      else if(e.key==='Tab'){closeHandoffModelMenu(false);}
+    });
+    $('handoff-model-submenu')?.addEventListener('keydown',e=>{
+      const opts=[...($('handoff-model-submenu')?.querySelectorAll('button.handoff-model-option:not(:disabled)')||[])];if(!opts.length)return;
+      const idx=opts.indexOf(root?.activeElement);
+      if(e.key==='ArrowDown'){e.preventDefault();opts[(idx+1+opts.length)%opts.length]?.focus({preventScroll:true});}
+      else if(e.key==='ArrowUp'){e.preventDefault();opts[(idx-1+opts.length)%opts.length]?.focus({preventScroll:true});}
+      else if(e.key==='Home'){e.preventDefault();opts[0]?.focus({preventScroll:true});}
+      else if(e.key==='End'){e.preventDefault();opts[opts.length-1]?.focus({preventScroll:true});}
+      else if(e.key==='ArrowLeft'||e.key==='Escape'){e.preventDefault();e.stopPropagation();const anchor=handoffSubmenuAnchor;closeHandoffModelSubmenu();if(anchor?.isConnected)try{anchor.focus({preventScroll:true});}catch{}}
       else if(e.key==='Tab'){closeHandoffModelMenu(false);}
     });
     $('handoff-quick-continue')?.addEventListener('click',()=>void submitInlineHandoffGoal(t('handoffDefaultGoal')));
@@ -3829,9 +3862,101 @@ module.exports = function installAgPulseInlineWidget() {
       render();
     }).catch(()=>{});
   }
-  let handoffSkillTimer=null,handoffDispatching=false,handoffPopoverOpen=false,handoffModelMenuOpen=false,handoffSelectedModelId='',handoffModelOptions=[],handoffLastResult=null,handoffModelReqEpoch=0;
+  let handoffSkillTimer=null,handoffDispatching=false,handoffPopoverOpen=false,handoffModelMenuOpen=false,handoffSelectedModelId='',handoffModelOptions=[],handoffModelGroups=[],handoffSubmenuGroup=null,handoffSubmenuAnchor=null,handoffSubmenuHideTimer=null,handoffLastResult=null,handoffModelReqEpoch=0;
   const waterlineDismissedCids=new Set();
+  const EFFORT_ORDER={low:1,medium:2,high:3,xhigh:4,'extra high':4,max:5};
+  function normalizeTierName(raw){
+    const s=String(raw||'').trim();
+    if(!s)return '';
+    if(/^xhigh$/i.test(s))return 'Extra High';
+    return s;
+  }
+  function parseModelGroupItem(item){
+    const m=/^(.+?)\s*\(([^()]+)\)\s*$/.exec(String(item.label||'').trim());
+    if(!m)return {base:String(item.label||'').trim(),tier:'',displayTier:'',effortRank:0};
+    const base=m[1].trim(),rawTier=m[2].trim(),displayTier=normalizeTierName(rawTier);
+    const effortRank=EFFORT_ORDER[rawTier.toLowerCase()]||EFFORT_ORDER[displayTier.toLowerCase()]||0;
+    return {base,tier:rawTier,displayTier,effortRank};
+  }
+  function makeModelFamilyIcon(baseName){
+    const span=document.createElement('span');span.className='handoff-model-icon';span.setAttribute('aria-hidden','true');
+    const lower=String(baseName||'').toLowerCase();
+    if(lower.startsWith('gemini')){
+      const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 16 16');
+      const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M8 1.4 9.7 6.3 14.6 8 9.7 9.7 8 14.6 6.3 9.7 1.4 8 6.3 6.3Z');p.setAttribute('fill','var(--pulse-accent)');p.setAttribute('stroke','none');
+      s.append(p);span.append(s);
+    }else if(lower.startsWith('claude')){
+      const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 16 16');
+      const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4');p.setAttribute('stroke','#d97757');p.setAttribute('stroke-width','1.5');p.setAttribute('stroke-linecap','round');
+      s.append(p);span.append(s);
+    }
+    return span;
+  }
+  function makeCheckSvg(){
+    const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','handoff-model-check');s.setAttribute('viewBox','0 0 16 16');s.setAttribute('aria-hidden','true');
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','m3.5 8.5 3 3 6-6.5');s.append(p);return s;
+  }
+  function makeRightArrowSvg(){
+    const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','handoff-model-arrow');s.setAttribute('viewBox','0 0 16 16');s.setAttribute('aria-hidden','true');
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','m6 4 4 4-4 4');s.append(p);return s;
+  }
+  function closeHandoffModelSubmenu(){
+    clearTimeout(handoffSubmenuHideTimer);handoffSubmenuHideTimer=null;
+    const sub=$('handoff-model-submenu');
+    if(sub)cardVisibility(sub,false);
+    if(handoffSubmenuAnchor)handoffSubmenuAnchor.classList.remove('is-sub-open');
+    handoffSubmenuGroup=null;handoffSubmenuAnchor=null;
+  }
+  function scheduleCloseHandoffSubmenu(){
+    clearTimeout(handoffSubmenuHideTimer);
+    handoffSubmenuHideTimer=setTimeout(()=>{
+      handoffSubmenuHideTimer=null;
+      const sub=$('handoff-model-submenu');
+      if(sub?.matches?.(':hover')||handoffSubmenuAnchor?.matches?.(':hover'))return;
+      closeHandoffModelSubmenu();
+    },150);
+  }
+  function positionHandoffModelSubmenu(){
+    const sub=$('handoff-model-submenu'),menu=$('handoff-model-menu');
+    if(!sub||sub.hidden||!menu||!handoffSubmenuAnchor?.isConnected)return;
+    const mRect=menu.getBoundingClientRect(),aRect=handoffSubmenuAnchor.getBoundingClientRect(),sRect=sub.getBoundingClientRect();
+    const vw=window.innerWidth||800,vh=window.innerHeight||600;
+    const roomRight=vw-mRect.right-10,roomLeft=mRect.left-10;
+    const openRight=sRect.width<=roomRight||roomRight>=roomLeft;
+    const left=openRight?Math.min(vw-sRect.width-8,mRect.right+6):Math.max(8,mRect.left-sRect.width-6);
+    const top=Math.max(8,Math.min(aRect.top-6,vh-sRect.height-8));
+    style(sub,'left',`${Math.round(left)}px`);style(sub,'top',`${Math.round(top)}px`);
+  }
+  function openHandoffModelSubmenu(group,anchorBtn,focusActive=false){
+    const sub=$('handoff-model-submenu');
+    if(!sub||!group||group.variants.length<=1||!handoffModelMenuOpen)return;
+    clearTimeout(handoffSubmenuHideTimer);handoffSubmenuHideTimer=null;
+    if(handoffSubmenuAnchor&&handoffSubmenuAnchor!==anchorBtn)handoffSubmenuAnchor.classList.remove('is-sub-open');
+    handoffSubmenuGroup=group;handoffSubmenuAnchor=anchorBtn;
+    anchorBtn.classList.add('is-sub-open');
+    const head=document.createElement('div');head.className='handoff-model-menu-head';
+    head.textContent=group.isEffortGroup?t('handoffThinkingEffort'):t('handoffModelVariant');
+    const items=group.variants.map(v=>{
+      const btn=document.createElement('button');btn.type='button';btn.className='handoff-model-option';btn.setAttribute('role','option');btn.dataset.modelId=v.id;btn.tabIndex=-1;
+      if(v.disabled)btn.disabled=true;
+      const selected=v.id===handoffSelectedModelId;
+      attribute(btn,'aria-selected',String(selected));
+      const lbl=document.createElement('span');lbl.className='handoff-model-opt-label';lbl.textContent=v.displayTier||v.label;
+      btn.append(lbl,makeCheckSvg());
+      btn.addEventListener('click',()=>{if(v.disabled)return;selectHandoffModel(v.id);closeHandoffModelMenu(true);});
+      return btn;
+    });
+    sub.replaceChildren(head,...items);
+    if(sub.hasAttribute('popover')&&sub.matches(':popover-open'))sub.hidePopover();
+    cardVisibility(sub,true);
+    positionHandoffModelSubmenu();
+    if(focusActive){
+      const target=sub.querySelector('[aria-selected="true"]:not(:disabled)')||sub.querySelector('button.handoff-model-option:not(:disabled)');
+      if(target)try{target.focus({preventScroll:true});}catch{}
+    }
+  }
   function closeHandoffModelMenu(restoreFocus=false){
+    closeHandoffModelSubmenu();
     const menu=$('handoff-model-menu'),trigger=$('handoff-model-trigger');
     handoffModelMenuOpen=false;
     if(menu)cardVisibility(menu,false);
@@ -3844,7 +3969,7 @@ module.exports = function installAgPulseInlineWidget() {
     const menu=$('handoff-model-menu'),trigger=$('handoff-model-trigger');
     if(!menu||menu.hidden||!trigger?.isConnected)return;
     const rect=trigger.getBoundingClientRect();
-    const width=Math.max(rect.width,210);
+    const width=Math.max(rect.width,272);
     style(menu,'width',`${Math.round(width)}px`);
     const mRect=menu.getBoundingClientRect();
     const vw=window.innerWidth||800,vh=window.innerHeight||600;
@@ -3853,27 +3978,72 @@ module.exports = function installAgPulseInlineWidget() {
     const openBelow=mRect.height<=roomBelow||roomBelow>=roomAbove;
     const top=openBelow?Math.min(vh-mRect.height-8,rect.bottom+4):Math.max(8,rect.top-mRect.height-4);
     style(menu,'left',`${Math.round(left)}px`);style(menu,'top',`${Math.round(top)}px`);
+    if(handoffSubmenuGroup)positionHandoffModelSubmenu();
+  }
+  function renderHandoffModelMenuRows(){
+    const menu=$('handoff-model-menu');
+    if(!menu)return;
+    const head=document.createElement('div');head.className='handoff-model-menu-head';head.textContent=t('handoffModelLabel');
+    const rows=handoffModelGroups.map(grp=>{
+      const btn=document.createElement('button');btn.type='button';btn.className='handoff-model-option';btn.setAttribute('role','option');btn.dataset.familyKey=grp.key;btn.tabIndex=-1;
+      const activeVariant=grp.variants.find(v=>v.id===handoffSelectedModelId)||null;
+      const defaultVariant=activeVariant||grp.defaultVariant||grp.variants[0];
+      const hasMulti=grp.variants.length>1;
+      if(grp.allDisabled)btn.disabled=true;
+      if(!hasMulti)btn.dataset.modelId=defaultVariant.id;
+      attribute(btn,'aria-selected',String(Boolean(activeVariant)));
+      const main=document.createElement('span');main.className='handoff-model-opt-main';
+      main.append(makeModelFamilyIcon(grp.base));
+      const lbl=document.createElement('span');lbl.className='handoff-model-opt-label';lbl.textContent=grp.base;
+      main.append(lbl);
+      if(defaultVariant?.displayTier){
+        const tier=document.createElement('span');tier.className='handoff-model-opt-tier';tier.textContent=defaultVariant.displayTier;
+        main.append(tier);
+      }
+      if(grp.tag){
+        const tag=document.createElement('span');tag.className='handoff-model-opt-tag';tag.textContent=grp.tag;
+        main.append(tag);
+      }
+      const right=document.createElement('span');right.className='handoff-model-opt-right';
+      right.append(makeCheckSvg());
+      if(hasMulti&&!grp.allDisabled)right.append(makeRightArrowSvg());
+      btn.append(main,right);
+      if(hasMulti&&!grp.allDisabled){
+        btn.addEventListener('pointerenter',()=>openHandoffModelSubmenu(grp,btn,false));
+        btn.addEventListener('pointerleave',()=>scheduleCloseHandoffSubmenu());
+        btn.addEventListener('click',()=>openHandoffModelSubmenu(grp,btn,true));
+      }else if(!grp.allDisabled){
+        btn.addEventListener('pointerenter',()=>closeHandoffModelSubmenu());
+        btn.addEventListener('click',()=>{selectHandoffModel(defaultVariant.id);closeHandoffModelMenu(true);});
+      }
+      return btn;
+    });
+    menu.replaceChildren(head,...rows);
   }
   function selectHandoffModel(id){
     handoffSelectedModelId=typeof id==='string'?id:'';
-    const match=handoffModelOptions.find(opt=>opt.id===handoffSelectedModelId)||handoffModelOptions[0];
-    text('handoff-model-value',match?match.label:t('handoffModelCurrent'));
-    const menu=$('handoff-model-menu');
-    if(menu){
-      for(const btn of menu.children){
-        attribute(btn,'aria-selected',String((btn.dataset.modelId||'')===handoffSelectedModelId));
-      }
+    const match=handoffModelOptions.find(opt=>opt.id===handoffSelectedModelId)||null;
+    const curLabel=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').trim();
+    if(match){
+      const parsed=parseModelGroupItem(match);
+      text('handoff-model-value',parsed.displayTier?`${parsed.base} · ${parsed.displayTier}`:match.label);
+    }else{
+      text('handoff-model-value',curLabel?`${t('handoffModelCurrent')} (${curLabel})`:t('handoffModelCurrent'));
     }
+    renderHandoffModelMenuRows();
   }
   function openHandoffModelMenu(focusEdge='selected'){
     const menu=$('handoff-model-menu'),trigger=$('handoff-model-trigger');
-    if(!menu||!trigger||!handoffPopoverOpen||!handoffModelOptions.length)return;
+    if(!menu||!trigger||!handoffPopoverOpen||!handoffModelGroups.length)return;
+    closeHandoffModelSubmenu();
+    renderHandoffModelMenuRows();
     handoffModelMenuOpen=true;
     attribute(trigger,'aria-expanded','true');
     if(menu.hasAttribute('popover')&&menu.matches(':popover-open'))menu.hidePopover();
     cardVisibility(menu,true);
     positionHandoffModelMenu();
-    const target=focusEdge==='end'?menu.lastElementChild:focusEdge==='start'?menu.firstElementChild:(menu.querySelector('[aria-selected="true"]')||menu.firstElementChild);
+    const enabled=[...menu.querySelectorAll('button.handoff-model-option:not(:disabled)')];
+    const target=focusEdge==='end'?enabled.at(-1):focusEdge==='start'?enabled[0]:(menu.querySelector('button.handoff-model-option[aria-selected="true"]:not(:disabled)')||enabled[0]);
     if(target)try{target.focus({preventScroll:true});}catch{}
   }
   function closeHandoffPopover(){
@@ -3883,26 +4053,41 @@ module.exports = function installAgPulseInlineWidget() {
     if(pop)cardVisibility(pop,false);
   }
   function populateHandoffModels(models=[],selectedId=''){
-    const menu=$('handoff-model-menu');
-    if(!menu)return;
     const curLabel=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').trim();
     const list=Array.isArray(models)?models.filter(m=>m&&typeof m.id==='string'&&m.id&&typeof m.label==='string'&&m.label):[];
-    const defaultLabel=curLabel?`${t('handoffModelCurrent')} (${curLabel})`:t('handoffModelCurrent');
-    handoffModelOptions=[{id:'',label:defaultLabel},...list];
+    handoffModelOptions=list;
+    const groupMap=new Map();
+    for(const item of list){
+      const parsed=parseModelGroupItem(item);
+      const key=parsed.base.toLowerCase();
+      let grp=groupMap.get(key);
+      if(!grp){grp={key,base:parsed.base,tag:item.tag||'',variants:[],isEffortGroup:false,allDisabled:true,defaultVariant:null};groupMap.set(key,grp);}
+      if(!grp.tag&&item.tag)grp.tag=item.tag;
+      const variant={...item,base:parsed.base,tier:parsed.tier,displayTier:parsed.displayTier,effortRank:parsed.effortRank};
+      grp.variants.push(variant);
+      if(!variant.disabled)grp.allDisabled=false;
+      if(!grp.defaultVariant&&!variant.disabled)grp.defaultVariant=variant;
+    }
+    handoffModelGroups=[...groupMap.values()].map(grp=>{
+      const allEffort=grp.variants.length>1&&grp.variants.every(v=>v.effortRank>0);
+      if(allEffort)grp.variants.sort((a,b)=>a.effortRank-b.effortRank);
+      grp.isEffortGroup=allEffort;
+      if(!grp.defaultVariant)grp.defaultVariant=grp.variants[0]||null;
+      return grp;
+    });
+    if(!handoffModelGroups.length){
+      const fallbackLabel=curLabel?`${t('handoffModelCurrent')} (${curLabel})`:t('handoffModelCurrent');
+      handoffModelGroups=[{key:'_current',base:fallbackLabel,tag:'',variants:[{id:'',label:fallbackLabel,displayTier:'',effortRank:0}],isEffortGroup:false,allDisabled:false,defaultVariant:{id:'',label:fallbackLabel,displayTier:'',effortRank:0}}];
+    }
     let matchedValue='';
     for(const item of list){
-      if(!matchedValue&&curLabel&&item.label.toLowerCase()===curLabel.toLowerCase())matchedValue=item.id;
+      if(!matchedValue&&!item.disabled&&curLabel&&item.label.toLowerCase()===curLabel.toLowerCase())matchedValue=item.id;
     }
-    if(!matchedValue&&selectedId&&list.some(m=>m.id===selectedId))matchedValue=selectedId;
-    menu.replaceChildren(...handoffModelOptions.map(item=>{
-      const btn=document.createElement('button');btn.type='button';btn.className='handoff-model-option';btn.setAttribute('role','option');btn.dataset.modelId=item.id;btn.tabIndex=-1;
-      const lbl=document.createElement('span');lbl.className='handoff-model-opt-label';lbl.textContent=item.label;
-      const check=document.createElementNS('http://www.w3.org/2000/svg','svg');check.setAttribute('class','handoff-model-check');check.setAttribute('viewBox','0 0 16 16');check.setAttribute('aria-hidden','true');
-      const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','m3.5 8.5 3 3 6-6.5');check.append(path);
-      btn.append(lbl,check);
-      btn.addEventListener('click',()=>{selectHandoffModel(item.id);closeHandoffModelMenu(true);});
-      return btn;
-    }));
+    if(!matchedValue&&selectedId&&list.some(m=>m.id===selectedId&&!m.disabled))matchedValue=selectedId;
+    if(!matchedValue){
+      const firstEnabled=list.find(m=>!m.disabled);
+      if(firstEnabled)matchedValue=firstEnabled.id;
+    }
     selectHandoffModel(matchedValue);
   }
   function renderHandoffResult(res=null){

@@ -23,7 +23,7 @@ const tokenBase = tokenBaseMetrics({
     totalTokens: 16500,
     groups: [
       { name: 'Rules', numTokens: 6600, children: [{ name: '/repo/.rules/global.md', numTokens: 4600 }, { name: '/repo/.rules/style.md', numTokens: 2000 }] },
-      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 9300 }] },
+      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 800 }, ...Array.from({ length: 34 }, (_, i) => ({ name: `skill-item-${String(i + 1).padStart(2, '0')}`, numTokens: 250 }))] },
       { name: 'Mcp Tools', numTokens: 600 },
     ],
   },
@@ -98,8 +98,12 @@ window.agPulseHost={
     defaultModelId:'MODEL_PLACEHOLDER_M532',
     currentModelId:'MODEL_PLACEHOLDER_M532',
     models:[
-      {id:'MODEL_PLACEHOLDER_M532',label:'Gemini 4 Neon (High)'},
-      {id:'MODEL_PLACEHOLDER_M427',label:'Gemini 4 Carbon (High)'},
+      {id:'MODEL_PLACEHOLDER_M532',label:'Gemini 4 Neon (High)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M535',label:'Gemini 4 Neon (XHigh)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M438',label:'Gemini 4 Carbon (Low)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M437',label:'Gemini 4 Carbon (Medium)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M427',label:'Gemini 4 Carbon (High)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M538',label:'Claude Opus 5.5',tag:'Paid Pro',disabled:true},
     ],
   }),
   handoffChat:async input=>{
@@ -394,9 +398,21 @@ try {
     const pop = sr.getElementById('composition-drilldown-popover');
     const r = pop.getBoundingClientRect();
     const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
-    return Boolean(hit && (hit === pop || pop.contains(hit)));
+    const list = pop.querySelector('.comp-pop-list');
+    const rowHeights = [...pop.querySelectorAll('.comp-pop-row')].map(el => Math.round(el.getBoundingClientRect().height));
+    return {
+      hitOk: Boolean(hit && (hit === pop || pop.contains(hit))),
+      listDisplay: list ? getComputedStyle(list).display : '',
+      rowCount: rowHeights.length,
+      minRowHeight: rowHeights.length ? Math.min(...rowHeights) : 0,
+      scrollable: Boolean(list && list.scrollHeight > list.clientHeight + 100),
+    };
   });
-  assert.equal(skillsHitOk, true, 'skills drilldown popover must stay unoccluded above context card');
+  assert.equal(skillsHitOk.hitOk, true, 'skills drilldown popover must stay unoccluded above context card');
+  assert.equal(skillsHitOk.listDisplay, 'flex', 'drilldown list must use flex column so long lists scroll without squashing rows');
+  assert.ok(skillsHitOk.rowCount >= 35, `expected >=35 skill drilldown rows, got ${skillsHitOk.rowCount}`);
+  assert.equal(skillsHitOk.scrollable, true, 'long skill drilldown list must scroll inside popover');
+  assert.ok(skillsHitOk.minRowHeight >= 22, `drilldown rows must keep >=22px height without vertical clipping, got ${skillsHitOk.minRowHeight}px`);
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
@@ -411,7 +427,7 @@ try {
   const hpBox = await handoffPop.boundingBox();
   const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
   assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
-  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.children?.length || 0) >= 3);
+  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.querySelectorAll('button.handoff-model-option')?.length || 0) >= 3);
   // Blank input + clicking Send defaults goal to 继续 and renders Open/Copy actions without touching current editor
   await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
   await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
@@ -424,7 +440,7 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('#handoff-copy-link-btn').waitFor({ state: 'visible' });
   const editorAfterSpawn = await page.evaluate(() => document.querySelector('[contenteditable="true"]')?.textContent || '');
   assert.equal(editorAfterSpawn, '', 'direct new-session handoff must never inject text into current composer');
-  // Open custom Top-Layer model dropdown (never native <select>), pick another model + custom goal + Enter
+  // Open 2-level cascading model menu (never native <select>), hover Gemini 4 Carbon -> pick High in submenu + custom goal + Enter
   assert.equal(await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('#handoff-popover select'))), false, 'handoff model picker must use custom menu instead of native select');
   await page.locator('#ag-pulse-status-bar').locator('#handoff-model-trigger').click();
   const modelMenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-menu');
@@ -434,11 +450,28 @@ try {
     const menu = sr.getElementById('handoff-model-menu');
     const r = menu.getBoundingClientRect();
     const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
-    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))) };
+    const disabledOpus = sr.querySelector('#handoff-model-menu [data-family-key="claude opus 5.5"]')?.disabled === true;
+    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))), disabledOpus };
   });
-  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true }, 'custom model menu must stack above handoff popover in Top Layer');
-  await modelMenu.locator('[data-model-id="MODEL_PLACEHOLDER_M427"]').click();
+  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true, disabledOpus: true }, 'custom cascading model menu must stack in Top Layer and disable Paid Pro models');
+  await modelMenu.locator('[data-family-key="gemini 4 carbon"]').hover();
+  const modelSubmenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-submenu');
+  await modelSubmenu.waitFor({ state: 'visible' });
+  const submenuTiers = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const sub = sr.getElementById('handoff-model-submenu');
+    const r = sub.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    return {
+      popoverOpen: sub.matches(':popover-open'),
+      unoccluded: Boolean(hit && (hit === sub || sub.contains(hit))),
+      tiers: [...sub.querySelectorAll('.handoff-model-opt-label')].map(n => n.textContent),
+    };
+  });
+  assert.deepEqual(submenuTiers, { popoverOpen: true, unoccluded: true, tiers: ['Low', 'Medium', 'High'] }, 'thinking effort submenu must be ordered Low -> Medium -> High and unoccluded');
+  await modelSubmenu.locator('[data-model-id="MODEL_PLACEHOLDER_M427"]').click();
   await modelMenu.waitFor({ state: 'hidden' });
+  await modelSubmenu.waitFor({ state: 'hidden' });
   const goalInput = page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input');
   await goalInput.fill('只验证 /Users/alice/repo 发布清单 token=sk-secret1234567890');
   await goalInput.press('Enter');

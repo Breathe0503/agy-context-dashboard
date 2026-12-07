@@ -108,12 +108,15 @@ export function extractAvailableModels(userStatus) {
     const label = typeof item?.label === 'string' ? item.label.replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 80) : '';
     if (!id || !label || seen.has(id)) continue;
     seen.add(id);
-    models.push({ id, label });
-    if (models.length >= 24) break;
+    const tag = typeof item?.tagTitle === 'string' ? item.tagTitle.replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 24) : '';
+    const disabled = item?.disabled === true;
+    models.push({ id, label, ...(tag ? { tag } : {}), ...(disabled ? { disabled: true } : {}) });
+    if (models.length >= 32) break;
   }
+  const firstEnabled = models.find(m => !m.disabled) || models[0];
   const defaultModelId = typeof configData.defaultOverrideModelConfig?.modelOrAlias?.model === 'string'
     ? configData.defaultOverrideModelConfig.modelOrAlias.model.trim()
-    : (models[0]?.id || '');
+    : (firstEnabled?.id || '');
   return { models, defaultModelId };
 }
 

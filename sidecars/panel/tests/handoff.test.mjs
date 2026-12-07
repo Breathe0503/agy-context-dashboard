@@ -20,9 +20,10 @@ test('listHandoffModels reads live clientModelConfigs and inherits current sessi
             cascadeModelConfigData: {
               defaultOverrideModelConfig: { modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' } },
               clientModelConfigs: [
-                { label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' } },
-                { label: 'Gemini 4 Neon (XHigh)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M535' } },
-                { label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' } },
+                { label: 'Gemini 4 Neon (High)', tagTitle: 'New', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' } },
+                { label: 'Gemini 4 Neon (XHigh)', tagTitle: 'New', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M535' } },
+                { label: 'Gemini 4 Neon (High)', tagTitle: 'New', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' } },
+                { label: 'Claude Opus 5.5', tagTitle: 'Paid Pro', disabled: true, modelOrAlias: { model: 'MODEL_PLACEHOLDER_M538' } },
               ],
             },
           },
@@ -40,7 +41,10 @@ test('listHandoffModels reads live clientModelConfigs and inherits current sessi
   };
   const res = await listHandoffModels({ client, conversationId: SOURCE_CID });
   assert.equal(res.ok, true);
-  assert.equal(res.models.length, 2);
+  assert.equal(res.models.length, 3);
+  assert.equal(res.models[0].tag, 'New');
+  assert.equal(res.models[2].tag, 'Paid Pro');
+  assert.equal(res.models[2].disabled, true);
   assert.equal(res.defaultModelId, 'MODEL_PLACEHOLDER_M532');
   assert.equal(res.currentModelId, 'MODEL_PLACEHOLDER_M535');
 });
