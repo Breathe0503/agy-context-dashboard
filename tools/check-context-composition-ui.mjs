@@ -411,7 +411,7 @@ try {
   const hpBox = await handoffPop.boundingBox();
   const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
   assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
-  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-select')?.options?.length || 0) >= 3);
+  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.children?.length || 0) >= 3);
   // Blank input + clicking Send defaults goal to 继续 and renders Open/Copy actions without touching current editor
   await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
   await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
@@ -424,8 +424,21 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('#handoff-copy-link-btn').waitFor({ state: 'visible' });
   const editorAfterSpawn = await page.evaluate(() => document.querySelector('[contenteditable="true"]')?.textContent || '');
   assert.equal(editorAfterSpawn, '', 'direct new-session handoff must never inject text into current composer');
-  // Select a different model + custom goal + Enter spawns with redacted goal & selected model
-  await page.locator('#ag-pulse-status-bar').locator('#handoff-model-select').selectOption('MODEL_PLACEHOLDER_M427');
+  // Open custom Top-Layer model dropdown (never native <select>), pick another model + custom goal + Enter
+  assert.equal(await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('#handoff-popover select'))), false, 'handoff model picker must use custom menu instead of native select');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-model-trigger').click();
+  const modelMenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-menu');
+  await modelMenu.waitFor({ state: 'visible' });
+  const menuTopLayer = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const menu = sr.getElementById('handoff-model-menu');
+    const r = menu.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))) };
+  });
+  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true }, 'custom model menu must stack above handoff popover in Top Layer');
+  await modelMenu.locator('[data-model-id="MODEL_PLACEHOLDER_M427"]').click();
+  await modelMenu.waitFor({ state: 'hidden' });
   const goalInput = page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input');
   await goalInput.fill('只验证 /Users/alice/repo 发布清单 token=sk-secret1234567890');
   await goalInput.press('Enter');
