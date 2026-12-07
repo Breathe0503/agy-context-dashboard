@@ -93,7 +93,21 @@ const windows={'5h':{remaining:0.874,available:true,resetAt:new Date(Date.now()+
 window.agPulseHost={
   getPreferences:async()=>window.testPrefs,
   setPreferences:async input=>(window.testPrefs={...window.testPrefs,...input,revision:window.testPrefs.revision+1}),
-  handoffChat:async input=>{window.testHandoffPrompts.push(String(input?.prompt||''));return {ok:true};},
+  handoffModels:async()=>({
+    ok:true,
+    defaultModelId:'MODEL_PLACEHOLDER_M532',
+    currentModelId:'MODEL_PLACEHOLDER_M532',
+    models:[
+      {id:'MODEL_PLACEHOLDER_M532',label:'Gemini 4 Neon (High)'},
+      {id:'MODEL_PLACEHOLDER_M427',label:'Gemini 4 Carbon (High)'},
+    ],
+  }),
+  handoffChat:async input=>{
+    window.testHandoffPrompts.push(input);
+    const seq=window.testHandoffPrompts.length;
+    const newCid='33333333-3333-4333-8333-33333333333'+seq;
+    return {ok:true,conversationId:newCid,url:'conversation://'+newCid,modelId:input?.model||'MODEL_PLACEHOLDER_M532',modelLabel:input?.model==='MODEL_PLACEHOLDER_M427'?'Gemini 4 Carbon (High)':'Gemini 4 Neon (High)'};
+  },
   getMetrics:async(input={})=>{
     window.testRequests.push({conversationId:input.conversationId||null,contextDetail:input.contextDetail===true});
     if(input.contextDetail===true&&!window.testTokenBaseBroken)window.testTokenBaseFetched=true;
@@ -386,43 +400,41 @@ try {
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
-  // 7c. Inline Handoff opens lightweight goal popover (default "继续" + custom goal), requires Send click, and omits "锚点" (#214)
+  // 7c. Inline Handoff opens goal + model popover and spawns a new same-directory session without touching current chat (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
   await handoffBtn.waitFor({ state: 'visible' });
   await handoffBtn.click();
   const handoffPop = page.locator('#ag-pulse-status-bar').locator('#handoff-popover');
   await handoffPop.waitFor({ state: 'visible' });
-  assert.equal(await page.evaluate(() => window.testHandoffPrompts.length), 0, 'opening goal popover must not dispatch before Send click');
+  assert.equal(await page.evaluate(() => window.testHandoffPrompts.length), 0, 'opening goal popover must not spawn before Send click');
   const hpBox = await handoffPop.boundingBox();
   const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
   assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
-  // Blank input + clicking Send defaults goal to 继续
+  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-select')?.options?.length || 0) >= 3);
+  // Blank input + clicking Send defaults goal to 继续 and renders Open/Copy actions without touching current editor
   await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
-  await handoffPop.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
-  const defaultPrompt = await page.evaluate(() => window.testHandoffPrompts[0]);
-  assert.match(defaultPrompt, /agy-handoff/);
-  assert.match(defaultPrompt, /ask_question/);
-  assert.match(defaultPrompt, /交接目的: 继续/);
-  assert.match(defaultPrompt, /原会话 ID: /);
-  assert.match(defaultPrompt, /会话链接: conversation:\/\//);
-  assert.match(defaultPrompt, /任务地址/);
-  assert.match(defaultPrompt, /Gemini 4 Neon \(High\)/);
-  assert.match(defaultPrompt, /transcript\.jsonl/);
-  assert.doesNotMatch(defaultPrompt, /锚点|錨點/);
-  // Custom goal input + Enter dispatches redacted custom goal
-  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
-  await handoffBtn.click();
-  await handoffPop.waitFor({ state: 'visible' });
+  const firstCall = await page.evaluate(() => window.testHandoffPrompts[0]);
+  assert.equal(firstCall.conversationId, cidA);
+  assert.equal(firstCall.goal, '继续');
+  assert.equal(firstCall.model, 'MODEL_PLACEHOLDER_M532');
+  assert.equal(firstCall.locale, 'zh-CN');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-open-btn').waitFor({ state: 'visible' });
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-copy-link-btn').waitFor({ state: 'visible' });
+  const editorAfterSpawn = await page.evaluate(() => document.querySelector('[contenteditable="true"]')?.textContent || '');
+  assert.equal(editorAfterSpawn, '', 'direct new-session handoff must never inject text into current composer');
+  // Select a different model + custom goal + Enter spawns with redacted goal & selected model
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-model-select').selectOption('MODEL_PLACEHOLDER_M427');
   const goalInput = page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input');
   await goalInput.fill('只验证 /Users/alice/repo 发布清单 token=sk-secret1234567890');
   await goalInput.press('Enter');
-  await handoffPop.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => window.testHandoffPrompts.length === 2);
-  const customPrompt = await page.evaluate(() => window.testHandoffPrompts[1]);
-  assert.match(customPrompt, /交接目的: 只验证 ~\/repo 发布清单 token=\[REDACTED\]/);
-  assert.doesNotMatch(customPrompt, /\/Users\/alice|sk-secret1234567890/);
+  const secondCall = await page.evaluate(() => window.testHandoffPrompts[1]);
+  assert.equal(secondCall.model, 'MODEL_PLACEHOLDER_M427');
+  assert.equal(secondCall.goal, '只验证 ~/repo 发布清单 token=[REDACTED]');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-pop-close').click();
+  await handoffPop.waitFor({ state: 'hidden' });
 
   // 7d. Disabling either handoffSkill or handoff hides the inline handoff button (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();

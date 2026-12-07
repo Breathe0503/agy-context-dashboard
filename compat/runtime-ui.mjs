@@ -192,6 +192,7 @@ function rendererBridge(binding, allowNested = false) {
     setPreferences: input => call('preferences', input),
     getHostI18nOverrides: () => call('host-i18n', {}),
     compactChat: () => call('compact-chat', {}),
+    handoffModels: input => call('handoff-models', input),
     handoffChat: input => call('handoff-chat', input),
     getSessionAudit: input => call('session-audit', input),
     report: input => { void call('diagnostic', input); },
@@ -220,8 +221,8 @@ const frameHref = frame => typeof frame?.url === 'string'
 
 export class RuntimeUi {
   constructor({ snapshot, source, profile = platformPaths().profile,
-    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
-    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit;
+    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, handoffModels=null, handoffSpawn=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
+    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit; this.handoffModels = handoffModels; this.handoffSpawn = handoffSpawn;
     this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.onTargetInvalidated = onTargetInvalidated; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
     this.targetOrigin=targetOrigin;
     this.sourceForTarget=sourceForTarget;
@@ -362,28 +363,29 @@ export class RuntimeUi {
           ? await this.sessionAudit({ conversationId: cid, force: input.input?.force === true })
           : null;
       }
-      else if (input.type === 'handoff-chat') {
-        const raw = typeof input.input?.prompt === 'string' ? input.input.prompt : '';
-        const text = raw.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 900);
-        if (!text || !text.includes('agy-handoff')) {
-          result = { ok: false, error: 'invalid-handoff-prompt' };
-        } else {
-          await connection.command('Input.insertText', { text });
-          await new Promise(r => setTimeout(r, 120));
-          const sent = await connection.command('Runtime.evaluate', {
-            expression: `(() => {
-              const btn = Array.from(document.querySelectorAll('[data-testid="send-button"],[data-tooltip-id*="send-button"]')).find(b => !b.disabled && b.getAttribute('data-tooltip-id') !== 'input-send-button-record-tooltip');
-              if (btn) { btn.click(); return true; }
-              return false;
-            })()`,
-            returnByValue: true,
-          });
-          if (!sent?.result?.value) {
-            await connection.command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
-            await connection.command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
-          }
-          result = { ok: true };
+      else if (input.type === 'handoff-models') {
+        const cid = typeof input.input?.conversationId === 'string' && GUID.test(input.input.conversationId) ? input.input.conversationId : null;
+        let ideHubPort;
+        if (connection.ideWebview && connection.origin) {
+          try { const hp = Number(new URL(connection.origin).port); if (Number.isInteger(hp) && hp >= 1 && hp <= 65535) ideHubPort = hp; } catch {}
         }
+        result = await this.enabled() && typeof this.handoffModels === 'function'
+          ? await this.handoffModels({ conversationId: cid, ...(ideHubPort ? { ideHubPort } : {}) })
+          : { ok: false, models: [], defaultModelId: '', currentModelId: '' };
+      }
+      else if (input.type === 'handoff-chat') {
+        const payload = input.input && typeof input.input === 'object' && !Array.isArray(input.input) ? input.input : {};
+        const cid = typeof payload.conversationId === 'string' && GUID.test(payload.conversationId) ? payload.conversationId : null;
+        const goal = typeof payload.goal === 'string' ? payload.goal.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 320) : '';
+        const model = typeof payload.model === 'string' ? payload.model.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 120) : '';
+        const locale = ['en', 'zh-CN', 'zh-TW'].includes(payload.locale) ? payload.locale : 'en';
+        let ideHubPort;
+        if (connection.ideWebview && connection.origin) {
+          try { const hp = Number(new URL(connection.origin).port); if (Number.isInteger(hp) && hp >= 1 && hp <= 65535) ideHubPort = hp; } catch {}
+        }
+        result = await this.enabled() && typeof this.handoffSpawn === 'function'
+          ? await this.handoffSpawn({ sourceConversationId: cid, goal, model, locale, ...(ideHubPort ? { ideHubPort } : {}) })
+          : { ok: false, error: 'handoff-unavailable' };
       }
       else if (input.type === 'compact-chat') {
         await connection.command('Input.insertText', { text: '/compact' });

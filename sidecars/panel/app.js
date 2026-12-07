@@ -3023,16 +3023,33 @@ function syncHandoffVisibility(){
   if(btn)setAttr(btn,'title',t('handoffTitle'));
 }
 $('comp-handoff-btn')?.addEventListener('click',async()=>{
-  const prompt=currentHandoffSkillPrompt(),btn=$('comp-handoff-btn');
-  if(!prompt||!btn)return;
-  let copied=false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(prompt);copied=true;}}catch{}
-  if(!copied){
-    try{const ta=document.createElement('textarea');ta.value=prompt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();}catch{}
+  const btn=$('comp-handoff-btn');
+  if(!btn)return;
+  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
+  const model=snapshot?.speed?.context?.model||snapshot?.speed?.model||'';
+  let launched=false;
+  try{
+    const res=await fetch('/api/handoff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:cid,goal:t('handoffDefaultGoal'),model,locale:language.language})});
+    if(res.ok){
+      const data=await res.json().catch(()=>null);
+      if(data?.ok&&data.conversationId){
+        launched=true;
+        btn.textContent=`${t('handoffSkillSent')} · ${String(data.conversationId).slice(0,8)}`;
+      }
+    }
+  }catch{}
+  if(!launched){
+    const prompt=currentHandoffSkillPrompt();
+    if(!prompt)return;
+    let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(prompt);copied=true;}}catch{}
+    if(!copied){
+      try{const ta=document.createElement('textarea');ta.value=prompt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();}catch{}
+    }
+    btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
   }
-  btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
   clearTimeout(handoffSkillTimer);
-  handoffSkillTimer=setTimeout(()=>{handoffSkillTimer=null;if($('comp-handoff-btn'))$('comp-handoff-btn').textContent=t('handoffButton');},2200);
+  handoffSkillTimer=setTimeout(()=>{handoffSkillTimer=null;if($('comp-handoff-btn'))$('comp-handoff-btn').textContent=t('handoffButton');},2600);
 });
 $('trend-mode-total')?.addEventListener('click',()=>{trendMode='total';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('trend-mode-delta')?.addEventListener('click',()=>{trendMode='delta';renderContextComposition(snapshot?.speed?.contextComposition||null);});
