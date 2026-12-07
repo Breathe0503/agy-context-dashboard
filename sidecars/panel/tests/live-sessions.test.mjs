@@ -120,6 +120,15 @@ test('runtime bridge passes includeLiveSessions explicitly and inline widget exp
 
   const panelCss = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.ok(panelCss.includes('.composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'));
+
+  assert.ok(widgetSrc.includes('.live-item.is-current{') && widgetSrc.includes('.live-item.is-current::before{'));
+  assert.ok(widgetSrc.includes("item.dataset.current='true'") && widgetSrc.includes("item.setAttribute('aria-current','true')"));
+  assert.ok(widgetSrc.includes('.live-item:not(.is-current):hover .live-item-name{color:var(--pulse-foreground)}'));
+
+  const i18nSrc = await readFile(new URL('../../../compat/i18n.cjs', import.meta.url), 'utf8');
+  assert.ok(i18nSrc.includes("liveSessionsHere:'Current'"));
+  assert.ok(i18nSrc.includes("liveSessionsHere:'本会话'"));
+  assert.ok(i18nSrc.includes("liveSessionsHere:'本工作階段'"));
 });
 
 test('PreferencesStore persists liveSessions and quotaForecast boolean toggles independently', async t => {
