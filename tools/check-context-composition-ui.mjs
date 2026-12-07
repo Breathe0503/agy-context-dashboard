@@ -505,15 +505,16 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('#handoff-pop-close').click();
   await handoffPop.waitFor({ state: 'hidden' });
 
-  // 7d. Disabling either handoffSkill or handoff hides the inline handoff button (#214)
+  // 7d. Bundled agy-handoff skill defaults off (opt-in) and is decoupled from the Handoff button; disabling handoff hides the button (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').getAttribute('aria-pressed'), 'true', 'bundled agy-handoff skill must default to disabled (0-skill install)');
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
-  assert.equal(await handoffBtn.isVisible(), false, 'disabling handoffSkill must hide inline handoff button');
+  assert.equal(await handoffBtn.isVisible(), true, 'inline handoff button must keep working standalone when bundled skill is disabled');
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
-  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="false"]').click();
   await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();

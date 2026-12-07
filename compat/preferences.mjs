@@ -396,7 +396,7 @@ export class PreferencesStore {
         this._cache=null;
       } finally {await rm(temporary,{force:true});}
       if(Object.hasOwn(input,'handoffSkill')){
-        try {await syncBundledHandoffSkill(handoffSkill!==false,{pluginRoot:this.pluginRoot,allowSourceDir:this.allowSourceDir});}catch{}
+        try {await syncBundledHandoffSkill(handoffSkill===true,{pluginRoot:this.pluginRoot,allowSourceDir:this.allowSourceDir});}catch{}
       }
       return {language,languageGuideDismissed,usageGuideDismissed,speedStyle,quotaDisplay,...extra,revision};
     });
@@ -408,6 +408,6 @@ export class PreferencesStore {
   }
   async syncBundledHandoffSkill() {
     const current=await this.get();
-    return syncBundledHandoffSkill(current.handoffSkill!==false,{pluginRoot:this.pluginRoot,allowSourceDir:this.allowSourceDir});
+    return syncBundledHandoffSkill(current.handoffSkill===true,{pluginRoot:this.pluginRoot,allowSourceDir:this.allowSourceDir});
   }
 }

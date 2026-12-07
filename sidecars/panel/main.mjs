@@ -353,7 +353,7 @@ const integration = new RuntimeUi({
   updater,
   sessionAudit,
   handoffModels: input => listHandoffModels({ client: store.client, conversationId: input?.conversationId || null }),
-  handoffSpawn: input => spawnHandoffConversation({ client: store.client, sourceConversationId: input?.sourceConversationId || null, goal: input?.goal || '', model: input?.model || '', locale: input?.locale || 'en' }),
+  handoffSpawn: async input => spawnHandoffConversation({ client: store.client, sourceConversationId: input?.sourceConversationId || null, goal: input?.goal || '', model: input?.model || '', locale: input?.locale || 'en', useSkill: (await preferences.get().catch(() => ({}))).handoffSkill === true }),
   owner:ownership?.token,owns:()=>ownership?ownership.isOwner():true,
   source: rendererSource(),
   sourceForTarget: rendererSource,
@@ -426,12 +426,14 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   app.api('/api/handoff-models', data => listHandoffModels({ client: store.client, conversationId: data.conversationId || null }), 'GET');
   app.api('/api/handoff', async data => {
     if (ownership && !await ownership.isOwner()) return new Response(JSON.stringify({ ok: false, error: 'Sidecar ownership changed' }), { status: 403, contentType: 'application/json' });
+    const useSkill = (await preferences.get().catch(() => ({}))).handoffSkill === true;
     return await spawnHandoffConversation({
       client: store.client,
       sourceConversationId: data?.conversationId || null,
       goal: typeof data?.goal === 'string' ? data.goal : '',
       model: typeof data?.model === 'string' ? data.model : '',
       locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+      useSkill,
     });
   }, 'POST');
   app.api('/api/insights', data => sessionInsights({ force: data.force === true || data.force === '1', status: data.status, sort: data.sort, query: data.query, date: data.date }), 'GET');
@@ -499,12 +501,14 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
         try {
           for await (const chunk of req) { body += chunk; if (body.length > 8192) throw new Error('Payload too large'); }
           const data = JSON.parse(body || '{}');
+          const useSkill = (await preferences.get().catch(() => ({}))).handoffSkill === true;
           const result = await spawnHandoffConversation({
             client: store.client,
             sourceConversationId: data?.conversationId || null,
             goal: typeof data?.goal === 'string' ? data.goal : '',
             model: typeof data?.model === 'string' ? data.model : '',
             locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+            useSkill,
           });
           res.end(JSON.stringify(result));
         } catch { res.writeHead(400); res.end(JSON.stringify({ ok: false, error: 'Invalid handoff request' })); }

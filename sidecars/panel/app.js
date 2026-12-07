@@ -3016,9 +3016,7 @@ function currentHandoffSkillPrompt(){
 }
 function syncHandoffVisibility(){
   const enabled=handoffPref?handoffPref.enabled:true;
-  const skillEnabled=handoffSkillPref?handoffSkillPref.enabled:true;
-  const ready=enabled&&skillEnabled;
-  hidden('comp-handoff-btn',!ready);
+  hidden('comp-handoff-btn',!enabled);
   const btn=$('comp-handoff-btn');
   if(btn)setAttr(btn,'title',t('handoffTitle'));
 }

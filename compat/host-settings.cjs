@@ -499,7 +499,7 @@ module.exports = function createHostSettings({
     void thinkingLoader?.choose?.('matrix');
     void activityMiniGame?.choose?.('off');
     void handoff?.choose?.(true);
-    void handoffSkill?.choose?.(true);
+    void handoffSkill?.choose?.(false);
   }
 
   function resolvePanelBaseUrl() {
@@ -1347,15 +1347,15 @@ module.exports = function createHostSettings({
         {
           label: t('handoffSkillOff'),
           attrs: { 'data-handoff-skill-choice': 'false' },
-          active: handoffSkill?.enabled === false,
-          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled === false),
+          active: handoffSkill?.enabled !== true,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled !== true),
           onClick: () => void handoffSkill?.choose?.(false),
         },
         {
           label: t('handoffSkillOn'),
           attrs: { 'data-handoff-skill-choice': 'true' },
-          active: handoffSkill?.enabled !== false,
-          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled !== false),
+          active: handoffSkill?.enabled === true,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled === true),
           onClick: () => void handoffSkill?.choose?.(true),
         },
       ]),

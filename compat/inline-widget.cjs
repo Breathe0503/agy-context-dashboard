@@ -2030,7 +2030,7 @@ module.exports = function installAgPulseInlineWidget() {
       void thinkingLoader.choose('matrix');
       void activityMiniGame.choose('off');
       void handoff.choose(true);
-      void handoffSkill.choose(true);
+      void handoffSkill.choose(false);
     });
     const guide=document.createElement('section');guide.className='language-guide';guide.id='language-guide';guide.hidden=true;guide.setAttribute('role','region');guide.setAttribute('aria-label','Language / 語言 / 语言');
     setMarkup(guide,'<div class="guide-heading"><strong>Language <span>/ 语言</span></strong><button type="button" id="guide-close" aria-label="Dismiss language tip / 关闭语言提示" title="Dismiss / 关闭">×</button></div><button type="button" id="guide-open"><span><span>Switch in context details</span><span lang="zh-CN">在上下文详情中切换语言</span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button><p class="footnote" id="guide-save-note"></p>');
@@ -2772,7 +2772,7 @@ module.exports = function installAgPulseInlineWidget() {
     }
     updateWaterlineTip(context,hasCapacity,isCompacting,Boolean(speed&&/RUNNING/i.test(String(speed.status||''))));
     const handoffBtn=$('context-handoff-btn');
-    const canHandoff=handoff.enabled&&handoffSkill.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
+    const canHandoff=handoff.enabled&&Boolean(speed&&(roundCount!==null||speed.context));
     if(handoffBtn){
       hidden(handoffBtn,!canHandoff);
       if(!handoffSkillTimer)text('context-handoff-btn-text',t('handoffButton'));
@@ -4174,7 +4174,7 @@ module.exports = function installAgPulseInlineWidget() {
     if(handoffModelMenuOpen)positionHandoffModelMenu();
   }
   function openHandoffPopover(){
-    if(!handoff.enabled||!handoffSkill.enabled||handoffDispatching)return;
+    if(!handoff.enabled||handoffDispatching)return;
     const pop=$('handoff-popover');if(!pop)return;
     for(const other of instances){if(other.node!==node){other.hide({force:true});other.closeSettings?.({restoreFocus:false});other.closeHandoffPopover?.();}}
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
@@ -4216,7 +4216,7 @@ module.exports = function installAgPulseInlineWidget() {
     const pctNum=Math.round(context.usedFraction*100);
     text('waterline-tip-text',t('waterlineTip',{pct:pctNum}));
     const wlHandoffBtn=$('waterline-handoff-btn');
-    if(wlHandoffBtn)hidden(wlHandoffBtn,!handoffSkill.enabled);
+    if(wlHandoffBtn)hidden(wlHandoffBtn,false);
     const wlSettingsBtn=$('waterline-settings-btn');
     if(wlSettingsBtn)attribute(wlSettingsBtn,'title',t('waterlineSettingsTip'));
     const wlCloseBtn=$('waterline-close-btn');
@@ -4242,14 +4242,19 @@ module.exports = function installAgPulseInlineWidget() {
     const cleanGoal=rawGoal||pick('继续','Continue','繼續');
     const cid=conversationId()||data?.speed?.conversationId||'';
     const model=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
+    const useSkill=handoffSkill.enabled===true;
+    const header=useSkill
+      ?pick('[会话移交 · agy-handoff]','[Session Handoff · agy-handoff]','[工作階段移交 · agy-handoff]')
+      :pick('[会话移交]','[Session Handoff]','[工作階段移交]');
     const blocks=[
-      pick('[会话移交 · agy-handoff]','[Session Handoff · agy-handoff]','[工作階段移交 · agy-handoff]'),
+      header,
       `${pick('交接目的','Handoff goal','交接目的')}${sep}${cleanGoal}`,
       [
         `${pick('接手要求','Takeover steps','接手要求')}${isZh?'：':':'}`,
-        `- ${pick('加载内置 agy-handoff Skill 承接上一会话','Use the bundled agy-handoff skill in incoming takeover mode','載入內建 agy-handoff Skill 承接上一個工作階段')}`,
-        `- ${pick('先核对当前目录的实时 Git 与文件状态','Inspect live git and workspace state first','先核對目前目錄的即時 Git 與檔案狀態')}`,
-        `- ${pick('按需抽读原会话对话记录的最近摘要或尾部几轮，恢复已定决策与未完成事项，不重复已完成工作','Read bounded context from the source transcript (latest summary or recent turns) to recover settled decisions and open items without repeating completed work','按需抽讀原工作階段對話紀錄的最近摘要或尾部幾輪，恢復已定決策與未完成事項，不重複已完成工作')}`,
+        ...(useSkill?[`- ${pick('加载内置 agy-handoff Skill 承接上一会话','Use the bundled agy-handoff skill in incoming takeover mode','載入內建 agy-handoff Skill 承接上一個工作階段')}`]:[]),
+        `- ${pick('先核对当前目录的实时 Git、分支与文件状态（信已拍板决策与死胡同，重验运行态）','Verify live git, branch, and workspace state first (trust settled decisions and ruled-out dead ends, re-verify live runtime claims)','先核對目前目錄的即時 Git、分支與檔案狀態（信已拍板決策與死胡同，重驗執行態）')}`,
+        `- ${pick('优先读原会话 transcript.jsonl 的最新摘要或尾部 20–30 行，仅遇截断字段时按行查 transcript_full.jsonl，不整文件读入','Read bounded context from transcript.jsonl (latest summary or last 20–30 lines) and consult transcript_full.jsonl only for specific truncated_fields lines — never load the whole file','優先讀原工作階段 transcript.jsonl 的最近摘要或尾部 20–30 行，僅遇截斷欄位時按行查 transcript_full.jsonl，不整檔讀入')}`,
+        `- ${pick('按交接目的聚焦提取未完成事项，只引路径或 Commit SHA 不大段抄正文，不重复已完成工作','Focus on the handoff goal, cite paths or commit SHAs without copying large bodies, and skip completed work','按交接目的聚焦提取未完成事項，只引路徑或 Commit SHA 不大段抄正文，不重複已完成工作')}`,
         `- ${pick('随后直接围绕交接目的继续推进','Proceed directly with the handoff goal above','隨後直接圍繞交接目的繼續推進')}`,
       ].join('\n'),
     ];
@@ -4275,7 +4280,7 @@ module.exports = function installAgPulseInlineWidget() {
     await triggerInlineHandoffSkill(goal);
   }
   async function triggerInlineHandoffSkill(goal=''){
-    if(!handoff.enabled||!handoffSkill.enabled||handoffDispatching)return;
+    if(!handoff.enabled||handoffDispatching)return;
     const rawGoal=redactInlineHandoffText(String(goal||'').replace(/[\r\n]+/g,' ').trim()).slice(0,320);
     const cleanGoal=rawGoal||t('handoffDefaultGoal');
     const cid=conversationId()||data?.speed?.conversationId||null;
