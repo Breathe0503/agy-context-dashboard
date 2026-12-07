@@ -427,7 +427,7 @@ try {
   const hpBox = await handoffPop.boundingBox();
   const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
   assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
-  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.querySelectorAll('button.handoff-model-option')?.length || 0) >= 3);
+  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.querySelectorAll('button.handoff-model-option')?.length || 0) === 2);
   // Blank input + clicking Send defaults goal to 继续 and renders Open/Copy actions without touching current editor
   await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
   await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
@@ -473,10 +473,10 @@ try {
     const menu = sr.getElementById('handoff-model-menu');
     const r = menu.getBoundingClientRect();
     const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
-    const disabledOpus = sr.querySelector('#handoff-model-menu [data-family-key="claude opus 5.5"]')?.disabled === true;
-    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))), disabledOpus };
+    const opusHidden = !sr.querySelector('#handoff-model-menu [data-family-key="claude opus 5.5"]');
+    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))), opusHidden };
   });
-  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true, disabledOpus: true }, 'custom cascading model menu must stack in Top Layer and disable Paid Pro models');
+  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true, opusHidden: true }, 'custom cascading model menu must stack in Top Layer and hide disabled Paid Pro models');
   await modelMenu.locator('[data-family-key="gemini 4 carbon"]').hover();
   const modelSubmenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-submenu');
   await modelSubmenu.waitFor({ state: 'visible' });

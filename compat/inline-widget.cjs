@@ -4072,7 +4072,9 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function populateHandoffModels(models=[],selectedId=''){
     const curLabel=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').trim();
-    const list=Array.isArray(models)?models.filter(m=>m&&typeof m.id==='string'&&m.id&&typeof m.label==='string'&&m.label):[];
+    const rawList=Array.isArray(models)?models.filter(m=>m&&typeof m.id==='string'&&m.id&&typeof m.label==='string'&&m.label):[];
+    const enabledList=rawList.filter(m=>!m.disabled);
+    const list=enabledList.length?enabledList:rawList;
     handoffModelOptions=list;
     const groupMap=new Map();
     for(const item of list){
