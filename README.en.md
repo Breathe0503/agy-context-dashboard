@@ -21,12 +21,9 @@ Keep the summary visible. Hover or switch tabs for full details.
 > **Project Scope**: This project focuses exclusively on Antigravity (`agy`) context management, including quota tracking, context composition, and `compact` workflows. Future work will center on policy-compliant Context Harness engineering and optimization without patching or violating official host policies, rather than spending effort on skins, color themes, or other cosmetic UI features.
 
 > [!TIP]
-> - **3-Language UI + 1-Click Host UI Chinese**: Supports `English / 简体中文 / 繁體中文`. Click `汉` in the Side Panel header to translate the Antigravity Desktop UI live without patching `app.asar` (turning it off restores exact English).
-> - **`2.33.0+` / `2.34.0+` Auto-Compatibility**: Automatically handles `2.34.0+` daemon credentials and Windows/Linux shortcut debug flags, with default-on `autoRelaunchDebug` (20s startup window recovery) while keeping `app.asar` untouched.
+> **3-Language UI + 1-Click Host UI Chinese**: Supports `English / 简体中文 / 繁體中文`. Click `汉` in the Side Panel header to translate the Antigravity Desktop UI live without patching `app.asar` (turning it off restores exact English).
 
-**Milestone highlights ([Latest releases & full changelog →](CHANGELOG.md)):**
-- **v1.0.2**: Expand the full inline strip in empty conversations once quota loads; add release prep and contributor workflows.
-- **v1.0.1 / v1.0.0**: Per-item bar colors and light/dark Settings popover, model selector truncation guard with minimal collapse, Context rounds & 5-bucket step drawer, Orchestrator/Swarm split, square Insights heatmaps, and Remote SSH support.
+**Latest:** v1.0.2 expands the full inline strip in empty conversations once quota loads. [Release notes and full changelog →](CHANGELOG.md)
 
 ## Preview
 
@@ -53,16 +50,6 @@ Keep the summary visible. Hover or switch tabs for full details.
 </table>
 
 <table>
-<tr><th width="50%">v1.0.1 Non-modal Settings & Per-Item Color Picker</th><th width="50%">Light / Dark Theme & Custom Color Modes</th></tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/assets/settings-dialog.png?v=1.0.1" width="100%" alt="Non-modal Settings popover with light/dark mode, per-item colors, ordering, and visibility toggles"></td>
-<td width="50%" valign="top"><img src="docs/assets/theme-colors.png?v=1.0.1" width="100%" alt="Comparison of light default blue, light custom 4-item colors, and dark custom colors"></td>
-</tr>
-</table>
-
-<img src="docs/assets/density-modes.png?v=1.0.1" width="100%" alt="v1.0.1 three adaptive density tiers (Full, Compact-Text, Icons-Only) and persistent Minimal collapse">
-
-<table>
 <tr><th width="50%">Side Panel · Session view (4-tab navigation)</th><th width="50%">Side Panel · Global Insights view</th></tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/assets/panel-session.png?v=1.0.1" width="100%" alt="Side Panel four top-level tabs and Session token usage with USD cost estimate"></td>
@@ -70,95 +57,44 @@ Keep the summary visible. Hover or switch tabs for full details.
 </tr>
 </table>
 
-<table>
-<tr><th width="50%">Daily and weekly activity</th><th width="50%">Usage by model (with Cache hit column)</th></tr>
-<tr>
-<td width="50%"><img src="docs/assets/usage-overview.png?v=1.0.1" width="100%" alt="Token usage activity with daily and weekly contribution grids"></td>
-<td width="50%"><img src="docs/assets/usage-details.png?v=1.0.1" width="100%" alt="Model usage stacked chart, quota pool pills and model table with Cache hit column"></td>
-</tr>
-</table>
-
 <sub>Desktop widget and Side Panel screenshots rendered directly from current source with illustrative host layouts and data; these are not IDE screenshots. Main and subagent samples use separate statistics; quotas are account-wide. The 44% context sample uses the latest request-start estimate, not cumulative input. Language and Host UI Chinese preferences persist across restarts.</sub>
-
-**Keep working. Everything is in view across input strip and Side Panel.**
-
-| See the speed | Know your quota & context | Global insights & zero noise |
-| --- | --- | --- |
-| Session decode TPS, E2E speed, TTFT (P50 / Latest), and model/tool times. | Split Gemini, Argon, and 3p Claude quota pace forecasts alongside 8-category host context composition and trend lines. | Daily/Weekly and By model (with per-model Cache hit) first in Side Panel, plus Global Insights, Session Audit, USD cost estimates, and opt-in Host UI Chinese. |
 
 ### Small details that matter
 
-- **Token usage, DSH-style.** Compact total tokens and an explicit **Cache hit rate:** hero pill (`缓存命中率：` / `快取命中率：`); hover for uncached input, cache reads, output, optional cache writes, and zero-cache miss surge counts (`cacheMissSurges`).
-- **Split quota pace & 8-category context breakdown.** Hover the quota ring for five-hour/weekly balances, reset timers, exhaustion pace forecasts, and sibling groups; hover Context for latest-request occupancy, host 8-category composition (`List`/`Bar`), compaction/checkpoint trends, and Host UI Chinese / language controls.
-- **English, Simplified Chinese & Traditional Chinese.** English by default, with one-click switching across `English / 简体中文 / 繁體中文` (saved across restarts) plus opt-in live Host UI Simplified Chinese (`汉`).
-- **Language survives restarts.** The inline widget and side panel share an atomic user preference file (`AntigravityPulse/preferences.json`), independent of the host's changing local port.
-- **Hover delay and instant transition.** First hover waits 250ms to prevent accidental popups; clicks and keyboard focus open immediately. Moving between metrics stays instant while a card is open or for 350ms after leaving the controls. Leaving early or replacing the conversation/composer cancels a pending popup.
-- **Stable menus.** Quota-group menus stay open across polling cycles while countdowns continue ticking.
-- **Actual account data.** Remaining quota comes from the account API, not an estimate based on text length. Expired windows do not automatically become 100%.
-- **Conversation-aware.** Switch chats without carrying the previous chat's throughput into a new one.
-- **Subagent-aware.** Token/cache totals include the selected agent and its reachable descendants, with separate current-agent/subagent contributions. Speed and context describe the selected agent, while quotas remain account-wide. Background collection, request deduplication and saved totals keep nested tasks responsive. [Accounting and limits](docs/USAGE.md#delegated-tasks-boost--teamwork--subagents).
-- **Teamwork compatibility (v0.8.1).** Keep the strip through send/stop/cancel transitions and support deeply nested static agent badges. Conversation IDs come from the current input's DOM owner when available, including switches without a URL change. Hidden/inert or deeper editors are ignored; ambiguous visible inputs/badges are not guessed. Six-level English/Chinese browser fixtures pass, including usage remount and context-to-usage language synchronization. Windows real three-level delegation was checked with independent metrics, return navigation and a generating-state screenshot; this host changed its URL at each level and rendered one composer. Same-URL/six-level DOM cases remain fixture coverage; signed-in Linux/macOS GUI checks are still pending.
-- **Survives updates.** Plugin-owned runtime attachment reconnects after app updates, without modifying the application archive.
-- **Persistent conversations.** TPS and cache statistics are saved separately for each conversation and account; reloads can recover saved statistics.
-- **Compact-window support.** Full statistics reduce to four clickable icons (speed, cache, quota and context) when space is limited. Hover or click for details; language switching stays available in the context card. The strip hides only if the icons cannot fit safely and restores when space returns. Message controls hidden behind the composer do not cause scroll flicker.
-- **Discoverable language settings.** English is the default. A compact bilingual first-use tip beside context opens the English / 简体中文 / 繁體中文 choices at the bottom of its detail card. The panel and usage window offer the same three choices through their language menu. Preferences survive restarts. Choosing a language or closing the tip saves completion, so it does not return on restart. Closing the tip does not change the language; failed saves offer a retry. Subagent composers do not repeat the tip. Language changes do not change the UTC+8 usage accounting boundaries.
-- **Theme adaptation.** Controls, cards and quota menus follow Antigravity's light/dark mode and custom background, card, text and accent colors, with readable text and OS fallback in standalone previews. Live changes require no restart or conversation reload.
-- **Local collection.** The collector talks to loopback endpoints. It does not upload your metrics to a third-party service.
+- **Token usage, DSH-style.** Compact total tokens and an explicit **Cache hit rate** pill; hover for uncached input, cache reads, output and cache writes.
+- **Real account data.** Remaining quota comes from the account API, not an estimate; an expired window does not turn into 100%.
+- **Conversation- and subagent-aware.** Switching chats never carries over the previous chat's speed; token and cache totals include the selected agent and its subagents ([accounting and limits](docs/USAGE.md#delegated-tasks-boost--teamwork--subagents)).
+- **Compact windows.** Full values shrink to four clickable icons (speed, cache, quota, context) when space is tight.
+- **Languages and theme.** English, Simplified and Traditional Chinese, saved across restarts; follows Antigravity's light/dark mode and custom colors.
+- **Stable and private.** Hover cards and quota menus stay put while data refreshes; survives app updates; the collector only talks to loopback endpoints and uploads nothing. [All details, hover timing and screenshots →](docs/FEATURES.md)
 
 ## Antigravity IDE
 
-**v0.7.0** adds a separate VSIX for Google's own standalone IDE. Download
-`antigrative-dashboard-ide-<version>.vsix` from the [latest stable release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and choose **Install from VSIX…**
-in the IDE's Extensions view. No desktop App installation is required.
-
-Fully quit the IDE, then start it with
-`--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`.
-Add these flags to your IDE shortcut for subsequent launches. Narrow panes show
-four icons; wider panes show values. Hover/click opens the same metric details.
-
-Windows IDE **2.5.5** and **2.6.0** (`agy --hub` + nested Webview) are supported with automated verification. Linux/macOS IDE
-have automated coverage; signed-in GUI acceptance is still outstanding.
-VS Code, Visual Studio, JetBrains, Zed and Xcode integrations are not implemented.
-See [IDE installation, update, diagnostics and data cleanup](ide/README.md).
+Download `antigrative-dashboard-ide-<version>.vsix` from the [latest stable release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and choose **Install from VSIX…** in the IDE's Extensions view. No desktop App is needed. Fully quit the IDE, then start it with `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1` (add the flags to your shortcut for later launches). Windows IDE **2.5.5** and **2.6.0** are supported with automated verification; Linux/macOS have automated coverage only. VS Code, Visual Studio, JetBrains, Zed and Xcode are not supported. See [IDE installation, update, diagnostics and data cleanup](ide/README.md).
 
 ## Antigravity CLI status line
 
-Available in **v0.6.0**: an independent adapter for the official Antigravity CLI `statusLine` interface displays context occupancy, cache read tokens, state, normalized model/subagent details (`--details`), and grouped quotas (`Gemini`, `Argon` weekly, and shared `3p` `Claude`), with English/Chinese and terminal-width adaptation. Remaining quota numbers and bars are **green ≥70%, yellow ≥30% and <70%, red <30%**. Preview: `node cli/statusline.mjs --preview`; install: `python manage.py install-cli` (or `python manage.py install --with-cli`; Linux/macOS: `python3`). Requires Node.js 20+ and a CLI supporting the interface. Historical CLI 1.3.2/1.3.3 support covers tested Sonnet 4.6, GPT-OSS 120B, and CLI 1.3.3 Gemini 3.8 Flash (High); CLI 1.5.x support adds current-request cache percentage for verified first-party model families (including `1.5.5` and `1.5.9`) when `cache_creation_input_tokens` is zero (`word/*`, `perplexity/*`, `GPT-6*`, BYOK, unknown placeholders, and nonzero cache-write cases remain unavailable). CLI tok/s needs streaming-duration data absent from the documented payload. See [CLI usage and rollback](docs/CLI.md).
-
-![Real Antigravity CLI conversation with current-request cache percentage](docs/assets/cli-conversation.png?v=0.8.4-cli-1)
-
-<sub>Historical Linux Antigravity CLI 1.3.3 session after two English replies: current-request cache share 95.7%, 13.1K cached-read tokens; account email masked. macOS signed-in interactive acceptance remains outstanding.</sub>
+An independent adapter for the official Antigravity CLI `statusLine` interface shows context occupancy, cache read tokens, state, and grouped quotas (`Gemini`, `Argon` weekly, shared `3p` `Claude`). Preview with `node cli/statusline.mjs --preview`; install with `python manage.py install-cli` (`python3` on Linux/macOS). It needs Node.js 20+ and a CLI that supports the interface. Tested CLI versions, models and the cases where the cache percentage is unavailable are in [CLI usage and rollback](docs/CLI.md); tok/s is not shown because the CLI payload has no streaming duration.
 
 ## Install
 
+Pick the entry point for your host: **desktop App** (below), **standalone IDE** ([VSIX](#antigravity-ide)) or **CLI** ([status line](#antigravity-cli-status-line)).
+
 ### 1-Line Agent Install (Recommended)
 
-No manual commands needed. Paste this single line into Antigravity to auto-detect your host (Desktop App / CLI / Standalone IDE) and install:
+Paste this line into Antigravity to auto-detect your host (Desktop App / CLI / Standalone IDE) and install:
 
 ```text
 Install and enable this Antigravity plugin for me (keep the cloned/extracted folder outside ~/.gemini/config/plugins): https://github.com/wycocoyu/agy-context-dashboard
 ```
 
-For strict step-by-step verification and SHA256 checks, expand the full agent prompt below.
+For strict step-by-step verification and SHA256 checks, use the [full agent prompt](docs/AGENT_INSTALL.md).
 
-The commands below install the **desktop App adapter**. IDE users should use the [separate VSIX instructions above](#antigravity-ide).
+### Desktop App
 
-Supported: **Windows, Linux and macOS; Antigravity desktop App (2.21.1 / 2.22.0 and 2.33.0+); Python 3.10+**. The same release ZIP works on all three systems. No third-party pip or npm packages are needed to install or run the plugin. The sidecar uses the app's bundled Node.js runtime. See [COMPATIBILITY.md](COMPATIBILITY.md) for the per-platform verification scope.
+Supported: **Windows, Linux and macOS; Antigravity desktop App (2.21.1 / 2.22.0 and 2.33.0+); Python 3.10+**. One release ZIP works on all three systems, with no third-party pip or npm packages. See [COMPATIBILITY.md](COMPATIBILITY.md) for the per-platform verification scope.
 
-> The inline model-row position has no public plugin mounting API. A standard Antigravity sidecar now attaches the widget through the existing local renderer debugging endpoint. Default installation does not modify `resources/app.asar`. This is unofficial; future changes to the host DOM, debugging channel, SDK or metrics API may require an adapter update. The native side panel remains a fallback.
-
-### Antigravity Desktop 2.33.0+ debugging-port requirement
-
-Starting in **Antigravity Desktop 2.33.0**, the host no longer enables the renderer remote debugging port by default and actively deletes `<profile>/DevToolsActivePort` at startup when `--remote-debugging-port` is absent. In addition, normal Dock or shortcut launches—and automatic restart updates via `autoUpdater.quitAndInstall()`—drop CLI flags. Because macOS enforces `ElectronAsarIntegrity` and Hardened Runtime code signing on `app.asar`, the plugin leaves the application archive untouched and instead provides an **opt-in desktop debug launcher** and a **Side Panel relaunch action** passing `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`:
-
-- Generate the debug launcher during installation with `python3 manage.py install --with-launcher` (use `python` on Windows), or create it anytime with `python3 manage.py install-launcher`.
-- Generated debug launcher paths:
-  - **macOS**: `~/Applications/Antigravity (Debug).app` (can be pinned to the Dock)
-  - **Windows**: `%LOCALAPPDATA%\AntigravityPulse\Launch Antigravity (Debug).cmd`
-  - **Linux**: `~/.local/share/applications/antigravity-pulse-debug.desktop`
-- You can also launch or relaunch from a terminal via `python3 manage.py launch` (add `--relaunch` to wait for any existing main process to exit before relaunching with debug flags).
-
-Download `antigrative-dashboard-<version>.zip` from the [latest release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and extract it to a **standalone folder outside `~/.gemini/config/plugins/`** (such as `~/src/` or `%USERPROFILE%\src\`), or clone the repository to a standalone folder:
+Download `antigrative-dashboard-<version>.zip` from the [latest release](https://github.com/wycocoyu/agy-context-dashboard/releases/latest) and extract it, or clone the repository, into a **standalone folder outside `~/.gemini/config/plugins/`** (a copy inside it creates a duplicate plugin ID conflict and blocks in-app updates):
 
 ```powershell
 git clone https://github.com/wycocoyu/agy-context-dashboard.git
@@ -166,98 +102,40 @@ cd agy-context-dashboard   # or cd antigrative-dashboard when extracted from the
 python manage.py install --with-launcher
 ```
 
-On Linux / macOS, use `python3 manage.py install --with-launcher` or `sh install.sh` (and `python3` for the lifecycle commands below). Never run the installer with sudo.
+On Linux / macOS use `python3 manage.py install --with-launcher` or `sh install.sh` (and `python3` for the commands below). Never run the installer with sudo. PowerShell users can also run `./install.ps1`. The installer deploys the runtime into `~/.gemini/config/plugins/antigravity-pulse`; the sidecar discovers the renderer port and reconnects on its own.
 
-On Antigravity 2.33.0+, fully quit and launch via the generated debug launcher (such as `~/Applications/Antigravity (Debug).app` on macOS) or `python3 manage.py launch --relaunch`; on 2.32 and earlier, a regular quit and reopen is enough. Open a conversation: the strip appears beside the model selector. PowerShell users can also run `./install.ps1` (or omit `--with-launcher` when running `python manage.py install`).
+> The inline model-row position has no public plugin mounting API, so the sidecar attaches the widget through the local renderer debugging endpoint. The install does not modify `resources/app.asar`. This is unofficial; future host changes may require an adapter update, and the native side panel remains a fallback.
 
-The installer deploys the runtime into `~/.gemini/config/plugins/antigravity-pulse` and restores any exactly verified legacy patch during migration (placing a checkout or extracted archive directly inside `~/.gemini/config/plugins/` creates a duplicate plugin ID conflict and blocks in-app updates). The runtime discovers the current renderer port and reconnects automatically. **Keep the extracted source folder outside `~/.gemini/config/plugins/`** for enable, disable, status, update, and uninstall commands.
+**Antigravity Desktop 2.33.0+ needs the debugging port.** Starting in 2.33.0 the host no longer enables the renderer debugging port by default, and regular Dock/shortcut launches and automatic update restarts drop command-line flags. The plugin does not touch `app.asar`; it provides an opt-in debug launcher and a Side Panel relaunch action that pass `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`:
 
-<details>
-<summary><strong>Ask an agent to install it</strong></summary>
+- `--with-launcher` on install, or `python3 manage.py install-launcher` at any time, creates the launcher: **macOS** `~/Applications/Antigravity (Debug).app`, **Windows** `%LOCALAPPDATA%\AntigravityPulse\Launch Antigravity (Debug).cmd`, **Linux** `~/.local/share/applications/antigravity-pulse-debug.desktop`. `python3 manage.py uninstall-launcher` removes only a launcher this plugin created.
+- `python3 manage.py launch` starts the App with the flags; add `--relaunch` to wait for the old main process to exit first.
+- Without the port the inline strip shows `missing-debug-port` and the Side Panel offers **1-click Relaunch with Debug Port**. **Auto-relaunch** (`autoRelaunchDebug`) is on by default and can be turned off in the same panel.
 
-```text
-Install and enable Antigravity Dashboard on this computer.
-Repository: https://github.com/wycocoyu/agy-context-dashboard
-1. Read README.md, COMPATIBILITY.md, docs/CLI.md and ide/README.md. Inspect the OS,
-   available executables, host versions and existing dashboard configuration with
-   read-only checks. Distinguish desktop App, Antigravity CLI (agy) and standalone
-   Antigravity IDE. The OS alone does not identify the target.
-2. Before downloading an installation package or changing settings, summarize the
-   detected hosts and ask me to confirm the target: App, CLI or standalone IDE.
-   If several are present, let me choose one or more; if none is identified, ask
-   for its executable path. Do not guess App when I say Linux or terminal.
-3. Fetch the latest stable release metadata and report its plugin version, the
-   host version/path and the selected adapter. The App and CLI share a ZIP, but
-   their installation commands differ. The standalone IDE uses a separate VSIX.
-   Download only assets for the confirmed target and verify SHA256. Keep the
-   extracted source in a permanent standalone directory outside ~/.gemini/config/plugins/
-   (never extract or clone inside plugins/, which causes duplicate plugin conflicts).
-   Do not install the host itself or upgrade, downgrade or replace it without separate confirmation.
-4. Use Python 3.10+ (python3 on Linux/macOS) and the selected instructions:
-   - App: check python manage.py status, then python manage.py install (on
-     Antigravity 2.33.0+, pass --with-launcher if a desktop debug launcher is
-     wanted and start via that launcher or python3 manage.py launch --relaunch).
-   - CLI: check agy --version and Node.js 20+, then python manage.py install-cli.
-     Do not run manage.py install. Preserve any existing statusLine using the
-     documented backup/override flow. CLI cache percentage is conditional; check
-     docs/CLI.md for tested models/versions and unavailable values. Do not claim
-     CLI tok/s or local usage charts: they are not available through this adapter.
-   - Standalone IDE: install the release VSIX through Install from VSIX... or
-     ide/manage.py install --exe <verified-IDE-executable> --vsix <release-VSIX>.
-     It does not require the desktop App; do not run the App installer.
-5. Preserve unrelated settings and saved data. If a restart or login is needed,
-   tell me first and do not forcibly interrupt running tasks. For IDE launches,
-   follow its documented loopback debugging flags. For CLI, start a new session.
-6. Verify the selected adapter in its real host, and report plugin/host versions,
-   target, path, checks actually performed, remaining steps and how to disable or
-   uninstall that adapter. Never treat installing a ZIP as proof of CLI success.
-```
-
-</details>
+On 2.33.0+ fully quit the App and open it through the launcher or `launch --relaunch`; on 2.32 and earlier a regular restart is enough. Open a conversation and the strip appears beside the model selector. Recovery details and update behaviour: [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md), [docs/UPDATES.md](docs/UPDATES.md).
 
 ## Plug and unplug
 
-### Open the App side panel
+Open the App Side Panel with the right-pane toggle, then **+ → Extensions → Antigravity Dashboard**. Its four tabs are **Daily/Weekly**, **By model** (quota pools and per-model **Cache hit**), **Session** (Speed/Cache/Context cards, `Audit` viewer, USD cost estimate) and **Insights** (credits, 7-day trend, heatmap, top projects/skills/tools). The `汉` header button toggles host UI Chinese live.
 
-Open the right auxiliary pane using its top-right toggle, then choose **+ → Extensions → Antigravity Dashboard** in that pane's toolbar. The Side Panel exposes four top-level tabs ordered for quick access: **Daily/Weekly**, **By model** (with quota pool rollups and per-model **Cache hit** column), **Session** (Speed/Cache/Context cards, `Audit` files/commands/steps viewer, USD cost estimate, multi-agent rollup & `cacheMissSurges`), and **Insights** (Prompt/Flow credits, cross-session totals, 7-day trend, heatmap, and project/skill/tool distributions). A quick `汉` header button toggles lossless host UI Chinese translation live without restarting; clicking metric cards selects details without hiding on pointer departure, and the standalone modal can still be launched from the inline cache card.
-
-If Antigravity Desktop `2.33.0+` was launched from a regular Dock/shortcut icon—or lost CLI flags after an automatic `quitAndInstall()` update restart—the inline strip enters the `missing-debug-port` diagnostic state. The Side Panel stays open and displays:
-
-- **1-click Relaunch with Debug Port**: gracefully quits the host, waits until all old main PIDs exit, and relaunches Antigravity with `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`.
-- **Auto-relaunch toggle (`autoRelaunchDebug`, enabled by default)**: active for inline installs unless unchecked (`autoRelaunchDebug: false` saved in `preferences.json`); when a direct launch or `quitAndInstall()` update restart is missing the debug port during the first `20s` of sidecar boot, it automatically triggers a debug relaunch (up to `2` distinct-PID attempts per `60s` sliding window).
-
-Fully quit and reopen the App after updating plugin code so its collector loads the new modules. A panel that was already open may still be served by the previous collector until restart.
-
-Run these commands from the project directory (use `python3` on Linux / macOS):
+Run these from the project directory (`python3` on Linux / macOS):
 
 | Action | Command | What happens |
 | --- | --- | --- |
-| Install or update | `python manage.py install` | Copy runtime adapter; preserve other settings and saved statistics; add `--with-launcher` to also create the debug launcher |
-| Install debug launcher | `python3 manage.py install-launcher` | Create the platform opt-in debug launcher (`--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`) |
-| Remove debug launcher | `python3 manage.py uninstall-launcher` | Verify ownership marker and remove only the plugin-created debug launcher |
-| Launch or relaunch in debug mode | `python3 manage.py launch` | Start desktop App with debug flags; add `--relaunch` to quit the old main process first |
-| Disable | `python manage.py disable` | Disable the plugin and hide the strip on its next poll |
-| Enable | `python manage.py enable` | Start the plugin and show the strip again |
-| Inspect | `python manage.py status` | Check installation, enabled state, runtime health, `debugPortAvailable`, `launcher`, and `debugPortHint` |
-| Uninstall | `python manage.py uninstall` | Remove this plugin and any owned debug launcher; retain saved statistics and verified legacy backups |
+| Install or update | `python manage.py install` | Copy the runtime adapter; keep other settings and saved statistics |
+| Disable / enable | `python manage.py disable` / `enable` | Hide the strip on its next poll / start the plugin and show it again |
+| Inspect | `python manage.py status` | Installation, enabled state, runtime health, `debugPortAvailable`, `launcher`, `debugPortHint` |
+| Uninstall | `python manage.py uninstall` | Remove the plugin and any launcher it created; keep saved statistics and verified backups |
 
-First installation, plugin code updates, and uninstall require a full app restart. Enable and disable do not require reinstalling or rewriting the archive. `./uninstall.ps1` runs the uninstall command.
-
-**Recovery files stay available.** Original archives live in `%LOCALAPPDATA%/AntigravityPulseBackups/<timestamp>/`. Uninstall retains backups and diagnostic logs. If the archive has unknown modifications, the uninstaller refuses to overwrite it.
-
-`python manage.py install --panel-only` disables inline attachment and installs only the sidecar panel. It requires native UI Extensions to be available on the account and does not provide the inline strip.
+First install, plugin code updates and uninstall need a full App restart; enable and disable do not. `./uninstall.ps1` runs the uninstall command. Backups and diagnostic logs are kept, and the uninstaller refuses to overwrite an archive with unknown modifications. `python manage.py install --panel-only` installs only the sidecar panel, without the inline strip.
 
 ### Remote SSH Window Support
 
-Remote SSH windows read sanitized telemetry directly via the renderer's built-in Connect-RPC client with zero remote setup (gracefully falling back to shared quota when unavailable). Optional loopback forwarding is also available:
-
-<details><summary>Expand optional SSH loopback forwarding setup</summary>
+Remote SSH windows read sanitized telemetry directly through the renderer's Connect-RPC client with zero remote setup (falling back to shared quota when unavailable). Optional loopback forwarding:
 
 1. **Remote Linux host**: `python3 manage.py install --panel-only --remote-bridge-port 17891`
 2. **Local `~/.ssh/config`**: Add `LocalForward 127.0.0.1:17891 127.0.0.1:17891`
 3. **Local desktop**: `python3 manage.py set-remote-endpoint user@your-host 17891`
-
-</details>
 
 ## Architecture & Metrics Docs
 
@@ -273,40 +151,20 @@ Only whitelisted numeric statistics and model/status summaries are stored (never
 
 ## Host UI Chinese and Acknowledgements
 
-The Side Panel `汉` toggle and Context Card **Host UI Chinese** switch enable live Simplified Chinese translation for the Antigravity Desktop UI without patching `app.asar` (restoring exact English when turned off). The dictionary ([`compat/host-i18n-dict.json`](compat/host-i18n-dict.json)) adapts and merges audited entries from three **MIT-licensed** projects:
-
-- [`yiheng8023/antigravity-chinese`](https://github.com/yiheng8023/antigravity-chinese) · [`antigravity-cn-community/Antigravity-Chinese-Localization`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization) · [`ruxiayu/antigravity-zh-cn`](https://github.com/ruxiayu/antigravity-zh-cn)
+The Side Panel `汉` toggle and the Context Card **Host UI Chinese** switch translate the Antigravity Desktop UI live without patching `app.asar` (turning it off restores exact English). The dictionary ([`compat/host-i18n-dict.json`](compat/host-i18n-dict.json)) adapts audited entries from three **MIT-licensed** projects: [`yiheng8023/antigravity-chinese`](https://github.com/yiheng8023/antigravity-chinese), [`antigravity-cn-community/Antigravity-Chinese-Localization`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization) and [`ruxiayu/antigravity-zh-cn`](https://github.com/ruxiayu/antigravity-zh-cn).
 
 ## Compatibility
 
 - **Desktop App**: Verified on Windows 11 (`2.21.1`, `2.22.0`, `2.33.0+`, `2.34.0+`); Linux and macOS have automated checks and native path adapters ([Full compatibility →](COMPATIBILITY.md)).
 - **Standalone IDE**: Dedicated VSIX supports Antigravity IDE `2.5.5` / `2.6.0` (cannot be installed via `dsh plugin add`).
+- **App updates**: the adapter lives in the user plugin directory, so an app update cannot overwrite it. On 2.33.0+ an in-app update restart drops the debug flags; see [the debugging-port step](#desktop-app) and [robustness analysis](docs/ROBUSTNESS.md). Never copy an old app archive over a newer installation.
+- **Manual plugin updates**: open **context details → bottom-right Check for updates**. The updater verifies the archive and checksum, keeps settings and usage, and keeps rollback material on failure. IDE and CLI packages are installed separately. See [docs/UPDATES.md](docs/UPDATES.md).
 
 ## FAQ
 
-<details><summary><strong>The strip did not appear after installation.</strong></summary>
-
-Fully quit the main app process and reopen it. Run `python3 manage.py status` (use `python` on Windows) and inspect `debugPortAvailable`, `inlineIntegration`, and `debugPortHint`. On Antigravity 2.33.0+, if it reports `missing-debug-port`, reopen via the launcher created by `python3 manage.py install-launcher` (e.g., `~/Applications/Antigravity (Debug).app` on macOS), run `python3 manage.py launch --relaunch`, or click the 1-click relaunch button inside **+ → Extensions → Antigravity Dashboard**. Also inspect `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/logs/sidecar.log` and `data/integration-state.json`. Review raw host logs for local information before publishing them.
-
-</details>
-
-<details><summary><strong>Why is TPS missing in a new conversation?</strong></summary>
-
-There are no request metrics yet. TPS is hidden instead of showing the previous chat's speed. It appears after a model response finishes.
-
-</details>
-
-<details><summary><strong>Why do Gemini, Argon, and Claude have different quotas?</strong></summary>
-
-The service returns independent quota groups: `Gemini`, dedicated `Argon` weekly buckets when reported, and the shared `3p` group (shown uniformly as `Claude`). The default follows the selected model. Inspect another group from a quota card; an explicit label prevents confusion after manually selecting a different group.
-
-</details>
-
-<details><summary><strong>What happens after an Antigravity update?</strong></summary>
-
-App updates cannot overwrite the runtime adapter in the user plugin directory. On 2.32 and earlier, it rediscovers ports, credentials and the renderer automatically. On **Antigravity 2.33.0+**, in-app updates restart via `autoUpdater.quitAndInstall()`, which drops `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`: starting in `v0.9.5`, the sidecar self-heals Windows/Linux shortcuts and `autoRelaunchDebug` is enabled by default for inline installs (`20s` startup window, single-shot per sidecar, `2` distinct-PID tries per `60s` sliding guard) so the app automatically relaunches once with debug flags and reattaches. If you turn `autoRelaunchDebug` off in the Side Panel (**+ → Extensions → Antigravity Dashboard**), you can still recover via the 1-click relaunch button, `python3 manage.py launch --relaunch`, or the generated debug launcher. If the inline strip is missing, inspect `python3 manage.py status`; use the native panel while a changed host interface is adapted. Never copy an old app archive over a newer installation. See [robustness analysis](docs/ROBUSTNESS.md).
-
-</details>
+- **The strip did not appear after installation.** Fully quit the main app process and reopen it. Run `python3 manage.py status` (use `python` on Windows) and check `debugPortAvailable`, `inlineIntegration` and `debugPortHint`; for `missing-debug-port`, follow [the debugging-port step](#desktop-app). Also inspect `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/logs/sidecar.log` and `data/integration-state.json`, and review raw host logs for local information before publishing them.
+- **Why is TPS missing in a new conversation?** There are no request metrics yet, so TPS is hidden instead of showing the previous chat's speed. It appears after a model response finishes.
+- **Why do Gemini, Argon, and Claude have different quotas?** The service returns independent quota groups: `Gemini`, dedicated `Argon` weekly buckets when reported, and the shared `3p` group (shown as `Claude`). The default follows the selected model; inspect another group from a quota card, where an explicit label shows which one you picked.
 
 ## Development and releases
 
@@ -317,7 +175,6 @@ python manage.py package
 ```
 
 ZIP and SHA256 files are generated in `dist/`. Packaging uses an allowlist and excludes credentials, account settings, logs, SDK caches, and application archives.
-Generating README images is an optional developer task: `node tools/build-readme-assets.mjs` requires Playwright (or an absolute `PLAYWRIGHT_MODULE` path). It renders the actual widget code with illustrative metrics and produces English/Chinese assets. This is not an installation dependency.
 
 [Development guide →](docs/DEVELOPMENT.md) · [Contributing →](CONTRIBUTING.md) · [Changelog →](CHANGELOG.md)
 
@@ -328,10 +185,6 @@ Source is available under [MIT](LICENSE). Antigravity binaries, SDK resources, a
 ### Disclaimer & Terms of Service
 
 This project is an independent, unofficial open-source extension and is not affiliated with, endorsed by, or sponsored by Google or Antigravity. Although default installation does not patch `resources/app.asar`, the extension still interacts with the Google Antigravity client through local loopback (`127.0.0.1`) renderer debugging endpoints, read-only local telemetry inspection, and runtime UI mounting. Users are solely responsible for reviewing Google Antigravity's current and future Terms of Service and Acceptable Use Policies and assume all operational and compliance risks from using this extension. If you prefer a strictly minimal footprint, use the native Side Panel view only or disable optional runtime features.
-
-## Manual App updates
-
-Open **context details → bottom-right Check for updates**. The App-only updater checks stable official Releases after a click, verifies the archive and checksum, preserves settings/usage, and offers plugin reload after installation. Installation failures retain rollback/recovery material. IDE/CLI packages are installed separately. See [verification, recovery and limitations](docs/UPDATES.md).
 
 ## Star History
 
