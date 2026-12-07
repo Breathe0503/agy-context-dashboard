@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -440,5 +441,13 @@ class LifecycleTests(unittest.TestCase):
         manager.install(panel_only=True)
         self.assertTrue((skill_dir / 'SKILL.md').is_file())
         self.assertFalse((skill_dir / 'SKILL.md.disabled').exists())
+
+    def test_install_ships_help_skill_enabled_with_references(self):
+        manager.install(panel_only=True)
+        skill_dir = self.plugin / 'skills' / 'agy-dashboard-help'
+        skill = (skill_dir / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertTrue(skill.startswith('---\nname: agy-dashboard-help\n'))
+        for name in re.findall(r'`(references/[\w-]+\.md)`', skill):
+            self.assertTrue((skill_dir / name).is_file(), name)
 
 if __name__ == '__main__': unittest.main()
