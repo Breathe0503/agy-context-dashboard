@@ -1,29 +1,25 @@
-# Antigravity Dashboard v1.0.19
+# Antigravity Dashboard v1.0.20
 
-## v1.0.19 更新内容
+## v1.0.20 更新内容
 
-- **上下文构成悬停明细浮层与默认「条形 + 两者」布局（[#204](https://github.com/wycocoyu/agy-context-dashboard/issues/204)）**：内联上下文浮窗与侧边栏面板全面支持虚线下划线提示，鼠标悬停或键盘聚焦 `规则 / 技能 / MCP 工具 / 子代理 / 对话消息` 即可弹出可滚动的条目 Token 明细浮层；收紧 2 列图例间距，并将内联卡片视图顺序与默认值调整为 `条形 | 清单`（默认 `条形` + `两者`）。
-- **用量统计按 Key 增量重绘、贝塞尔平滑面积图与表格排序（[#207](https://github.com/wycocoyu/agy-context-dashboard/issues/207)）**：汇总卡片、模型图例、Y 轴、额度池条与模型统计表改用按 Key 原地 DOM 复用，消除刷新与排序跳闪；新增 `柱状 | 曲线` 切换（单调防过冲三次贝塞尔渐变面积图 + 自动峰值气泡 + 跨度 >90 天一键切热力图）、3 色「新输入 / 缓存读取 / 输出」占比细条，以及模型表原地排序（总 Token / 缓存命中 / 输出 / 请求数）。
-- **实时运行会话尾巴投影修复、待确认阻塞态与后台进程展示（[#211](https://github.com/wycocoyu/agy-context-dashboard/issues/211)）**：为尾部 16 步轮询引入 256 KB 预算上限的专用 `LIVE_TAIL_PROJECTION`，恢复 Antigravity `2.38.0` 活跃会话的步骤进度清单与命令/工具详情，并新增待确认阻塞警示条与后台进程胶囊。
-- **默认开启思考动效（0ms 响应 + 点击高亮直达设置）与热力图休闲小游戏（[#212](https://github.com/wycocoyu/agy-context-dashboard/issues/212)）**：提供 `Matrix / Music / Bird / Fish / ASCII / Dots` 6 种纯 Shadow DOM 动效（默认 `matrix`），结合输入框停止按钮实现 `0ms` 运行态响应、设置页实时预览、宽窄屏自适应「推理中」标签、点击动效一键高亮跳转设置，以及默认关闭的热力图贪吃蛇 / 方块小游戏。
-- **每轮回复耗时统计、原生顶栏挂载与侧边栏 5-Tab 精简（[#210](https://github.com/wycocoyu/agy-context-dashboard/issues/210)）**：每轮回复统计条新增执行耗时与详情气泡；顶置状态栏无缝挂载进原生标题栏工具区并具备溢出防裁切密度分级；侧边栏精简为 5 个页签并独立 `Sessions` 页签与全局用量汇总。
+- **移交新会话（Beta）与原生两级联动模型选择器（[#214](https://github.com/wycocoyu/agy-context-dashboard/issues/214)）**：在上下文卡片「压缩」按钮旁与侧边面板新增「移交新会话（Beta）」入口，上下文达到 `80%` 时弹出清爽的琥珀色状态点提醒气泡；点击后弹出轻量 Top-Layer 目的输入与两级联动模型 / 思考深度选择器（按模型家族分组、自动置灰不可用项），通过 Antigravity 原生 Connect RPC 直接拉起同目录 / 同 worktree 新会话并发送四段式脱敏交接指令，不碰当前聊天输入框；内置「打开新会话」按钮直击侧边栏内层锚点秒切对话；配套升级版 `agy-handoff` Skill 默认物理停用（`SKILL.md.disabled`，安装 0 额外技能占用），支持在设置中按需独立开关。
+- **胶囊底栏无边框悬停样式、药丸保轮数与悬停明细浮层修复（[#214](https://github.com/wycocoyu/agy-context-dashboard/issues/214)）**：默认 `pill` 底栏升级为静止透明无边框、悬停或展开时浮现柔和底色；修复默认 `pill` 模式下窄宽与发送态因双倍间距提前丢 `· N轮` 的问题并让竖线分隔符严格居中；将构成悬停明细、移交浮窗与 80% 气泡全部提升至 Top Layer 彻底消除卡片遮挡，同时修复 60+ 项技能长列表被压扁裁切的问题。
+- **`agy-powertools` 共存隔离与侧边栏入口稳定性增强（[#216](https://github.com/wycocoyu/agy-context-dashboard/issues/216)、[#217](https://github.com/wycocoyu/agy-context-dashboard/pull/217)）**：加固与 `agy-powertools` 并存时的宿主汉化与 DOM 隔离，修复其他插件在锚点后插入入口时侧边栏导航按钮抖动或移位的问题。
 
 ## 安装与升级
 
-- **桌面端扩展包**：将 `antigrative-dashboard-1.0.19.zip` 解压到 `~/.gemini/config/plugins/` 之外的独立目录，运行 `python3 manage.py install`（Windows 用 `python manage.py install` 或 `./install.ps1`；已安装用户也可直接在面板点击「检查更新」，详情见 [README.md](README.md)）。
-- **IDE 扩展包**：下载 `antigrative-dashboard-ide-1.0.19.vsix`，在 IDE 扩展视图选择「从 VSIX 安装」。
+- **桌面端扩展包**：将 `antigrative-dashboard-1.0.20.zip` 解压到 `~/.gemini/config/plugins/` 之外的独立目录，运行 `python3 manage.py install`（Windows 用 `python manage.py install` 或 `./install.ps1`；已安装用户也可直接在面板点击「检查更新」，详情见 [README.md](README.md)）。
+- **IDE 扩展包**：下载 `antigrative-dashboard-ide-1.0.20.vsix`，在 IDE 扩展视图选择「从 VSIX 安装」。
 
 ---
 
-## What changed in v1.0.19
+## What changed in v1.0.20
 
-- **Context composition hover drilldown popovers & `Bar + Both` defaults ([#204](https://github.com/wycocoyu/agy-context-dashboard/issues/204))**: Added dotted-underline hover/focus drilldown popovers across both the inline context card and sidebar panel to inspect concrete `Rules`, `Skills`, `MCP tools`, `Subagents`, and `Chat messages` token entries on demand, tightened 2-column legend spacing, and updated inline context defaults to `Bar | List` (`Bar` first, defaulting to `Bar` + `Both`).
-- **Usage dashboard keyed DOM patching, smooth Bézier area chart & table sorting ([#207](https://github.com/wycocoyu/agy-context-dashboard/issues/207))**: Upgraded summary cards, legend pills, Y-axis, pool strip, and model table to keyed in-place DOM patching for flicker-free updates; added a `Bars | Curve` switcher with monotonic cubic Bézier gradient area chart, automatic peak badge, and `>90d` heatmap shortcut; added a 3-color `New input / Cache read / Output` ratio strip and in-place table sorting (`Tokens / Cache hit / Output / Calls`).
-- **Live Running Sessions tail projection, waiting blockers & background processes ([#211](https://github.com/wycocoyu/agy-context-dashboard/issues/211))**: Added a 256 KB bounded `LIVE_TAIL_PROJECTION` for trailing 16-step polling to restore `update_steps` checklists and tool/command details on Antigravity `2.38.0`, plus waiting-confirmation blocker banners and background process pills.
-- **Default-on thinking animations (0ms detection + click-to-highlight Settings jump) & opt-in heatmap mini-game ([#212](https://github.com/wycocoyu/agy-context-dashboard/issues/212))**: Shipped 6 pure Shadow DOM animations (`Matrix / Music / Bird / Fish / ASCII / Dots`, default `matrix`) with live Settings preview, instant `0ms` composer Stop-button running detection, responsive thinking label, click-to-highlight Settings jump, and an opt-in (default `off`) Snake / Blocks heatmap mini-game.
-- **Per-turn execution duration footer, native titlebar topbar mount & 5-tab sidebar ([#210](https://github.com/wycocoyu/agy-context-dashboard/issues/210))**: Added wall-clock/active turn duration and detail popover to reply telemetry footers; mounted topbar placement cleanly into the native pane titlebar with `no-drag` and overflow-aware density tiers; streamlined the sidebar to 5 tabs with a dedicated `Sessions` tab and global usage totals.
+- **Handoff to New Session (Beta) with native 2-level model picker & opt-in `agy-handoff` skill ([#214](https://github.com/wycocoyu/agy-context-dashboard/issues/214))**: Added a `Handoff (Beta)` trigger beside `Compact` and a non-blocking `80%` context waterline bubble (with refreshed amber warning palette) opening a Top-Layer goal & native-style 2-level cascading model/thinking-effort selector; launches a fresh same-directory/same-worktree session directly via Antigravity Connect RPCs without touching the current composer, sends a structured 4-section redacted takeover prompt with bounded `transcript.jsonl` / `transcript_full.jsonl` guidance, routes `Open session` straight to the inner sidebar `<a href="/c/<id>">` SPA anchor, and ships the upgraded `mattpocock/skills/handoff`-inspired `agy-handoff` skill disabled by default (`SKILL.md.disabled`, zero unsolicited skill tokens on install) with an independent Settings toggle.
+- **Borderless hover-reveal pill bar, pill rounds preservation & Top-Layer drilldown list fixes ([#214](https://github.com/wycocoyu/agy-context-dashboard/issues/214))**: Refined default `pill` styling to transparent/borderless at rest with soft hover/expanded pill reveal; fixed `pill` CSS specificity and double-gap inflation so `· N turns` stays visible at normal and active-send widths with centered dividers; promoted composition drilldown, handoff, and waterline popovers to Top Layer (`popover="manual"`) and fixed 60+ item vertical row clipping with scrollable flex columns (`min-height: 22px`).
+- **`agy-powertools` coexistence, i18n isolation & sidebar stability ([#216](https://github.com/wycocoyu/agy-context-dashboard/issues/216), [#217](https://github.com/wycocoyu/agy-context-dashboard/pull/217))**: Hardened coexistence and host i18n isolation alongside `agy-powertools`, and kept the sidebar `navBtn` stable when other plugins insert entries after the anchor.
 
 ## Install or update
 
-- **Desktop App bundle**: Extract `antigrative-dashboard-1.0.19.zip` to a standalone folder outside `~/.gemini/config/plugins/` and run `python3 manage.py install` (`python manage.py install` or `./install.ps1` on Windows, or use **Check for updates** in the panel; see [README.en.md](README.en.md)).
-- **IDE extension**: Download `antigrative-dashboard-ide-1.0.19.vsix` and choose **Install from VSIX…** in the IDE Extensions view.
+- **Desktop App bundle**: Extract `antigrative-dashboard-1.0.20.zip` to a standalone folder outside `~/.gemini/config/plugins/` and run `python3 manage.py install` (`python manage.py install` or `./install.ps1` on Windows, or use **Check for updates** in the panel; see [README.en.md](README.en.md)).
+- **IDE extension**: Download `antigrative-dashboard-ide-1.0.20.vsix` and choose **Install from VSIX…** in the IDE Extensions view.
