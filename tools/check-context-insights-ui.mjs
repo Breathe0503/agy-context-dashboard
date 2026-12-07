@@ -1229,10 +1229,13 @@ try {
   const copiedSkill = await widePage.evaluate(() => window.__copiedReport);
   assert.match(copiedSkill, /agy-handoff/);
   assert.match(copiedSkill, /ask_question/);
+  assert.match(copiedSkill, /Handoff goal: Continue/);
+  assert.match(copiedSkill, /Source session ID: /);
+  assert.match(copiedSkill, /Session link: conversation:\/\//);
   assert.match(copiedSkill, /Gemini 4 Neon/);
-  assert.match(copiedSkill, /conversation:\/\//);
   assert.match(copiedSkill, /transcript\.jsonl/);
   assert.doesNotMatch(copiedSkill, /\/Users\/mac\//, 'Handoff skill prompt must not leak raw home path');
+  assert.doesNotMatch(copiedSkill, /锚点|錨點/);
 
   sessions[cidA] = origSessionA;
   await widePage.close();

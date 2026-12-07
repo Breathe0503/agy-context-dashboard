@@ -232,23 +232,30 @@ function redactHandoffText(raw) {
     .replace(/(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|[A-Za-z]:\\Users\\[^\\\s"']+)/g, '~');
 }
 
-export function buildHandoffSkillPrompt({ conversationId = '', goal = '', model = '', locale = 'en' } = {}) {
+export function buildHandoffSkillPrompt({ conversationId = '', goal = '', model = '', taskUrl = '', locale = 'en' } = {}) {
   const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
   const pick = (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
-  const cleanGoal = redactHandoffText(String(goal || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
+  const rawGoal = redactHandoffText(String(goal || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
+  const cleanGoal = rawGoal || pick('继续', 'Continue', '繼續');
   const cleanModel = String(model || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const cleanTaskUrl = redactHandoffText(String(taskUrl || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
   const cid = typeof conversationId === 'string' && /^[0-9a-f-]{8,64}$/i.test(conversationId.trim()) ? conversationId.trim() : '';
   const parts = [
     pick(
-      '请加载并使用内置 `agy-handoff` Skill：核对实时状态并把脱敏交接单写入系统临时目录（不污染本仓 Git），输出可直接粘贴的新会话接盘引导语，并用 ask_question 弹出确认框询问是否直接发到同项目新会话（含模型选择）。',
-      'Use the bundled `agy-handoff` skill: inspect live workspace state, write a concise redacted handoff doc to the OS temp directory (without dirtying git), show a copy-ready starter prompt, and call ask_question to confirm launching a new same-project session with model selection.',
-      '請載入並使用內建 `agy-handoff` Skill：核對即時狀態並將去敏交接單寫入系統暫存目錄（不污染本倉 Git），輸出可直接貼上的新工作階段接手引導語，並用 ask_question 彈出確認框詢問是否直接送到同專案新工作階段（含模型選擇）。',
+      '请加载并使用内置 `agy-handoff` Skill：核对实时状态并把脱敏交接单写入系统临时目录（不污染本仓 Git），交接单和接盘引导语必须包含原会话 ID、会话链接与任务地址（当前工作目录、分支及关联 Issue/PR 链接），先输出可直接复制的接盘引导语，再用 ask_question 弹出确认框（含模型选择），等我点击确认后再发往同目录新会话（未点击前不要自动发送）。',
+      'Use the bundled `agy-handoff` skill: inspect live workspace state, write a concise redacted handoff doc to the OS temp directory (without dirtying git) including the source session ID, session link, and task URL/workspace (directory, branch, and any related issue/PR link), show a copy-ready starter prompt, and call ask_question with model options so I click to confirm before sending to a new same-directory session (do not launch automatically before I click).',
+      '請載入並使用內建 `agy-handoff` Skill：核對即時狀態並將去敏交接單寫入系統暫存目錄（不污染本倉 Git），交接單和接手引導語必須包含原工作階段 ID、工作階段連結與任務位址（工作目錄、分支及關聯 Issue/PR 連結），先輸出可直接複製的接手引導語，再用 ask_question 彈出確認框（含模型選擇），等我點擊確認後再送往同目錄新工作階段（未點擊前不要自動送出）。',
     ),
   ];
-  if (cleanGoal) parts.push(`${pick('交接目的', 'Handoff goal', '交接目的')}: ${cleanGoal}`);
+  parts.push(`${pick('交接目的', 'Handoff goal', '交接目的')}: ${cleanGoal}`);
   if (cleanModel) parts.push(`${pick('当前模型', 'Current model', '目前模型')}: ${cleanModel}`);
   if (cid) {
-    parts.push(`${pick('原会话锚点', 'Source session', '原工作階段錨點')}: conversation://${cid} (transcript: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl)`);
+    parts.push(`${pick('原会话 ID', 'Source session ID', '原工作階段 ID')}: ${cid}`);
+    parts.push(`${pick('会话链接', 'Session link', '工作階段連結')}: conversation://${cid}`);
+  }
+  if (cleanTaskUrl) parts.push(`${pick('任务地址', 'Task URL', '任務位址')}: ${cleanTaskUrl}`);
+  if (cid) {
+    parts.push(`${pick('对话记录', 'Transcript', '對話紀錄')}: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`);
   }
   return parts.join('\n');
 }

@@ -3012,7 +3012,7 @@ let handoffSkillTimer=null;
 function currentHandoffSkillPrompt(){
   const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
   const model=snapshot?.speed?.context?.model||snapshot?.speed?.model||'';
-  return buildHandoffSkillPrompt({conversationId:cid||'',model,locale:language.language});
+  return buildHandoffSkillPrompt({conversationId:cid||'',goal:t('handoffDefaultGoal'),model,locale:language.language});
 }
 function syncHandoffVisibility(){
   const enabled=handoffPref?handoffPref.enabled:true;

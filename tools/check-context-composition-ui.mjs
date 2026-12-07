@@ -353,23 +353,76 @@ try {
   const inlinePopText = await inlinePopover.textContent();
   assert.match(inlinePopText, /global\.md/);
   assert.match(inlinePopText, /style\.md/);
+  // Verify drilldown popover renders above Top-Layer #context-card (never occluded even over left/right columns)
+  const popTopLayer = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const pop = sr.getElementById('composition-drilldown-popover');
+    const r = pop.getBoundingClientRect();
+    const hitLeft = sr.elementFromPoint(r.left + 12, r.top + 12);
+    const hitCenter = sr.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      popoverAttr: pop.getAttribute('popover'),
+      popoverOpen: pop.matches(':popover-open'),
+      leftCoveredByPop: Boolean(hitLeft && (hitLeft === pop || pop.contains(hitLeft))),
+      centerCoveredByPop: Boolean(hitCenter && (hitCenter === pop || pop.contains(hitCenter))),
+    };
+  });
+  assert.deepEqual(popTopLayer, { popoverAttr: 'manual', popoverOpen: true, leftCoveredByPop: true, centerCoveredByPop: true }, 'drilldown popover must stack above Top-Layer context card');
+  // Verify Skills item also reveals unoccluded above #context-card
+  const skillsDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="skills"]');
+  await page.mouse.move(4, 4);
+  await inlinePopover.waitFor({ state: 'hidden' });
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await skillsDrillTarget.hover();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('composition-drilldown-popover')?.dataset.activeId === 'skills');
+  const skillsHitOk = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const pop = sr.getElementById('composition-drilldown-popover');
+    const r = pop.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    return Boolean(hit && (hit === pop || pop.contains(hit)));
+  });
+  assert.equal(skillsHitOk, true, 'skills drilldown popover must stay unoccluded above context card');
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
-  // 7c. Inline Handoff button next to Compact dispatches agy-handoff skill directly with zero modal popup (#214)
+  // 7c. Inline Handoff opens lightweight goal popover (default "继续" + custom goal), requires Send click, and omits "锚点" (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
   await handoffBtn.waitFor({ state: 'visible' });
-  const hasModal = await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-dialog')));
-  assert.equal(hasModal, false, 'intermediate handoff modal must be removed');
   await handoffBtn.click();
+  const handoffPop = page.locator('#ag-pulse-status-bar').locator('#handoff-popover');
+  await handoffPop.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => window.testHandoffPrompts.length), 0, 'opening goal popover must not dispatch before Send click');
+  const hpBox = await handoffPop.boundingBox();
+  const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
+  assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
+  // Blank input + clicking Send defaults goal to 继续
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
+  await handoffPop.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
-  const dispatchedPrompt = await page.evaluate(() => window.testHandoffPrompts[0]);
-  assert.match(dispatchedPrompt, /agy-handoff/);
-  assert.match(dispatchedPrompt, /ask_question/);
-  assert.match(dispatchedPrompt, /Gemini 4 Neon \(High\)/);
-  assert.match(dispatchedPrompt, /conversation:\/\//);
-  assert.match(dispatchedPrompt, /transcript\.jsonl/);
+  const defaultPrompt = await page.evaluate(() => window.testHandoffPrompts[0]);
+  assert.match(defaultPrompt, /agy-handoff/);
+  assert.match(defaultPrompt, /ask_question/);
+  assert.match(defaultPrompt, /交接目的: 继续/);
+  assert.match(defaultPrompt, /原会话 ID: /);
+  assert.match(defaultPrompt, /会话链接: conversation:\/\//);
+  assert.match(defaultPrompt, /任务地址/);
+  assert.match(defaultPrompt, /Gemini 4 Neon \(High\)/);
+  assert.match(defaultPrompt, /transcript\.jsonl/);
+  assert.doesNotMatch(defaultPrompt, /锚点|錨點/);
+  // Custom goal input + Enter dispatches redacted custom goal
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await handoffBtn.click();
+  await handoffPop.waitFor({ state: 'visible' });
+  const goalInput = page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input');
+  await goalInput.fill('只验证 /Users/alice/repo 发布清单 token=sk-secret1234567890');
+  await goalInput.press('Enter');
+  await handoffPop.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.testHandoffPrompts.length === 2);
+  const customPrompt = await page.evaluate(() => window.testHandoffPrompts[1]);
+  assert.match(customPrompt, /交接目的: 只验证 ~\/repo 发布清单 token=\[REDACTED\]/);
+  assert.doesNotMatch(customPrompt, /\/Users\/alice|sk-secret1234567890/);
 
   // 7d. Disabling either handoffSkill or handoff hides the inline handoff button (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
