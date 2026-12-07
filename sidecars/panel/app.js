@@ -185,7 +185,12 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
   hidden('usage-panel-view',!isUsage);
   hidden('insights-view',!isInsights);
   if(isRequests){void loadRequestLogs(false);return;}
-  if(isInsights||isSessions){if(!insightsData&&!insightsLoading)void loadInsights(false);else renderInsightsView();return;}
+  if(isInsights||isSessions){
+    if(isSessions){renderPanelLiveSessions();void refresh(false);}
+    if(!insightsData&&!insightsLoading)void loadInsights(false);
+    else renderInsightsView();
+    return;
+  }
   if(isUsage){
     $('usage-panel-view')?.setAttribute('aria-labelledby','view-models-tab');
     if(wasUsage){if(!fromUsageUi)usageDashboard?.setTab(targetUsageTab);}
@@ -2099,7 +2104,95 @@ function renderInsightsView() {
   });
 }
 
+function formatPanelLiveDuration(sec) {
+  if (typeof sec !== 'number' || !Number.isFinite(sec) || sec < 0) return '';
+  if (sec < 60) return '<1m';
+  const m = Math.floor(sec / 60), h = Math.floor(m / 60);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  if (h > 0) return `${h}h ${m % 60}m`;
+  return `${m}m`;
+}
+
+function panelLiveActivityLabel(kind) {
+  return t(kind === 'waiting' ? 'liveActWaiting' : kind === 'command' ? 'liveActCommand' : kind === 'thinking' ? 'liveActThinking' : kind === 'status' ? 'liveActStatus' : kind === 'tool' ? 'liveActTool' : 'liveActRunning');
+}
+
+function renderPanelLiveSessions() {
+  const panel = $('panel-live-sessions');
+  const listEl = $('panel-live-list');
+  if (!panel || !listEl) return;
+  const list = Array.isArray(snapshot?.runningSessions) ? snapshot.runningSessions : [];
+  if (!list.length) {
+    panel.hidden = true;
+    delete listEl.dataset.signature;
+    return;
+  }
+  panel.hidden = false;
+  const blockerCount = list.filter(s => Boolean(s.waitingBlocker)).length;
+  const baseCount = t('liveSessionsCount', { n: list.length });
+  text('panel-live-count', blockerCount > 0 ? `${baseCount} · ${t('liveSessionsBlocked', { n: blockerCount })}` : baseCount);
+  const curCid = String(activeConversationId() || snapshot?.speed?.conversationId || '').toLowerCase();
+  const sig = JSON.stringify([list, curCid, language.language]);
+  if (listEl.dataset.signature === sig) return;
+  listEl.dataset.signature = sig;
+  listEl.replaceChildren(...list.map(s => {
+    const isCur = Boolean(curCid && String(s.id || '').toLowerCase() === curCid);
+    const item = document.createElement('div');
+    item.className = `panel-live-item${isCur ? ' is-current' : ''}${s.waitingBlocker ? ' is-blocker' : ''}`;
+    item.dataset.liveSessionId = s.id;
+    item.setAttribute('role', 'button');
+    item.tabIndex = 0;
+    if (isCur) { item.dataset.current = 'true'; item.setAttribute('aria-current', 'true'); }
+    const top = document.createElement('div'); top.className = 'panel-live-top';
+    const dot = document.createElement('span'); dot.className = s.waitingBlocker ? 'panel-live-dot is-blocker' : 'panel-live-dot'; dot.setAttribute('aria-hidden', 'true');
+    const name = Object.assign(document.createElement('span'), { className: 'panel-live-name', textContent: s.title });
+    top.append(dot, name);
+    if (isCur) top.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
+    const durText = formatPanelLiveDuration(s.durationSec);
+    if (durText) top.append(Object.assign(document.createElement('span'), { className: 'panel-live-dur', textContent: durText }));
+    item.append(top);
+    const actRow = document.createElement('div'); actRow.className = 'panel-live-act';
+    actRow.append(Object.assign(document.createElement('span'), { className: 'panel-live-verb', textContent: panelLiveActivityLabel(s.activity?.kind) }));
+    if (s.activity?.detail) actRow.append(Object.assign(document.createElement('span'), { className: 'panel-live-detail', textContent: `· ${s.activity.detail}` }));
+    item.append(actRow);
+    if (s.waitingBlocker) {
+      const blk = document.createElement('div'); blk.className = 'panel-live-blocker';
+      blk.append(Object.assign(document.createElement('span'), { className: 'panel-live-blocker-tag', textContent: t(s.waitingBlocker.kind === 'approval' ? 'liveBlockerApproval' : 'liveBlockerQuestion') }));
+      if (s.waitingBlocker.detail) blk.append(Object.assign(document.createElement('span'), { className: 'panel-live-blocker-text', textContent: s.waitingBlocker.detail }));
+      item.append(blk);
+    }
+    if (s.stepProgress && s.stepProgress.total > 0) {
+      const bar = document.createElement('div'); bar.className = 'panel-live-step';
+      bar.append(
+        Object.assign(document.createElement('span'), { className: 'panel-live-step-tag', textContent: t('liveSessionsStep', { done: s.stepProgress.done, total: s.stepProgress.total }) }),
+        Object.assign(document.createElement('span'), { className: 'panel-live-step-text', textContent: s.stepProgress.current || '' }),
+      );
+      item.append(bar);
+    }
+    const foot = document.createElement('div'); foot.className = 'panel-live-foot';
+    const metrics = document.createElement('span'); metrics.className = 'panel-live-metrics';
+    const parts = [];
+    if (typeof s.tps === 'number') parts.push(`${s.tps} t/s`);
+    if (typeof s.contextPercent === 'number') parts.push(`${s.contextPercent}%`);
+    metrics.append(document.createTextNode(parts.join(' · ') || (s.stepCount ? `${s.stepCount} steps` : '')));
+    if (typeof s.contextPercent === 'number') {
+      const mc = document.createElement('span'); mc.className = 'panel-live-ctx';
+      const mf = document.createElement('i'); mf.style.width = `${Math.max(4, Math.min(100, s.contextPercent))}%`;
+      mc.append(mf); metrics.append(mc);
+    }
+    const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›` });
+    const openDetail = () => { setInspectedConversation(s.id); showCard('context'); showPanelView('session'); };
+    detBtn.addEventListener('click', e => { e.stopPropagation(); openDetail(); });
+    foot.append(metrics, detBtn);
+    item.append(foot);
+    item.addEventListener('click', openDetail);
+    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(); } });
+    return item;
+  }));
+}
+
 function renderSessionsList() {
+  renderPanelLiveSessions();
   if (!insightsData) return;
   // Sessions list
   const sessions = Array.isArray(insightsData.sessions) ? insightsData.sessions : [];
@@ -2113,6 +2206,7 @@ function renderSessionsList() {
   const activeSessFootId = (document.activeElement?.id === 'insights-sessions-more' || document.activeElement?.id === 'insights-sessions-less')
     ? document.activeElement.id
     : null;
+  const curCid = String(activeConversationId() || snapshot?.speed?.conversationId || '').toLowerCase();
   if (sessList) {
     if (!sessions.length) {
       sessList.replaceChildren(Object.assign(document.createElement('div'), {
@@ -2123,12 +2217,17 @@ function renderSessionsList() {
     } else {
       const visibleLimit = Math.min(sessions.length, Math.max(INSIGHTS_SESSIONS_STEP, insightsSessionsLimit));
       sessList.replaceChildren(...sessions.slice(0, visibleLimit).map(s => {
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'session-row';
+        const isCur = Boolean(curCid && String(s.id || '').toLowerCase() === curCid);
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = isCur ? 'session-row is-current' : 'session-row';
+        if (isCur) { btn.dataset.current = 'true'; btn.setAttribute('aria-current', 'true'); }
         const top = document.createElement('div'); top.className = 'session-row-top';
+        const titleWrap = document.createElement('span'); titleWrap.className = 'session-row-title-wrap';
         const title = Object.assign(document.createElement('span'), { className: 'session-row-title', textContent: s.title });
+        titleWrap.append(title);
+        if (isCur) titleWrap.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
         const costTag = s.estimatedCostUsd !== null ? formatUsd(s.estimatedCostUsd) : '—';
         const badge = Object.assign(document.createElement('span'), { className: 'audit-badge', textContent: `${compact(s.totalTokens)} · ${costTag}` });
-        top.append(title, badge);
+        top.append(titleWrap, badge);
         const meta = document.createElement('div'); meta.className = 'session-row-meta';
         meta.append(
           Object.assign(document.createElement('span'), { textContent: [s.project, s.model, s.archived ? t('insightsArchived') : s.status].filter(Boolean).join(' · ') }),
@@ -2220,6 +2319,7 @@ function render() {
   const groups = language.entitledQuotaGroups(snapshot.groups), speed = snapshot.speed, composerModel = snapshot.composerModel || null;
   renderAccountCredits(snapshot.accountCredits || null);
   hidden('strip-session-reset', !inspectedConversationId);
+  if (panelView === 'sessions') renderPanelLiveSessions();
   const modelSig = `${composerModel || ''}\n${speed?.model || ''}`;
   if (lastModelSig === null) lastModelSig = modelSig;
   else if (modelSig !== lastModelSig) { lastModelSig = modelSig; selectedGroup = null; }
@@ -2947,6 +3047,7 @@ function refresh(force = false, {usageSync=false}={}) {
     if (force) params.set('force','1');
     if (needContextDetail) { params.set('contextDetail','1'); lastContextDetailAt = Date.now(); }
     if (usageSync) params.set('usageSync','1');
+    if (panelView === 'sessions') params.set('includeLiveSessions','1');
     if (didSyncUsageScope || localGet('ag-pulse-usage-scope')) params.set('usageScope', usageScope.scope);
     const response = await transportFetch(`/api/metrics?${params}`,{cache:'no-store'});
     if (!response.ok) throw new Error(t('panelUnavailable'));
