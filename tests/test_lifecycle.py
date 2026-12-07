@@ -447,6 +447,7 @@ class LifecycleTests(unittest.TestCase):
         skill_dir = self.plugin / 'skills' / 'agy-dashboard-help'
         skill = (skill_dir / 'SKILL.md').read_text(encoding='utf-8')
         self.assertTrue(skill.startswith('---\nname: agy-dashboard-help\n'))
+        self.assertTrue((self.plugin / 'compat' / 'dashboard-cli.mjs').is_file())
         for name in re.findall(r'`(references/[\w-]+\.md)`', skill):
             self.assertTrue((skill_dir / name).is_file(), name)
 

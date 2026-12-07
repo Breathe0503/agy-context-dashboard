@@ -1,15 +1,21 @@
 # Feature map
 
-Source of truth is the repository: https://github.com/wycocoyu/agy-context-dashboard (`README.en.md`, `docs/FEATURES.md`, `docs/USAGE.md`, `docs/CLI.md`, `COMPATIBILITY.md`). Open the relevant doc when the user asks for detail. Do not state a feature that is not in these files.
+Official repository and docs: https://github.com/wycocoyu/agy-context-dashboard
+- Overview: https://github.com/wycocoyu/agy-context-dashboard/blob/main/README.en.md
+- Features: https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/FEATURES.md
+- Usage & analytics: https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/USAGE.md
+- CLI status line: https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/CLI.md
+- Compatibility: https://github.com/wycocoyu/agy-context-dashboard/blob/main/COMPATIBILITY.md
+- Install & updates: https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/AGENT_INSTALL.md and https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/UPDATES.md
 
-- **Status bar** in the Antigravity desktop composer: token speed (TPS), cache hit rate, quota and context window. Placement `inline`, `footer` or `topbar`; style `pill` or `classic`.
-- **Quota**: remaining account quota from the host (five-hour and weekly windows, reset time, sibling groups). Not estimated from text length.
-- **Context breakdown**: how the context window is used, by category, as a list or bar.
-- **Token usage**: local ledger with daily and weekly activity, charts by model and a request log. See `docs/USAGE.md`.
-- **Live Running Sessions**: shows active conversations and background work.
-- **Handoff to New Session (Beta)**: starts a fresh same-directory conversation; the `agy-handoff` skill is optional and off by default.
-- **Languages**: English, Simplified Chinese, Traditional Chinese; optional Chinese host UI.
-- **Surfaces**: desktop App, the `agy` CLI status line (`docs/CLI.md`) and the standalone Antigravity IDE (`ide/README.md`). The official extension inside plain VS Code is not supported yet.
-- **Privacy**: collection talks to loopback endpoints only and does not upload metrics.
+Do not claim a capability that is not listed below or verified in the repository docs.
 
-For install and update steps point to `docs/AGENT_INSTALL.md` and `docs/UPDATES.md`.
+- **Status bar** in the Antigravity desktop composer: token speed (TPS / TTFT), cache hit rate, account quota, and context window. Supports `inline`, `footer`, or `topbar` placement, `pill` or `classic` style, custom chip order/visibility, and 9 customizable color slots.
+- **Quota**: real remaining account quota from host APIs (5-hour and weekly windows, reset countdown, sibling model groups, depletion-pace forecast). Not estimated from text length.
+- **Context breakdown**: 8-category context composition (`Bar`, `List`, or `Map` view), compression count, and dual `20K` static config budget tracking.
+- **Token usage & Insights**: local ledger with daily/weekly activity heatmaps, per-model cost/token charts, per-request log table, session audit, and cross-session Insights.
+- **Live Running Sessions**: floating indicator for active conversations, subagents/Swarm workers, and waiting blockers.
+- **Handoff to New Session (Beta)**: starts a fresh same-directory/same-worktree conversation via native host RPCs; the companion `agy-handoff` skill is optional and off by default.
+- **Languages**: English, Simplified Chinese, and Traditional Chinese, plus optional non-invasive Simplified Chinese host UI localization (never patches `app.asar`).
+- **Surfaces**: Antigravity desktop App, `agy` CLI status line, and standalone Antigravity IDE (`ide/README.md`). Plain VS Code is not supported.
+- **Privacy**: communicates only with local loopback endpoints and stores numeric summaries locally without uploading prompts or credentials.

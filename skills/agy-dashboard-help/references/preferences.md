@@ -1,53 +1,70 @@
 # Changing preferences
 
-Preferences live in a small JSON file named `preferences.json`:
+Use the bundled runtime CLI under `<pluginRoot>/compat/dashboard-cli.mjs` (two directories above `SKILL.md`). It works from any installed plugin without a source checkout, validates every key through `PreferencesStore.set()`, bumps `revision` so the running sidecar hot-syncs the inline bar and sidebar panel within seconds (no Antigravity restart needed), and automatically toggles `skills/agy-handoff/SKILL.md` when `handoffSkill` changes.
 
-| OS | Desktop App / CLI |
-| --- | --- |
-| Linux | `${XDG_DATA_HOME:-~/.local/share}/AntigravityPulse/preferences.json` |
-| macOS | `~/Library/Application Support/AntigravityPulse/preferences.json` |
-| Windows | `%LOCALAPPDATA%\AntigravityPulse\preferences.json` |
+```bash
+node "<pluginRoot>/compat/dashboard-cli.mjs" prefs get
+node "<pluginRoot>/compat/dashboard-cli.mjs" prefs set '{"language":"zh-CN"}'
+```
 
-The standalone IDE keeps its own copy in its own data directory. Ask which surface the user means if it is not clear.
+On Windows PowerShell or for multi-key JSON payloads, pipe JSON via stdin to avoid shell quoting issues:
 
-## How to change a setting
+```bash
+printf '%s' '{"barPlacement":"topbar","barHidden":["speed"]}' | node "<pluginRoot>/compat/dashboard-cli.mjs" prefs set -
+```
 
-1. Read the file. If it does not exist, the plugin is using defaults.
-2. Change only the requested key and keep every other key, including `schema` and `revision`. Write valid JSON.
-3. The dashboard Settings dialog is the supported way to see a change live. After a file edit, tell the user to reopen the dashboard or restart Antigravity if the change does not appear.
-4. Invalid values are rejected by the plugin, so use only the values below.
+If `node` is not in `PATH`, use the runtime command configured in `<pluginRoot>/sidecars/panel/sidecar.json`.
+
+## Workflow
+
+1. Read current preferences with `prefs get` if you need context before changing a setting.
+2. Tell the user which keys and values you will update, then call `prefs set` with only those keys.
+3. Confirm the returned JSON. If the UI has not refreshed after a few seconds, tell the user to reopen the dashboard panel.
+4. Never hand-edit `preferences.json` unless `prefs get` reports the file is corrupted and the user asks to repair it.
+
+The standalone IDE extension stores its own copy in its own data directory; ask which surface the user means if unclear.
 
 ## Keys and allowed values
 
 | Key | Values | Meaning |
 | --- | --- | --- |
 | `language` | `"en"`, `"zh-CN"`, `"zh-TW"` | Dashboard language |
-| `hostUiLocalization` | `true`, `false` | Simplified Chinese for the host UI |
-| `barPlacement` | `"inline"`, `"footer"`, `"topbar"` | Where the bar sits |
-| `barVisualStyle` | `"pill"`, `"classic"` | Bar look |
-| `stripMode` | `"full"`, `"minimal"` | Full or minimal strip |
+| `hostUiLocalization` | `true`, `false` | Simplified Chinese overlay for the host UI |
+| `barPlacement` | `"inline"`, `"footer"`, `"topbar"` | Status bar position |
+| `barVisualStyle` | `"pill"`, `"classic"` | Status bar visual style |
+| `stripMode` | `"full"`, `"minimal"` | Full or minimal inline strip |
 | `speedStyle` | `"minimal"`, `"bolt"` | Speed card style |
-| `quotaDisplay` | `"both"`, `"auto"`, `"compact"`, `"weekly"` | Which quota windows show |
-| `quotaFetch` | `true`, `false` | `false` stops the quota requests to the host |
+| `quotaDisplay` | `"both"`, `"auto"`, `"compact"`, `"weekly"` | Quota windows shown on bar |
+| `quotaFetch` | `true`, `false` | `false` stops host quota requests |
 | `quotaForecast` | `true`, `false` | Depletion-pace forecast badge |
-| `themeMode` | `"auto"`, `"light"`, `"dark"` | Theme |
+| `themeMode` | `"auto"`, `"light"`, `"dark"` | Dashboard theme |
 | `contextChipMode` | `"rounds"`, `"label"`, `"compact"` | Context chip text |
 | `cacheChipMode` | `"both"`, `"tokens"`, `"hit"` | Cache chip text |
+| `inlineCacheHit` | `true`, `false` | Legacy boolean synced with `cacheChipMode` |
+| `cacheHitTone` | `"accent"`, `"semantic"` | High cache-hit color tone |
+| `cacheHitTiers` | `true`, `false` | Tiered cache-hit coloring |
+| `usageScope` | `"local"`, `"account"` | Token usage aggregation scope |
+| `autoRelaunchDebug` | `true`, `false` | Auto-relaunch host when debug port is off |
 | `liveSessions` | `true`, `false` | Live Running Sessions chip |
-| `turnFooter` | `true`, `false` | Per-turn reply footer |
+| `turnFooter` | `true`, `false` | Per-turn reply telemetry footer |
 | `sidebarDashboard` | `true`, `false` | Sidebar dashboard entry |
 | `thinkingStatus` | `true`, `false` | Thinking status animation |
-| `thinkingLoader` | `"matrix"`, `"music"`, `"bird"`, `"fish"`, `"ascii"`, `"dots"` | Animation style |
-| `activityMiniGame` | `"off"`, `"snake"`, `"blocks"`, `"random"` | Heatmap mini-game |
+| `thinkingLoader` | `"matrix"`, `"music"`, `"bird"`, `"fish"`, `"ascii"`, `"dots"` | Thinking animation style |
+| `activityMiniGame` | `"off"`, `"snake"`, `"blocks"`, `"random"` | Sidebar heatmap mini-game |
 | `handoff` | `true`, `false` | Handoff to New Session (Beta) button |
 | `handoffSkill` | `true`, `false` | Bundled `agy-handoff` skill |
 
-`barOrder` and `barHidden` take lists of `speed`, `cache`, `quota`, `context`. `barOrder` must list all four once; `barHidden` must leave at least one visible. `barColors` is an object of `#rgb` / `#rrggbb` values. For these three, point the user to the Settings dialog instead of editing the file.
+## Bar layout and custom colors
+
+- `barOrder`: array listing all four chips (`"speed"`, `"cache"`, `"quota"`, `"context"`) exactly once.
+- `barHidden`: array of 0 to 3 chips from `"speed"`, `"cache"`, `"quota"`, `"context"` (at least one chip must remain visible).
+- `barColors`: object mapping any of the 9 color slots (`speed`, `token`, `quota`, `context`, `cacheHit`, `cacheHitHigh`, `cacheHitMid`, `cacheHitLow`, `cacheHitCold`) to `#rgb` or `#rrggbb` hex values, or `null` to clear a single slot. Partial objects passed to `prefs set` merge with existing custom colors; pass `{"barColors":{}}` to reset all custom colors.
 
 ## Examples
 
-- "Switch to Chinese": set `"language": "zh-CN"`.
-- "Put the bar in the top bar": set `"barPlacement": "topbar"`.
-- "Stop fetching quota": set `"quotaFetch": false`.
+- Switch to Chinese: `{"language":"zh-CN"}`
+- Minimal top bar showing only context and cache with custom colors: `{"barPlacement":"topbar","barHidden":["speed","quota"],"barColors":{"context":"#a855f7","cacheHit":"#00d4ff"}}`
+- Reorder chips: `{"barOrder":["context","cache","quota","speed"]}`
+- Reset custom colors: `{"barColors":{}}`
 
-The CLI status line language and display flags are set at install time (`manage.py install-cli --language ... --hide-claude --show-model`); see `docs/CLI.md`. Do not run that without the user's confirmation.
+CLI status line language and display flags are set at install time (`manage.py install-cli --language ... --hide-claude --show-model`); see `https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/CLI.md`. Do not run `install-cli` without user confirmation.
