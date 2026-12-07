@@ -355,6 +355,11 @@ test('strict exclusion guards protect code, monaco, terminals, chat prose, file 
   const effortBtn = make('button', { 'data-effort': 'high' }, 'General');
   const pulseWidget = make('div', { 'data-pulse-widget': 'true', 'aria-label': 'Settings' }, 'Overview');
   const pulseBar = make('div', { id: 'ag-pulse-status-bar', 'aria-label': 'Refresh' }, 'Settings');
+  const ptRoot = make('span', { 'data-agy-powertools-root': 'management', 'aria-label': 'Settings' });
+  const ptLink = make('a', { href: '/powertools' }, 'Settings');
+  ptRoot.append(ptLink);
+  const ptPage = make('div', { 'data-agy-management-page': 'true' }, 'Overview');
+  const noTranslate = make('div', { translate: 'no', title: 'Settings' }, 'New Conversation');
   const editorInput = make('div', { contenteditable: 'true', 'aria-label': 'Message input', placeholder: 'Ask anything, @ to mention, / for actions' }, 'Settings');
   const pastedInsideEditor = make('span', { title: 'Settings' }, 'Files');
   editorInput.append(pastedInsideEditor);
@@ -366,7 +371,7 @@ test('strict exclusion guards protect code, monaco, terminals, chat prose, file 
   dom.doc.body.append(
     safeNav, safeCancelTask, cancelGuardBtn, sidebarRow,
     codeBlock, monaco, xterm, chatProse, userBubble, filePill, fileTitle, breadcrumb,
-    modelBtn, effortBtn, pulseWidget, pulseBar, editorInput, searchInput, textarea,
+    modelBtn, effortBtn, pulseWidget, pulseBar, ptRoot, ptPage, noTranslate, editorInput, searchInput, textarea,
     teamworkFrame, pathSpan
   );
 
@@ -412,6 +417,11 @@ test('strict exclusion guards protect code, monaco, terminals, chat prose, file 
   assert.equal(pulseWidget.getAttribute('aria-label'), 'Settings');
   assert.equal(pulseBar.textContent, 'Settings');
   assert.equal(pulseBar.getAttribute('aria-label'), 'Refresh');
+  assert.equal(ptLink.textContent, 'Settings', 'agy-powertools root subtree must remain untouched');
+  assert.equal(ptRoot.getAttribute('aria-label'), 'Settings');
+  assert.equal(ptPage.textContent, 'Overview', 'agy-powertools management page must remain untouched');
+  assert.equal(noTranslate.textContent, 'New Conversation', 'translate="no" nodes must remain untouched');
+  assert.equal(noTranslate.getAttribute('title'), 'Settings');
   assert.equal(editorInput.childNodes[0].nodeValue, 'Settings', 'Contenteditable text untouched');
   assert.equal(pastedInsideEditor.getAttribute('title'), 'Settings', 'Descendants inside contenteditable untouched');
   assert.equal(pastedInsideEditor.textContent, 'Files');
