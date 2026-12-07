@@ -121,13 +121,18 @@ try {
   await s.locator('[data-card=context]').click();
   await s.locator('#pill-style-tip').waitFor({ state: 'visible' });
   await page.mouse.move(4, 4);
-  await page.waitForFunction(() => {
-    const bar = document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('.bar');
-    return bar && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  const expandedBar = await s.locator('.bar').evaluate(el => {
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundColor, borderTop: cs.borderTopWidth, shadow: cs.boxShadow };
   });
-  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
-  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).boxShadow), 'none');
-  await s.locator('#pill-style-tip-btn').click();
+  assert.notEqual(expandedBar.bg, 'rgba(0, 0, 0, 0)');
+  assert.equal(expandedBar.borderTop, '0px');
+  assert.equal(expandedBar.shadow, 'none');
+  if (!(await s.locator('#pill-style-tip-btn').isVisible())) {
+    await s.locator('[data-card=context]').click();
+    await s.locator('#pill-style-tip-btn').waitFor({ state: 'visible' });
+  }
+  await s.locator('#pill-style-tip-btn').evaluate(el => el.click());
   await s.locator('#pulse-settings-dialog').waitFor({ state: 'visible' });
   assert.equal(await s.locator('[data-setting-key="barVisualStyle"]').getAttribute('data-highlighted'), 'true');
   assert.equal(await s.locator('#pill-style-tip').isVisible(), false);

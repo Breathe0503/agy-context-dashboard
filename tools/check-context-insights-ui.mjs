@@ -710,7 +710,8 @@ try {
   const rangeTrigger = page.locator('#usage-embed #range-preset');
   await rangeTrigger.scrollIntoViewIfNeeded();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await rangeTrigger.click();
+  await rangeTrigger.evaluate(el => el.click());
+  await page.waitForFunction(() => document.querySelector('#usage-embed > div')?.shadowRoot?.getElementById('range-menu')?.matches(':popover-open') === true);
   assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), true);
   await page.locator('#view-session-tab').evaluate(e => e.click());
   assert.equal(await rangeMenu.evaluate(e => e.matches(':popover-open')), false, 'Leaving usage dismisses its top-layer menu');

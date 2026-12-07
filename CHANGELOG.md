@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.21 — 2026-12-06
+
+- **macOS UI release regression stabilization (`tools/check-bar-customize-ui.mjs`, `tools/check-context-insights-ui.mjs`)**: Eliminated two macOS runner timing races during headless Chromium panel UI verification (hover-leave auto-close before `#pill-style-tip-btn` click and extra scroll-dismiss on `#range-preset` click).
+- **Includes the unpublished 1.0.20 release**: Handoff to New Session (Beta) with native RPC launch, 2-level model picker, opt-in `agy-handoff` skill, borderless pill bar & rounds preservation, Top-Layer drilldown list fixes, and `agy-powertools` / sidebar stability (`#214`, `#216`, `#217`). The `v1.0.20` tag did not produce a public release because macOS UI verification hit the two test timing races above.
+
 ## 1.0.20 — 2026-12-06
 
 - **Handoff to New Session (Beta) with native RPC launch, 2-level cascading model picker & opt-in `agy-handoff` skill (`sidecars/panel/{handoff.mjs,client.mjs,main.mjs,format.mjs,app.js,index.html,styles.css}`, `compat/{inline-widget.cjs,host-settings.cjs,preferences.mjs,runtime-ui.mjs,theme.cjs,i18n.cjs}`, `ide/main.mjs`, `manage.py`, `skills/agy-handoff/SKILL.md`, [#214](https://github.com/wycocoyu/agy-context-dashboard/issues/214))**: Added a `Handoff (Beta)` trigger beside `Compact` and a non-blocking `80%` context waterline bubble (with refreshed amber warning palette) that opens a lightweight Top-Layer goal & native-style 2-level cascading model/thinking-effort selector; launches a fresh same-directory/same-worktree session directly via Antigravity Connect RPCs (`CreateConversation` with `StartCascade` fallback) without touching the current composer, sends a structured 4-section redacted takeover prompt with bounded `transcript.jsonl` / `transcript_full.jsonl` instructions, routes `Open session` straight to the inner sidebar `<a href="/c/<id>">` SPA anchor, and ships the upgraded `mattpocock/skills/handoff`-inspired `agy-handoff` skill disabled by default (`SKILL.md.disabled`, 0 unsolicited skill tokens on install) with an independent Settings toggle.
