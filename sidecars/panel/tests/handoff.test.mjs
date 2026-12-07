@@ -125,12 +125,12 @@ test('spawnHandoffConversation creates same-project/same-worktree conversation v
   assert.equal(createCall.body.environmentId, 'env-wt-9');
   assert.equal(createCall.body.model, 'MODEL_PLACEHOLDER_M427');
   const promptText = createCall.body.prompt[0].text;
-  assert.match(promptText, /agy-handoff/);
-  assert.match(promptText, /交接目的: 继续验证 ~\/secret\.env token=\[REDACTED\]/);
-  assert.match(promptText, new RegExp(`原会话 ID: ${SOURCE_CID}`));
-  assert.match(promptText, new RegExp(`会话链接: conversation://${SOURCE_CID}`));
-  assert.match(promptText, /任务地址: ~\/Code\/antigrative-dashboard \(branch: dev, repo: wycocoyu\/agy-context-dashboard\)/);
-  assert.match(promptText, new RegExp(`对话记录: ~/.gemini/antigravity/brain/${SOURCE_CID}/.system_generated/logs/transcript.jsonl`));
+  assert.match(promptText, /\[会话移交 · agy-handoff\]\n\n交接目的：继续验证 ~\/secret\.env token=\[REDACTED\]\n\n接手要求：/);
+  assert.match(promptText, /\n\n上下文信息：\n/);
+  assert.match(promptText, new RegExp(`- 原会话 ID：${SOURCE_CID}`));
+  assert.match(promptText, new RegExp(`- 会话链接：conversation://${SOURCE_CID}`));
+  assert.match(promptText, /- 任务地址：~\/Code\/antigrative-dashboard \(branch: dev, repo: wycocoyu\/agy-context-dashboard\)/);
+  assert.match(promptText, new RegExp(`- 对话记录：~/.gemini/antigravity/brain/${SOURCE_CID}/.system_generated/logs/transcript.jsonl`));
   assert.doesNotMatch(promptText, /锚点|錨點|\/Users\/alice|sk-secret1234567890/);
 });
 
@@ -191,7 +191,7 @@ test('spawnHandoffConversation falls back to agy-spawn RPCs (StartCascade + Send
   const sendCall = calls.find(c => c.method === 'SendUserCascadeMessage');
   assert.equal(sendCall.body.cascadeId, NEW_CID);
   assert.equal(sendCall.body.cascadeConfig.plannerConfig.planModel, 'MODEL_PLACEHOLDER_M535');
-  assert.match(sendCall.body.items[0].text, /交接目的: 继续/);
+  assert.match(sendCall.body.items[0].text, /交接目的：继续/);
 });
 
 test('formatTaskAddress, buildIncomingHandoffPrompt, and resolveModelSelection cover defaults and edge inputs', () => {
@@ -200,9 +200,10 @@ test('formatTaskAddress, buildIncomingHandoffPrompt, and resolveModelSelection c
     '~/app (branch: feat/x, repo: org/app)',
   );
   const enPrompt = buildIncomingHandoffPrompt({ sourceConversationId: SOURCE_CID, goal: '', taskAddress: '~/app', locale: 'en' });
-  assert.match(enPrompt, /Handoff goal: Continue/);
-  assert.match(enPrompt, new RegExp(`Source session ID: ${SOURCE_CID}`));
-  assert.match(enPrompt, /Task address: ~\/app/);
+  assert.match(enPrompt, /\[Session Handoff · agy-handoff\]\n\nHandoff goal: Continue\n\nTakeover steps:/);
+  assert.match(enPrompt, /\n\nContext info:\n/);
+  assert.match(enPrompt, new RegExp(`- Source session ID: ${SOURCE_CID}`));
+  assert.match(enPrompt, /- Task address: ~\/app/);
   assert.doesNotMatch(enPrompt, /anchor/i);
   assert.deepEqual(resolveModelSelection('carbon high', [{ id: 'MODEL_PLACEHOLDER_M427', label: 'Gemini 4 Carbon (High)' }]), {
     id: 'MODEL_PLACEHOLDER_M427',

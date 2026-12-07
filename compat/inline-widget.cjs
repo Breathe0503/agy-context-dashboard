@@ -1333,15 +1333,27 @@ module.exports = function installAgPulseInlineWidget() {
     return `${m}m`;
   };
   const liveActivityLabel=kind=>t(kind==='waiting'?'liveActWaiting':kind==='command'?'liveActCommand':kind==='thinking'?'liveActThinking':kind==='status'?'liveActStatus':kind==='tool'?'liveActTool':'liveActRunning');
+  function findConversationAnchor(cid){
+    if(!cid)return null;
+    const lower=String(cid).toLowerCase();
+    const directLink=document.querySelector(`a[href*="/c/${lower}"],a[href*="/c/${cid}"]`);
+    if(directLink&&typeof directLink.click==='function')return directLink;
+    for(const row of document.querySelectorAll('[data-testid="conversation-row-sidebar"]')){
+      const attrId=row.getAttribute('data-cascade-id');
+      const found=attrId&&GUID.test(attrId)?attrId.toLowerCase():fiberCascadeId(row,null);
+      if(found&&found.toLowerCase()===lower){
+        const innerLink=row.querySelector('a[href]');
+        if(innerLink&&typeof innerLink.click==='function')return innerLink;
+        if(typeof row.click==='function')return row;
+      }
+    }
+    return null;
+  }
   function navigateToConversation(cid){
     if(!cid)return false;
     const lower=String(cid).toLowerCase();
-    const directLink=document.querySelector(`a[href*="/c/${lower}"],a[href*="/c/${cid}"]`);
-    if(directLink&&typeof directLink.click==='function'){directLink.click();return true;}
-    for(const row of document.querySelectorAll('[data-testid="conversation-row-sidebar"]')){
-      const found=fiberCascadeId(row,row);
-      if(found&&found.toLowerCase()===lower&&typeof row.click==='function'){row.click();return true;}
-    }
+    const anchor=findConversationAnchor(cid);
+    if(anchor){anchor.click();return true;}
     return Boolean(hostSettings?.openDashboardForConversation?.(lower));
   }
   function openSessionDetail(cid){
@@ -4116,14 +4128,20 @@ module.exports = function installAgPulseInlineWidget() {
   function openSpawnedConversation(){
     const cid=handoffLastResult?.conversationId;
     if(!cid)return;
+    const lower=String(cid).toLowerCase();
     closeHandoffPopover();
-    const sidebarLink=document.querySelector(`a[href*="${cid}"],[data-conversation-id="${cid}"],[data-cascade-id="${cid}"]`);
-    if(sidebarLink&&typeof sidebarLink.click==='function'){
-      sidebarLink.click();
+    hide({force:true});
+    const anchor=findConversationAnchor(cid);
+    if(anchor){
+      anchor.click();
       return;
     }
     if(/\/c\/[0-9a-f-]{36}/i.test(location.pathname)){
-      location.assign(location.pathname.replace(/\/c\/[0-9a-f-]{36}/i,`/c/${cid}`));
+      location.assign(location.pathname.replace(/\/c\/[0-9a-f-]{36}/i,`/c/${lower}`)+(location.search||''));
+      return;
+    }
+    if(location.pathname==='/'||location.pathname===''){
+      location.assign(`/c/${lower}`+(location.search||''));
       return;
     }
     void copyTextHelper(`conversation://${cid}`);
@@ -4219,19 +4237,31 @@ module.exports = function installAgPulseInlineWidget() {
   function buildInlineHandoffSkillPrompt(goal=''){
     const isTw=language.language==='zh-TW',isZh=language.language==='zh-CN'||isTw;
     const pick=(cn,en,tw)=>isTw&&tw?tw:(isZh?cn:en);
+    const sep=isZh?'：':': ';
     const rawGoal=redactInlineHandoffText(String(goal||'').replace(/[\r\n]+/g,' ').trim()).slice(0,320);
     const cleanGoal=rawGoal||pick('继续','Continue','繼續');
     const cid=conversationId()||data?.speed?.conversationId||'';
     const model=String(data?.speed?.context?.model||data?.speed?.model||currentComposerModel()||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
-    const parts=[pick('请加载并使用内置 `agy-handoff` Skill 承接上一会话继续工作：先核对当前目录的实时 Git 与文件状态，并按需抽读原会话对话记录中的最近摘要或尾部几轮以恢复已定决策与未完成事项，不要重复已完成的工作，随后直接围绕下面的交接目的推进。','Use the bundled `agy-handoff` skill in incoming takeover mode: inspect live git and workspace state first, read bounded context from the source session transcript (latest context summary or recent turns) to recover settled decisions and open items without repeating completed work, and proceed directly with the handoff goal below.','請載入並使用內建 `agy-handoff` Skill 承接上一個工作階段繼續工作：先核對目前目錄的即時 Git 與檔案狀態，並按需抽讀原工作階段對話紀錄中的最近摘要或尾部幾輪以恢復已定決策與未完成事項，不要重複已完成的工作，隨後直接圍繞下面的交接目的推進。')];
-    parts.push(`${pick('交接目的','Handoff goal','交接目的')}: ${cleanGoal}`);
-    if(model)parts.push(`${pick('当前模型','Current model','目前模型')}: ${model}`);
+    const blocks=[
+      pick('[会话移交 · agy-handoff]','[Session Handoff · agy-handoff]','[工作階段移交 · agy-handoff]'),
+      `${pick('交接目的','Handoff goal','交接目的')}${sep}${cleanGoal}`,
+      [
+        `${pick('接手要求','Takeover steps','接手要求')}${isZh?'：':':'}`,
+        `- ${pick('加载内置 agy-handoff Skill 承接上一会话','Use the bundled agy-handoff skill in incoming takeover mode','載入內建 agy-handoff Skill 承接上一個工作階段')}`,
+        `- ${pick('先核对当前目录的实时 Git 与文件状态','Inspect live git and workspace state first','先核對目前目錄的即時 Git 與檔案狀態')}`,
+        `- ${pick('按需抽读原会话对话记录的最近摘要或尾部几轮，恢复已定决策与未完成事项，不重复已完成工作','Read bounded context from the source transcript (latest summary or recent turns) to recover settled decisions and open items without repeating completed work','按需抽讀原工作階段對話紀錄的最近摘要或尾部幾輪，恢復已定決策與未完成事項，不重複已完成工作')}`,
+        `- ${pick('随后直接围绕交接目的继续推进','Proceed directly with the handoff goal above','隨後直接圍繞交接目的繼續推進')}`,
+      ].join('\n'),
+    ];
+    const meta=[];
+    if(model)meta.push(`- ${pick('当前模型','Current model','目前模型')}${sep}${model}`);
     if(cid){
-      parts.push(`${pick('原会话 ID','Source session ID','原工作階段 ID')}: ${cid}`);
-      parts.push(`${pick('会话链接','Session link','工作階段連結')}: conversation://${cid}`);
-      parts.push(`${pick('对话记录','Transcript','對話紀錄')}: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`);
+      meta.push(`- ${pick('原会话 ID','Source session ID','原工作階段 ID')}${sep}${cid}`);
+      meta.push(`- ${pick('会话链接','Session link','工作階段連結')}${sep}conversation://${cid}`);
+      meta.push(`- ${pick('对话记录','Transcript','對話紀錄')}${sep}~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`);
     }
-    return parts.join('\n');
+    if(meta.length)blocks.push([`${pick('上下文信息','Context info','上下文資訊')}${isZh?'：':':'}`,...meta].join('\n'));
+    return blocks.join('\n\n');
   }
   async function copyTextHelper(str){
     let copied=false;

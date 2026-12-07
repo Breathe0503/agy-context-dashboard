@@ -440,6 +440,29 @@ try {
   await page.locator('#ag-pulse-status-bar').locator('#handoff-copy-link-btn').waitFor({ state: 'visible' });
   const editorAfterSpawn = await page.evaluate(() => document.querySelector('[contenteditable="true"]')?.textContent || '');
   assert.equal(editorAfterSpawn, '', 'direct new-session handoff must never inject text into current composer');
+  // Verify "Open session" clicks the inner React Router <a href="/c/<cid>"> rather than the dead outer [data-cascade-id] div
+  await page.evaluate(() => {
+    window.testNavClicks = [];
+    const newCid = '33333333-3333-4333-8333-333333333331';
+    const row = document.createElement('div');
+    row.setAttribute('data-testid', 'conversation-row-sidebar');
+    row.setAttribute('data-cascade-id', newCid);
+    row.addEventListener('click', e => { if (e.target === row) window.testNavClicks.push('outer-div'); });
+    const link = document.createElement('a');
+    link.setAttribute('href', `/c/${newCid}`);
+    link.textContent = 'Spawned Session';
+    link.addEventListener('click', e => { e.preventDefault(); window.testNavClicks.push(`anchor:${newCid}`); });
+    row.append(link);
+    document.body.append(row);
+  });
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-open-btn').click();
+  await handoffPop.waitFor({ state: 'hidden' });
+  const navClicks = await page.evaluate(() => window.testNavClicks);
+  assert.deepEqual(navClicks, ['anchor:33333333-3333-4333-8333-333333333331'], 'Open session must click inner <a href="/c/<cid>"> instead of outer data-cascade-id div');
+  // Re-open handoff popover for 2-level cascading model picker check
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await handoffBtn.click();
+  await handoffPop.waitFor({ state: 'visible' });
   // Open 2-level cascading model menu (never native <select>), hover Gemini 4 Carbon -> pick High in submenu + custom goal + Enter
   assert.equal(await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('#handoff-popover select'))), false, 'handoff model picker must use custom menu instead of native select');
   await page.locator('#ag-pulse-status-bar').locator('#handoff-model-trigger').click();

@@ -73,29 +73,39 @@ export function formatTaskAddress({ workspaceUri = '', branchName = '', repoName
 }
 
 export function buildIncomingHandoffPrompt({ sourceConversationId = '', goal = '', taskAddress = '', locale = 'en' } = {}) {
+  const isZh = locale === 'zh-CN' || locale === 'zh-TW';
   const pick = pickLocale(locale);
+  const sep = isZh ? '：' : ': ';
+  const colon = isZh ? '：' : ':';
   const cleanGoal = sanitizeLine(goal, 320) || pick('继续', 'Continue', '繼續');
   const cid = normalizeConversationId(sourceConversationId) || '';
   const cleanTask = sanitizeLine(taskAddress, 260);
-  const parts = [
-    pick(
-      '请加载并使用内置 `agy-handoff` Skill 承接上一会话继续工作：先核对当前目录的实时 Git 与文件状态，并按需抽读原会话对话记录中的最近摘要或尾部几轮以恢复已定决策与未完成事项，不要重复已完成的工作，随后直接围绕下面的交接目的推进。',
-      'Use the bundled `agy-handoff` skill in incoming takeover mode: inspect live git and workspace state first, read bounded context from the source session transcript (latest context summary or recent turns) to recover settled decisions and open items without repeating completed work, and proceed directly with the handoff goal below.',
-      '請載入並使用內建 `agy-handoff` Skill 承接上一個工作階段繼續工作：先核對目前目錄的即時 Git 與檔案狀態，並按需抽讀原工作階段對話紀錄中的最近摘要或尾部幾輪以恢復已定決策與未完成事項，不要重複已完成的工作，隨後直接圍繞下面的交接目的推進。',
-    ),
-    `${pick('交接目的', 'Handoff goal', '交接目的')}: ${cleanGoal}`,
+  const blocks = [
+    pick('[会话移交 · agy-handoff]', '[Session Handoff · agy-handoff]', '[工作階段移交 · agy-handoff]'),
+    `${pick('交接目的', 'Handoff goal', '交接目的')}${sep}${cleanGoal}`,
+    [
+      `${pick('接手要求', 'Takeover steps', '接手要求')}${colon}`,
+      `- ${pick('加载内置 agy-handoff Skill 承接上一会话', 'Use the bundled agy-handoff skill in incoming takeover mode', '載入內建 agy-handoff Skill 承接上一個工作階段')}`,
+      `- ${pick('先核对当前目录的实时 Git 与文件状态', 'Inspect live git and workspace state first', '先核對目前目錄的即時 Git 與檔案狀態')}`,
+      `- ${pick('按需抽读原会话对话记录的最近摘要或尾部几轮，恢复已定决策与未完成事项，不重复已完成工作', 'Read bounded context from the source transcript (latest summary or recent turns) to recover settled decisions and open items without repeating completed work', '按需抽讀原工作階段對話紀錄的最近摘要或尾部幾輪，恢復已定決策與未完成事項，不重複已完成工作')}`,
+      `- ${pick('随后直接围绕交接目的继续推进', 'Proceed directly with the handoff goal above', '隨後直接圍繞交接目的繼續推進')}`,
+    ].join('\n'),
   ];
+  const contextLines = [];
   if (cid) {
-    parts.push(`${pick('原会话 ID', 'Source session ID', '原工作階段 ID')}: ${cid}`);
-    parts.push(`${pick('会话链接', 'Session link', '工作階段連結')}: conversation://${cid}`);
+    contextLines.push(`- ${pick('原会话 ID', 'Source session ID', '原工作階段 ID')}${sep}${cid}`);
+    contextLines.push(`- ${pick('会话链接', 'Session link', '工作階段連結')}${sep}conversation://${cid}`);
   }
   if (cleanTask) {
-    parts.push(`${pick('任务地址', 'Task address', '任務位址')}: ${cleanTask}`);
+    contextLines.push(`- ${pick('任务地址', 'Task address', '任務位址')}${sep}${cleanTask}`);
   }
   if (cid) {
-    parts.push(`${pick('对话记录', 'Transcript', '對話紀錄')}: ~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`);
+    contextLines.push(`- ${pick('对话记录', 'Transcript', '對話紀錄')}${sep}~/.gemini/antigravity/brain/${cid}/.system_generated/logs/transcript.jsonl`);
   }
-  return parts.join('\n');
+  if (contextLines.length) {
+    blocks.push([`${pick('上下文信息', 'Context info', '上下文資訊')}${colon}`, ...contextLines].join('\n'));
+  }
+  return blocks.join('\n\n');
 }
 
 export function extractAvailableModels(userStatus) {
