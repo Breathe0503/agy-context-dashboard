@@ -456,7 +456,7 @@ module.exports = function installAgPulseInlineWidget() {
         while(row?.parentElement&&row.parentElement!==box&&!row.parentElement.contains(editor)){row=row.parentElement;distance++;}
         if(!row||row.contains(editor)||!row.parentElement?.contains(editor)||!box.contains(row))continue;
         const interactive='button,a,input,select,[contenteditable="true"],[role="button"],[role="combobox"],[aria-haspopup]';
-        const candidates=Array.from(row.querySelectorAll('*')).filter(e=>owned(e)&&visible(e)&&!isPulseBar(e)&&e.querySelector('svg')&&badgeTextRects(e).length&&!e.contains(send)&&!send.contains(e)&&!e.matches(interactive)&&!e.closest(interactive)&&!e.querySelector(interactive));
+        const candidates=Array.from(row.querySelectorAll('*')).filter(e=>owned(e)&&visible(e)&&!isPulseBar(e)&&!e.closest?.('[data-agy-powertools-root]')&&e.querySelector('svg')&&badgeTextRects(e).length&&!e.contains(send)&&!send.contains(e)&&!e.matches(interactive)&&!e.closest(interactive)&&!e.querySelector(interactive));
         const anchors=candidates.filter(e=>!candidates.some(other=>other!==e&&e.contains(other)));
         if(anchors.length!==1)continue;
         const anchor=anchors[0];let branch=anchor;while(branch.parentElement!==row)branch=branch.parentElement;
@@ -1630,6 +1630,7 @@ module.exports = function installAgPulseInlineWidget() {
     node.dataset.agPulseBar='true';
     node.dataset.pulseWidget='true';
     node.dataset.scope=found.kind;
+    node.setAttribute('translate','no');
     applyPlacementStyle(targetPlacement,tb?.mode);
     root=node.attachShadow({mode:'open'});
     setMarkup(root,`<style>${theme.shadowCss()}
@@ -3545,6 +3546,8 @@ module.exports = function installAgPulseInlineWidget() {
       el=document.createElement('div');
       el.className='ag-pulse-turn-footer';
       el.setAttribute('data-ag-pulse-turn-footer','true');
+      el.setAttribute('data-ag-i18n-ignore','true');
+      el.setAttribute('translate','no');
       textEl=document.createElement('span');
       textEl.className='ag-pulse-turn-footer-text';
       textEl.addEventListener('pointerenter',()=>openTurnPopover(el,false));
