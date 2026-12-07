@@ -52,14 +52,13 @@ const host = window.sidecar;
 if (!host) document.body.classList.add('standalone');
 const transportFetch=(url,init)=>(host?.fetch?host.fetch.bind(host):fetch)(url,init);
 let usageDashboard=null;
-let activityMiniGame=null,handoffPref=null,handoffSkillPref=null;
+let handoffPref=null,handoffSkillPref=null;
 const syncUsageGuide=value=>{
   if(value?.usageGuideDismissed===true){
     usageGuideDismissed=true;
     usageDashboard?.syncGuideDismissed();
   }
   if(value&&typeof value==='object'){
-    activityMiniGame?.sync(value);
     handoffPref?.sync(value);
     handoffSkillPref?.sync(value);
   }
@@ -88,8 +87,6 @@ themeController?.setThemeMode?.(themeModePref.value);
 themeController?.setBarColors?.(barColorsPref.colors);
 const usageScope=language.connectUsageScope({initial:localGet('ag-pulse-usage-scope'),cache:value=>localSet('ag-pulse-usage-scope',value),write:preferenceRequest,
   changed:()=>{usageDashboard?.renderIfVisible?.();}});
-activityMiniGame=language.connectActivityMiniGame({initial:localGet('ag-pulse-activity-mini-game'),cache:value=>localSet('ag-pulse-activity-mini-game',value),write:preferenceRequest,
-  changed:()=>{usageDashboard?.setMiniGameMode?.(activityMiniGame.mode);}});
 const storedHandoffPref=localGet('ag-pulse-handoff');
 handoffPref=language.connectHandoff({initial:storedHandoffPref==='false'?false:storedHandoffPref==='true'?true:null,cache:value=>localSet('ag-pulse-handoff',value?'true':'false'),write:preferenceRequest,
   changed:()=>{syncHandoffVisibility();}});
@@ -107,7 +104,6 @@ if(usageFactory&&usagePanelRoot){
     showHeaderTabs:true,
     themeHost:document.documentElement,
     guideDismissed:usageGuideDismissed,
-    miniGameMode:activityMiniGame.mode,
     onDismissGuide:async()=>{
       const saved=await preferenceRequest({usageGuideDismissed:true});
       if(saved?.usageGuideDismissed!==true)throw new Error('Usage guide could not be saved');
@@ -2960,7 +2956,7 @@ function refresh(force = false, {usageSync=false}={}) {
     const preservedUsage = reqScopeEpoch !== scopeRequestEpoch && snapshot?.usage ? snapshot.usage : value.usage;
     snapshot = preservedUsage === value.usage ? value : {...value, usage: preservedUsage};
     if(Object.hasOwn(value,'theme'))themeController.setHostTheme(value.theme);
-    if(value.preferences){didSyncUsageScope=true;syncUsageGuide(value.preferences);preferences.sync(value.preferences);speedStyle.sync(value.preferences);hostUiLocalization.sync(value.preferences);barColorsPref.sync(value.preferences);themeModePref.sync(value.preferences);usageScope.sync(value.preferences);activityMiniGame?.sync(value.preferences);}
+    if(value.preferences){didSyncUsageScope=true;syncUsageGuide(value.preferences);preferences.sync(value.preferences);speedStyle.sync(value.preferences);hostUiLocalization.sync(value.preferences);barColorsPref.sync(value.preferences);themeModePref.sync(value.preferences);usageScope.sync(value.preferences);}
     serverOffset = Date.parse(value.serverTime) - Date.now();
     if (!Number.isFinite(serverOffset)) serverOffset = 0;
     render();
@@ -3179,7 +3175,7 @@ window.addEventListener('pagehide',()=>{
   window.removeEventListener('resize',syncStickyHeadHeight);
   document.removeEventListener('visibilitychange',onVisibilityChange);
   stickyObserver?.disconnect();stickyObserver=null;
-  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();activityMiniGame?.dispose?.();handoffPref?.dispose?.();handoffSkillPref?.dispose?.();usageDashboard?.dispose();languagePicker.close(false);
+  preferences.dispose();speedStyle.dispose();hostUiLocalization.dispose();usageScope.dispose();handoffPref?.dispose?.();handoffSkillPref?.dispose?.();usageDashboard?.dispose();languagePicker.close(false);
 });
 window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;

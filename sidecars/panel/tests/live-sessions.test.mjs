@@ -128,6 +128,9 @@ test('runtime bridge passes includeLiveSessions explicitly and inline widget exp
   assert.ok(widgetSrc.includes(':host([data-visual-style=pill]) .strip-toggle{border-radius:999px;margin:0 2px 0 0}'));
   assert.ok(widgetSrc.includes(':host([data-visual-style=pill]:not(.compact-text):not(.snug-rounds):not(.mini-rounds):not(.icons-only)) .live-chip{padding:1px 7px}'));
 
+  assert.ok(widgetSrc.includes("$('live-sessions-chip')?.addEventListener('click',()=>show('live'));"));
+  assert.equal(widgetSrc.includes('bar-thinking-indicator'),false);
+
   const i18nSrc = await readFile(new URL('../../../compat/i18n.cjs', import.meta.url), 'utf8');
   assert.ok(i18nSrc.includes("liveSessionsHere:'Current'"));
   assert.ok(i18nSrc.includes("liveSessionsHere:'本会话'"));

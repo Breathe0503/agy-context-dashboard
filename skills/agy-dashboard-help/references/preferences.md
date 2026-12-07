@@ -48,9 +48,6 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | `liveSessions` | `true`, `false` | Live Running Sessions chip |
 | `turnFooter` | `true`, `false` | Per-turn reply telemetry footer |
 | `sidebarDashboard` | `true`, `false` | Sidebar dashboard entry |
-| `thinkingStatus` | `true`, `false` | Thinking status animation |
-| `thinkingLoader` | `"matrix"`, `"music"`, `"bird"`, `"fish"`, `"ascii"`, `"dots"` | Thinking animation style |
-| `activityMiniGame` | `"off"`, `"snake"`, `"blocks"`, `"random"` | Sidebar heatmap mini-game |
 | `handoff` | `true`, `false` | Handoff to New Session (Beta) button |
 | `handoffSkill` | `true`, `false` | Bundled `agy-handoff` skill |
 
