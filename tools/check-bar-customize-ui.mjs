@@ -93,9 +93,40 @@ try {
   assert.equal(await s.locator('#context-rounds').isVisible(), true);
   assert.equal(await s.locator('[data-card=context] .context-label').isVisible(), false);
 
-  // Open Context card: verify first-run pill style tip jumps to Settings and highlights barVisualStyle, then dismisses permanently
+  // Verify default pill style is transparent & borderless at rest, reveals a soft borderless pill on hover, and clears when pointer leaves
+  assert.equal(await s.getAttribute('data-visual-style'), 'pill');
+  await page.mouse.move(4, 4);
+  const idleBarBg = await s.locator('.bar').evaluate(el => getComputedStyle(el).backgroundColor);
+  const idleBarBorder = await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth);
+  const idleBarShadow = await s.locator('.bar').evaluate(el => getComputedStyle(el).boxShadow);
+  const idleBarRadius = await s.locator('.bar').evaluate(el => getComputedStyle(el).borderRadius);
+  assert.equal(idleBarBg, 'rgba(0, 0, 0, 0)');
+  assert.equal(idleBarBorder, '0px');
+  assert.equal(idleBarShadow, 'none');
+  assert.equal(idleBarRadius, '999px');
+  await s.locator('.bar').hover();
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('.bar');
+    return bar && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  });
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).boxShadow), 'none');
+  await page.mouse.move(4, 4);
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('.bar');
+    return bar && getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)';
+  });
+
+  // Open Context card: verify pill stays softly revealed while an inline card is expanded, and first-run tip jumps to Settings
   await s.locator('[data-card=context]').click();
   await s.locator('#pill-style-tip').waitFor({ state: 'visible' });
+  await page.mouse.move(4, 4);
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('.bar');
+    return bar && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  });
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+  assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).boxShadow), 'none');
   await s.locator('#pill-style-tip-btn').click();
   await s.locator('#pulse-settings-dialog').waitFor({ state: 'visible' });
   assert.equal(await s.locator('[data-setting-key="barVisualStyle"]').getAttribute('data-highlighted'), 'true');
@@ -111,16 +142,18 @@ try {
   const barBox = await s.locator('.bar').boundingBox();
   assert.ok(box && barBox && box.y + box.height <= barBox.y + 1, `settings panel (${box?.y}+${box?.height}) must stay above bar (${barBox?.y}) without covering it`);
 
-  // Verify bar defaults to unified rounded pill capsule, classic switches to transparent borderless strip, and context ring renders visibly before/during/after customization
+  // Verify bar stays transparent once card closes, classic stays transparent on hover, and context ring renders visibly before/during/after customization
   assert.equal(await s.getAttribute('data-visual-style'), 'pill');
-  const initialBarBg = await s.locator('.bar').evaluate(el => getComputedStyle(el).backgroundColor);
-  const initialBarBorder = await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth);
+  await page.mouse.move(4, 4);
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('.bar');
+    return bar && getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)';
+  });
   const initialCtxRingBg = await s.locator('#context-ring').evaluate(el => getComputedStyle(el).backgroundImage);
-  assert.notEqual(initialBarBg, 'rgba(0, 0, 0, 0)');
-  assert.equal(initialBarBorder, '1px');
   assert.match(initialCtxRingBg, /^conic-gradient\(/);
   await s.locator('[data-bar-visual-style-choice=classic]').click();
   await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.getAttribute('data-visual-style') === 'classic');
+  await s.locator('.bar').hover();
   assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.equal(await s.locator('.bar').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
 
