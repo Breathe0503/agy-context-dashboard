@@ -300,41 +300,23 @@ test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves
   assert.equal(Object.hasOwn(savedOnDisk,'compactAdvisor'),false);
 });
 
-test('Issue 212 thinkingStatus defaults on while activityMiniGame defaults off, validate strictly and whitelist across bridges',async t=>{
+test('removed thinkingStatus, thinkingLoader, and activityMiniGame keys are rejected on write and ignored in legacy files',async t=>{
   const {file,store}=await fixture(t);
-  const language=create('zh-CN');
-  const initial=await store.get();
+  await writeFile(file,JSON.stringify({schema:1,language:'zh-CN',thinkingStatus:true,thinkingLoader:'fish',activityMiniGame:'blocks',revision:1}));
+  const loaded=await new PreferencesStore({file}).get();
+  assert.equal(loaded.language,'zh-CN');
   for(const key of ['thinkingStatus','thinkingLoader','activityMiniGame']){
-    assert.equal(Object.hasOwn(initial,key),false);
+    assert.equal(Object.hasOwn(loaded,key),false);
   }
-  assert.equal(language.normalizeThinkingStatus(undefined),true);
-  assert.equal(language.normalizeThinkingStatus(false),false);
-  assert.equal(language.normalizeThinkingLoader(undefined),'matrix');
-  assert.equal(language.normalizeThinkingLoader('bad'),'matrix');
-  assert.equal(language.normalizeActivityMiniGame(undefined),'off');
-  assert.equal(language.normalizeActivityMiniGame('tetris'),'off');
-
-  await store.set({
-    thinkingStatus:true,
-    thinkingLoader:'fish',
-    activityMiniGame:'blocks',
-  });
-  const saved=await new PreferencesStore({file}).get();
-  assert.equal(saved.thinkingStatus,true);
-  assert.equal(saved.thinkingLoader,'fish');
-  assert.equal(saved.activityMiniGame,'blocks');
-
   for(const bad of [
-    {thinkingStatus:'yes'},
-    {thinkingLoader:'spinner'},
-    {activityMiniGame:'chess'},
-    {thinkingMessages:{zh:['nope']}},
+    {thinkingStatus:true},
+    {thinkingLoader:'fish'},
+    {activityMiniGame:'blocks'},
   ])await assert.rejects(store.set(bad));
-
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
     for(const key of ['thinkingStatus','thinkingLoader','activityMiniGame']){
-      assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
+      assert.equal(src.includes(`'${key}'`),false,`${rel} should not whitelist removed key ${key}`);
     }
   }
 });

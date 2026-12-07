@@ -120,6 +120,31 @@ test('runtime bridge passes includeLiveSessions explicitly and inline widget exp
 
   const panelCss = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.ok(panelCss.includes('.composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'));
+
+  assert.ok(widgetSrc.includes('.live-item.is-current{') && widgetSrc.includes('.live-item.is-current::before{'));
+  assert.ok(widgetSrc.includes("item.dataset.current='true'") && widgetSrc.includes("item.setAttribute('aria-current','true')"));
+  assert.ok(widgetSrc.includes('.live-item:not(.is-current):hover .live-item-name{color:var(--pulse-foreground)}'));
+
+  assert.ok(widgetSrc.includes(':host([data-visual-style=pill]) .strip-toggle{border-radius:999px;margin:0 2px 0 0}'));
+  assert.ok(widgetSrc.includes(':host([data-visual-style=pill]:not(.compact-text):not(.snug-rounds):not(.mini-rounds):not(.icons-only)) .live-chip{padding:1px 7px;gap:6px}'));
+
+  assert.ok(widgetSrc.includes("$('live-sessions-chip')?.addEventListener('click',()=>show('live'));"));
+  assert.equal(widgetSrc.includes('bar-thinking-indicator'),false);
+
+  assert.ok(widgetSrc.includes('<svg class="live-icon" id="live-sessions-dot"'));
+  assert.ok(widgetSrc.includes('.live-icon-ring{fill:none;stroke:currentColor;stroke-width:1.25;'));
+
+  const panelHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(panelHtml.includes('id="panel-live-sessions"') && panelHtml.includes('id="panel-live-list"'));
+  const panelApp = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.ok(panelApp.includes('function renderPanelLiveSessions(') && panelApp.includes("params.set('includeLiveSessions','1')"));
+  assert.ok(panelApp.includes("isCur ? 'session-row is-current' : 'session-row'"));
+  assert.ok(panelCss.includes('.panel-live-item.is-current{') && panelCss.includes('.session-row.is-current{'));
+
+  const i18nSrc = await readFile(new URL('../../../compat/i18n.cjs', import.meta.url), 'utf8');
+  assert.ok(i18nSrc.includes("liveSessionsHere:'Current'"));
+  assert.ok(i18nSrc.includes("liveSessionsHere:'本会话'"));
+  assert.ok(i18nSrc.includes("liveSessionsHere:'本工作階段'"));
 });
 
 test('PreferencesStore persists liveSessions and quotaForecast boolean toggles independently', async t => {

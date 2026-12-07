@@ -1,5 +1,5 @@
 // Shared local usage views. Values and model labels are inserted as text.
-module.exports = function createUsageDashboard({root,language,setMarkup,hostLabel='Antigravity',guideDismissed=false,miniGameMode='off',onDismissGuide,onLanguage,onRefresh,onScope,embedded=false,showHeaderTabs=!embedded,onTabChange=null,themeHost=null,getBounds=null}) {
+module.exports = function createUsageDashboard({root,language,setMarkup,hostLabel='Antigravity',guideDismissed=false,onDismissGuide,onLanguage,onRefresh,onScope,embedded=false,showHeaderTabs=!embedded,onTabChange=null,themeHost=null,getBounds=null}) {
   setMarkup||=(target,markup)=>{
     const fragment=document.createDocumentFragment(),stack=[fragment];let offset=0;
     const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0'};
@@ -266,12 +266,6 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     :host([data-embedded="true"]) .tip-other{gap:8px;margin-top:4px;padding-top:4px}
     .page.embedded .selected{flex-wrap:wrap;gap:8px;align-items:center}
     .page.embedded .footer{flex-wrap:wrap;gap:4px 12px;padding-top:10px}
-    .mg-trigger{margin-left:8px;padding:2px 8px;border:1px solid var(--pulse-border);border-radius:999px;background:var(--pulse-control);color:var(--pulse-label);font-size:10.5px;line-height:16px}.mg-trigger:hover{background:var(--pulse-hover);color:var(--pulse-accent);border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}.mg-trigger[hidden]{display:none}
-    .mg-invite{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--pulse-accent) 35%,var(--pulse-border));border-radius:8px;background:color-mix(in srgb,var(--pulse-accent) 10%,var(--pulse-control));font-size:11.5px;color:var(--pulse-foreground)}.mg-invite[hidden]{display:none}.mg-invite-acts{display:inline-flex;align-items:center;gap:6px;flex:none}.mg-btn{padding:3px 9px;border:1px solid var(--pulse-border);border-radius:6px;background:var(--pulse-card,var(--pulse-control));color:var(--pulse-foreground);font-size:11px}.mg-btn:hover{background:var(--pulse-hover);border-color:var(--pulse-accent)}.mg-btn.is-primary{border-color:var(--pulse-accent);background:var(--pulse-accent);color:#fff}
-    .mg-stage{margin:4px 0 8px;padding:10px 12px;border:1px solid var(--pulse-border);border-radius:10px;background:var(--pulse-card,var(--pulse-background));display:flex;flex-direction:column;gap:8px}.mg-stage[hidden]{display:none}
-    .mg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px}.mg-title{font-weight:600;color:var(--pulse-foreground)}.mg-stats{display:inline-flex;align-items:center;gap:10px;color:var(--pulse-muted);font-variant-numeric:tabular-nums}.mg-stats strong{color:var(--pulse-foreground)}.mg-status{font-size:11px;color:var(--pulse-warning);font-weight:600}
-    .mg-board-wrap{display:flex;align-items:center;justify-content:center;padding:4px 0}.mg-canvas{display:block;border-radius:6px;border:1px solid var(--pulse-separator);background:var(--pulse-background)}
-    .mg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--pulse-muted)}.mg-dpad{display:inline-flex;align-items:center;gap:4px}.mg-dpad button{min-width:24px;height:22px;padding:0 6px;border:1px solid var(--pulse-border);border-radius:5px;background:var(--pulse-control);color:var(--pulse-foreground);font-size:11px;line-height:1}
     .details-subbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin:4px 0 3px}
     .ratio-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:3px 8px;border-radius:7px;border:1px solid var(--pulse-separator);background:color-mix(in srgb,var(--pulse-control) 42%,transparent);min-width:0}.ratio-strip[hidden]{display:none}
     .ratio-bar{flex:0 0 88px;display:flex;height:5px;border-radius:999px;overflow:hidden;background:var(--pulse-track);gap:1.5px}.ratio-bar i{display:block;height:100%;min-width:0;border-radius:999px;transition:width 220ms cubic-bezier(.23,1,.32,1)}
@@ -659,10 +653,6 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       button.dataset.level=bucket.total<=0?'0':String(Math.min(4,Math.max(1,Math.ceil(Math.sqrt(Math.min(1,bucket.total/max))*4))));if(future){button.className='future';button.disabled=true;}
       if(!future){
         bindBucket(button,bucket);
-        if(bucket.total<=0&&mgMode!=='off'){
-          button.addEventListener('pointerenter',scheduleMiniGameInvite);
-          button.addEventListener('pointerleave',cancelMiniGameInvite);
-        }
       }
       button.tabIndex=-1;$('heat').append(button);
     }
@@ -691,7 +681,6 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     }
     text('heat-sub',heatMode==='day'?(embedded?w(`每格代表一天 · 近 ${weeks} 周`,`Each square is one day · last ${weeks}w`,`每格代表一天 · 近 ${weeks} 週`):w('每格代表一天','Each square is one day','每格代表一天')):(embedded?w(`每格代表一周 · 近 ${weeks} 周`,`Each square is one week · last ${weeks}w`,`每格代表一週 · 近 ${weeks} 週`):w('每格代表一周 · 周一开始','Each square is one week · starts Monday','每格代表一週 · 週一開始')));
     const annual=totals(yearStart,end);text('heat-summary',w(`${year} 年 · ${full(annual.total)} Token`,`${year} · ${full(annual.total)} tokens`,`${year} 年 · ${full(annual.total)} Token`));
-    syncMiniGameUi();
     for(const b of view.querySelectorAll('[data-heat]'))b.setAttribute('aria-pressed',String(b.dataset.heat===heatMode));showSelection();
     if(pendingScrollHeat){pendingScrollHeat=false;const wrap=view.querySelector('.heat-wrap');const align=()=>{if(!disposed&&wrap&&wrap.scrollWidth>wrap.clientWidth)wrap.scrollLeft=Math.max(0,wrap.scrollWidth-wrap.clientWidth);};align();requestAnimationFrame(align);}
   }
@@ -1073,7 +1062,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     $('alert').hidden=!alerts.length;text('alert',alerts.join(' · '));
     if(tab==='overview')renderHeat();else renderChart();
   }
-  function changeTab(next,notify=false){if(!['overview','details'].includes(next))return;if(next!=='overview')stopMiniGame();closeYear(false);closeRange(false);tab=next;pendingScrollHeat=embedded&&next==='overview';pendingScrollChart=embedded&&next==='details';hideTip();if(!embedded)$('page-body').scrollTop=0;if(isActive()||!embedded)render();if(notify&&typeof onTabChange==='function')onTabChange(next);}
+  function changeTab(next,notify=false){if(!['overview','details'].includes(next))return;closeYear(false);closeRange(false);tab=next;pendingScrollHeat=embedded&&next==='overview';pendingScrollChart=embedded&&next==='details';hideTip();if(!embedded)$('page-body').scrollTop=0;if(isActive()||!embedded)render();if(notify&&typeof onTabChange==='function')onTabChange(next);}
   $('overview-tab').addEventListener('click',()=>changeTab('overview',true));$('details-tab').addEventListener('click',()=>changeTab('details',true));
   for(const b of view.querySelectorAll('[data-chart-mode]'))b.addEventListener('click',()=>{
     const next=b.dataset.chartMode==='curve'?'curve':'bars';
@@ -1165,255 +1154,6 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   window.addEventListener('resize',positionRange);
   window.addEventListener('resize',positionDialog);
   const heatWrap=view.querySelector('.heat-wrap');
-  const normMgMode=m=>['off','snake','blocks','random'].includes(m)?m:'off';
-  let mgMode=normMgMode(miniGameMode),mgActive=false,mgKind='snake',mgTimer=null,mgDwellTimer=null,mgDismissedInvite=false;
-  let mgTriggerBtn=null,mgInviteEl=null,mgStageEl=null,mgCanvas=null,mgScoreEl=null,mgBestEl=null,mgStatusEl=null,mgTitleEl=null,mgSwitchBtn=null,mgHintEl=null;
-  let mgState=null;
-  const mgBestKey=kind=>`ag-pulse-minigame-best:${kind}`;
-  const mgReadBest=kind=>{try{return Math.max(0,parseInt(localStorage.getItem(mgBestKey(kind))||'0',10)||0);}catch{return 0;}};
-  const mgWriteBest=(kind,score)=>{try{if(score>mgReadBest(kind))localStorage.setItem(mgBestKey(kind),String(score));}catch{}};
-  const mgKindLabel=kind=>kind==='blocks'?w('方块消除','Blocks','方塊消除'):w('贪吃蛇','Snake','貪食蛇');
-  function cancelMiniGameInvite(){if(mgDwellTimer){clearTimeout(mgDwellTimer);mgDwellTimer=null;}}
-  function scheduleMiniGameInvite(){
-    if(disposed||mgMode==='off'||mgActive||mgDismissedInvite||mgDwellTimer)return;
-    mgDwellTimer=setTimeout(()=>{
-      mgDwellTimer=null;
-      if(disposed||mgMode==='off'||mgActive||mgDismissedInvite)return;
-      ensureMiniGameChrome();
-      if(mgInviteEl)mgInviteEl.hidden=false;
-    },700);
-  }
-  function ensureMiniGameChrome(){
-    const heatFooter=view.querySelector('.heat-footer');
-    if(!mgTriggerBtn&&heatFooter){
-      mgTriggerBtn=node('button','mg-trigger');mgTriggerBtn.type='button';mgTriggerBtn.dataset.minigameLaunch='true';mgTriggerBtn.hidden=true;
-      mgTriggerBtn.addEventListener('click',()=>startMiniGame());
-      const leftWrap=heatFooter.querySelector('#heat-summary');
-      if(leftWrap)leftWrap.after(mgTriggerBtn);else heatFooter.append(mgTriggerBtn);
-    }
-    if(!mgInviteEl&&heatWrap){
-      mgInviteEl=node('div','mg-invite');mgInviteEl.dataset.minigameInvite='true';mgInviteEl.hidden=true;
-      const msg=node('span','mg-invite-msg');
-      const acts=node('span','mg-invite-acts');
-      const playBtn=node('button','mg-btn is-primary');playBtn.type='button';playBtn.dataset.minigameStart='true';
-      playBtn.addEventListener('click',()=>startMiniGame());
-      const dismissBtn=node('button','mg-btn');dismissBtn.type='button';dismissBtn.textContent='×';
-      dismissBtn.addEventListener('click',()=>{mgDismissedInvite=true;if(mgInviteEl)mgInviteEl.hidden=true;});
-      acts.append(playBtn,dismissBtn);mgInviteEl.append(msg,acts);
-      heatWrap.after(mgInviteEl);
-    }
-    if(!mgStageEl&&heatWrap){
-      mgStageEl=node('div','mg-stage');mgStageEl.dataset.minigameStage='true';mgStageEl.hidden=true;
-      const head=node('div','mg-head');
-      const left=node('span','mg-stats');
-      mgTitleEl=node('span','mg-title');mgScoreEl=node('span','');mgBestEl=node('span','');mgStatusEl=node('span','mg-status');
-      left.append(mgTitleEl,mgScoreEl,mgBestEl,mgStatusEl);
-      const acts=node('span','mg-invite-acts');
-      mgSwitchBtn=node('button','mg-btn');mgSwitchBtn.type='button';mgSwitchBtn.dataset.minigameSwitch='true';
-      mgSwitchBtn.addEventListener('click',()=>startMiniGame(mgKind==='snake'?'blocks':'snake'));
-      const restartBtn=node('button','mg-btn');restartBtn.type='button';restartBtn.dataset.minigameRestart='true';
-      restartBtn.addEventListener('click',()=>startMiniGame(mgKind));
-      const exitBtn=node('button','mg-btn');exitBtn.type='button';exitBtn.dataset.minigameExit='true';
-      exitBtn.addEventListener('click',()=>stopMiniGame());
-      acts.append(mgSwitchBtn,restartBtn,exitBtn);head.append(left,acts);
-      const boardWrap=node('div','mg-board-wrap');
-      mgCanvas=document.createElement('canvas');mgCanvas.className='mg-canvas';
-      boardWrap.append(mgCanvas);
-      const foot=node('div','mg-foot');
-      mgHintEl=node('span','');
-      const dpad=node('span','mg-dpad');
-      for(const [key,lbl] of [['ArrowLeft','←'],['ArrowUp','↑'],['ArrowDown','↓'],['ArrowRight','→']]){
-        const b=node('button','',lbl);b.type='button';b.setAttribute('aria-label',key);
-        b.addEventListener('click',()=>handleMiniGameInput(key));
-        dpad.append(b);
-      }
-      foot.append(mgHintEl,dpad);
-      mgStageEl.append(head,boardWrap,foot);
-      (mgInviteEl||heatWrap).after(mgStageEl);
-    }
-  }
-  function syncMiniGameUi(){
-    if(mgMode==='off'){
-      cancelMiniGameInvite();
-      if(mgActive)stopMiniGame();
-      if(mgTriggerBtn)mgTriggerBtn.hidden=true;
-      if(mgInviteEl)mgInviteEl.hidden=true;
-      return;
-    }
-    ensureMiniGameChrome();
-    if(mgTriggerBtn){
-      mgTriggerBtn.hidden=mgActive;
-      mgTriggerBtn.textContent=w('▶ 休闲小游戏','▶ Mini-game','▶ 休閒小遊戲');
-    }
-    if(mgInviteEl){
-      const msg=mgInviteEl.querySelector('.mg-invite-msg');
-      const startBtn=mgInviteEl.querySelector('[data-minigame-start]');
-      if(msg)msg.textContent=w('发现空闲格子 · 休息一下玩局小游戏？','Empty cells found · Take a quick break?','發現空閒格子 · 休息一下玩局小遊戲？');
-      if(startBtn)startBtn.textContent=w('开始','Play','開始');
-    }
-    if(mgStageEl&&mgActive){
-      const rBtn=mgStageEl.querySelector('[data-minigame-restart]');
-      const eBtn=mgStageEl.querySelector('[data-minigame-exit]');
-      if(rBtn)rBtn.textContent=w('重开','Restart','重開');
-      if(eBtn)eBtn.textContent=w('返回热力图','Exit','返回熱力圖');
-      if(mgSwitchBtn){
-        mgSwitchBtn.hidden=mgMode!=='random';
-        mgSwitchBtn.textContent=mgKind==='snake'?w('换方块','Blocks','換方塊'):w('换贪吃蛇','Snake','換貪食蛇');
-      }
-      if(mgTitleEl)mgTitleEl.textContent=mgKindLabel(mgKind);
-      if(mgHintEl)mgHintEl.textContent=mgKind==='blocks'?w('← → 移动 · ↑/空格 旋转 · ↓ 加速 · Esc 退出','← → Move · ↑/Space Rotate · ↓ Drop · Esc Exit','← → 移動 · ↑/空白 旋轉 · ↓ 加速 · Esc 退出'):w('方向键 / WASD 控制 · Esc 退出','Arrows / WASD · Esc to exit','方向鍵 / WASD 控制 · Esc 退出');
-      updateMiniGameScoreboard();
-    }
-  }
-  function updateMiniGameScoreboard(){
-    if(!mgState)return;
-    const best=Math.max(mgReadBest(mgKind),mgState.score||0);
-    if(mgScoreEl)mgScoreEl.textContent=w(`得分 ${mgState.score||0}`,`Score ${mgState.score||0}`,`得分 ${mgState.score||0}`);
-    if(mgBestEl)mgBestEl.textContent=w(`最高 ${best}`,`Best ${best}`,`最高 ${best}`);
-    if(mgStatusEl)mgStatusEl.textContent=mgState.over?w('游戏结束','Game Over','遊戲結束'):'';
-  }
-  const MG_SHAPES=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
-  function mgColors(){
-    const cs=getComputedStyle(surface);
-    return {
-      bg:cs.getPropertyValue('--pulse-background').trim()||'#18191b',
-      cell:cs.getPropertyValue('--pulse-control').trim()||'#2b2e33',
-      accent:cs.getPropertyValue('--pulse-accent').trim()||'#4b7bec',
-      food:cs.getPropertyValue('--pulse-warning').trim()||'#f59e0b',
-      head:cs.getPropertyValue('--pulse-success').trim()||'#22c55e',
-    };
-  }
-  function initSnake(){
-    const cols=20,rows=12,snake=[{x:6,y:6},{x:5,y:6},{x:4,y:6}];
-    const spawnFood=()=>{
-      const occ=new Set(snake.map(p=>`${p.x},${p.y}`));
-      const free=[];for(let x=0;x<cols;x++)for(let y=0;y<rows;y++)if(!occ.has(`${x},${y}`))free.push({x,y});
-      return free.length?free[Math.floor(Math.random()*free.length)]:{x:0,y:0};
-    };
-    return {kind:'snake',cols,rows,size:13,snake,dir:{x:1,y:0},nextDir:{x:1,y:0},food:spawnFood(),spawnFood,score:0,over:false};
-  }
-  function initBlocks(){
-    const cols=10,rows=14,board=Array.from({length:rows},()=>Array(cols).fill(0));
-    const spawn=()=>{const shape=MG_SHAPES[Math.floor(Math.random()*MG_SHAPES.length)].map(r=>[...r]);return {shape,x:Math.floor((cols-shape[0].length)/2),y:0};};
-    return {kind:'blocks',cols,rows,size:13,board,piece:spawn(),spawn,score:0,over:false};
-  }
-  function blocksFits(st,shape,nx,ny){
-    for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++){
-      if(!shape[r][c])continue;
-      const x=nx+c,y=ny+r;
-      if(x<0||x>=st.cols||y>=st.rows)return false;
-      if(y>=0&&st.board[y][x])return false;
-    }
-    return true;
-  }
-  function rotateMatrix(m){return m[0].map((_,c)=>m.map(row=>row[c]).reverse());}
-  function drawMiniGame(){
-    if(!mgCanvas||!mgState)return;
-    const ctx=mgCanvas.getContext?.('2d');if(!ctx)return;
-    const {cols,rows,size}=mgState,pal=mgColors();
-    mgCanvas.width=cols*size;mgCanvas.height=rows*size;
-    ctx.fillStyle=pal.bg;ctx.fillRect(0,0,mgCanvas.width,mgCanvas.height);
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-      ctx.fillStyle=pal.cell;ctx.fillRect(x*size+1,y*size+1,size-2,size-2);
-    }
-    if(mgState.kind==='snake'){
-      ctx.fillStyle=pal.food;ctx.fillRect(mgState.food.x*size+2,mgState.food.y*size+2,size-4,size-4);
-      mgState.snake.forEach((p,idx)=>{
-        ctx.fillStyle=idx===0?pal.head:pal.accent;
-        ctx.fillRect(p.x*size+1,p.y*size+1,size-2,size-2);
-      });
-    }else{
-      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)if(mgState.board[y][x]){
-        ctx.fillStyle=pal.accent;ctx.fillRect(x*size+1,y*size+1,size-2,size-2);
-      }
-      const {shape,x:px,y:py}=mgState.piece;
-      ctx.fillStyle=pal.head;
-      for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++)if(shape[r][c]&&py+r>=0){
-        ctx.fillRect((px+c)*size+1,(py+r)*size+1,size-2,size-2);
-      }
-    }
-  }
-  function tickMiniGame(){
-    if(!mgActive||!mgState||mgState.over)return;
-    if(mgState.kind==='snake'){
-      mgState.dir=mgState.nextDir;
-      const head={x:mgState.snake[0].x+mgState.dir.x,y:mgState.snake[0].y+mgState.dir.y};
-      if(head.x<0||head.x>=mgState.cols||head.y<0||head.y>=mgState.rows||mgState.snake.some(p=>p.x===head.x&&p.y===head.y)){
-        mgState.over=true;mgWriteBest('snake',mgState.score);updateMiniGameScoreboard();drawMiniGame();return;
-      }
-      mgState.snake.unshift(head);
-      if(head.x===mgState.food.x&&head.y===mgState.food.y){
-        mgState.score+=10;mgWriteBest('snake',mgState.score);mgState.food=mgState.spawnFood();
-      }else mgState.snake.pop();
-      updateMiniGameScoreboard();drawMiniGame();return;
-    }
-    const p=mgState.piece;
-    if(blocksFits(mgState,p.shape,p.x,p.y+1)){p.y++;}
-    else{
-      for(let r=0;r<p.shape.length;r++)for(let c=0;c<p.shape[r].length;c++)if(p.shape[r][c]&&p.y+r>=0)mgState.board[p.y+r][p.x+c]=1;
-      let cleared=0;
-      for(let y=mgState.rows-1;y>=0;y--){
-        if(mgState.board[y].every(Boolean)){mgState.board.splice(y,1);mgState.board.unshift(Array(mgState.cols).fill(0));cleared++;y++;}
-      }
-      if(cleared){mgState.score+=cleared*100;mgWriteBest('blocks',mgState.score);}
-      mgState.piece=mgState.spawn();
-      if(!blocksFits(mgState,mgState.piece.shape,mgState.piece.x,mgState.piece.y)){mgState.over=true;mgWriteBest('blocks',mgState.score);}
-    }
-    updateMiniGameScoreboard();drawMiniGame();
-  }
-  function handleMiniGameInput(key){
-    if(!mgActive||!mgState||mgState.over)return;
-    if(mgState.kind==='snake'){
-      const map={ArrowUp:{x:0,y:-1},w:{x:0,y:-1},W:{x:0,y:-1},ArrowDown:{x:0,y:1},s:{x:0,y:1},S:{x:0,y:1},ArrowLeft:{x:-1,y:0},a:{x:-1,y:0},A:{x:-1,y:0},ArrowRight:{x:1,y:0},d:{x:1,y:0},D:{x:1,y:0}};
-      const next=map[key];
-      if(next&&(next.x+mgState.dir.x!==0||next.y+mgState.dir.y!==0))mgState.nextDir=next;
-      return;
-    }
-    const p=mgState.piece;
-    if(key==='ArrowLeft'||key==='a'||key==='A'){if(blocksFits(mgState,p.shape,p.x-1,p.y))p.x--;}
-    else if(key==='ArrowRight'||key==='d'||key==='D'){if(blocksFits(mgState,p.shape,p.x+1,p.y))p.x++;}
-    else if(key==='ArrowDown'||key==='s'||key==='S'){if(blocksFits(mgState,p.shape,p.x,p.y+1))p.y++;}
-    else if(key==='ArrowUp'||key==='w'||key==='W'||key===' '){const rot=rotateMatrix(p.shape);if(blocksFits(mgState,rot,p.x,p.y))p.shape=rot;}
-    drawMiniGame();
-  }
-  function onMiniGameKeydown(event){
-    if(!mgActive||disposed)return;
-    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();stopMiniGame();return;}
-    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D'].includes(event.key)){
-      event.preventDefault();event.stopPropagation();handleMiniGameInput(event.key);
-    }
-  }
-  function startMiniGame(forcedKind=null){
-    if(disposed||mgMode==='off')return;
-    cancelMiniGameInvite();hideTip();ensureMiniGameChrome();
-    if(mgTimer){clearInterval(mgTimer);mgTimer=null;}
-    mgKind=forcedKind||(mgMode==='random'?(Math.random()<0.5?'snake':'blocks'):mgMode);
-    mgActive=true;
-    mgState=mgKind==='blocks'?initBlocks():initSnake();
-    if(heatWrap)heatWrap.hidden=true;
-    if(mgInviteEl)mgInviteEl.hidden=true;
-    if(mgStageEl)mgStageEl.hidden=false;
-    window.addEventListener('keydown',onMiniGameKeydown,true);
-    syncMiniGameUi();drawMiniGame();
-    mgTimer=setInterval(tickMiniGame,mgKind==='blocks'?420:155);
-  }
-  function stopMiniGame(){
-    cancelMiniGameInvite();
-    if(mgTimer){clearInterval(mgTimer);mgTimer=null;}
-    window.removeEventListener('keydown',onMiniGameKeydown,true);
-    mgActive=false;mgState=null;
-    if(mgStageEl)mgStageEl.hidden=true;
-    if(heatWrap)heatWrap.hidden=false;
-    syncMiniGameUi();
-  }
-  function setMiniGameMode(next){
-    const normalized=normMgMode(next);
-    if(normalized===mgMode)return;
-    mgMode=normalized;mgDismissedInvite=false;
-    if(mgMode==='off'){stopMiniGame();}
-    if(!disposed&&isActive()&&tab==='overview'&&value)renderHeat();
-    else syncMiniGameUi();
-  }
   const heatObserver=embedded&&typeof ResizeObserver==='function'&&heatWrap?new ResizeObserver(()=>{
     if(disposed)return;
     syncTableOverflow();
@@ -1520,7 +1260,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(!embedded&&dialog.matches(':popover-open'))dialog.hidePopover();
     dialog?.removeAttribute('open');
   }
-  function close(){stopMiniGame();languagePicker?.close(false);closeYear(false);closeRange(false);if(!embedded)conceal();hideTip();opener?.focus({preventScroll:true});}
+  function close(){languagePicker?.close(false);closeYear(false);closeRange(false);if(!embedded)conceal();hideTip();opener?.focus({preventScroll:true});}
   const contentKey=data=>JSON.stringify([{...(data||{}),updatedAt:undefined},language.language,themeSignature(),typeof onScope==='function',pendingScope,scopeLoading,mergeTiers]);
   const within=event=>event.composedPath().includes(surface);
   function containFocus(event){if(!disposed&&dialog.open&&!within(event)){$('locale').focus({preventScroll:true});}}
@@ -1528,7 +1268,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(disposed||!dialog.open)return;
     if(event.key==='Escape'){
       event.preventDefault();event.stopImmediatePropagation();
-      if(mgActive)stopMiniGame();else if($('year-menu').matches(':popover-open'))closeYear();else if($('range-menu').matches(':popover-open'))closeRange();else close();return;
+      if($('year-menu').matches(':popover-open'))closeYear();else if($('range-menu').matches(':popover-open'))closeRange();else close();return;
     }
     if(event.key!=='Tab')return;
     // The year menu retains its own Tab dismissal; focus stays in the dialog.
@@ -1582,10 +1322,9 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       syncDateState(data);rawValue=raw;value=data;if(!isActive())return;const key=contentKey(raw);if(key===lastKey)return;lastKey=key;render();
     },
     setTab(next){changeTab(next,false);},
-    setMiniGameMode,
     renderIfVisible(){if(!disposed&&isActive()){lastKey=rawValue?contentKey(rawValue):'';render();}},
     position:positionDialog,
     restoreModal(){if(!embedded&&!disposed&&dialog.open&&dialog.isConnected&&!dialog.matches(':popover-open')){closeYear(false);closeRange(false);present();}},
     closeMenus:handleScrollClose,
-    close,syncGuideDismissed(){if(!replayGuide)dismissGuide();},dispose(){disposed=true;stopMiniGame();languagePicker?.dispose();themeObserver.disconnect();heatObserver?.disconnect();clearTimeout(refreshDelay);clearTimeout(tipHideTimer);tipHideTimer=null;finishRefresh?.();refreshMotion?.cancel();for(const anim of scopeAnimations)anim.cancel();scopeAnimations=[];closeYear(false);closeRange(false);view.removeEventListener('pointerdown',handleOutsideMenuPointer);document.removeEventListener('pointerdown',handleOutsideMenuPointer);if(embedded)window.removeEventListener('scroll',handleScrollClose);else $('page-body')?.removeEventListener('scroll',handleScrollClose);window.removeEventListener('resize',positionYear);window.removeEventListener('resize',positionRange);window.removeEventListener('resize',positionDialog);if(!embedded)conceal();surface.remove();backdrop?.remove();},get isOpen(){return embedded?isActive():Boolean(dialog?.open);}};
+    close,syncGuideDismissed(){if(!replayGuide)dismissGuide();},dispose(){disposed=true;languagePicker?.dispose();themeObserver.disconnect();heatObserver?.disconnect();clearTimeout(refreshDelay);clearTimeout(tipHideTimer);tipHideTimer=null;finishRefresh?.();refreshMotion?.cancel();for(const anim of scopeAnimations)anim.cancel();scopeAnimations=[];closeYear(false);closeRange(false);view.removeEventListener('pointerdown',handleOutsideMenuPointer);document.removeEventListener('pointerdown',handleOutsideMenuPointer);if(embedded)window.removeEventListener('scroll',handleScrollClose);else $('page-body')?.removeEventListener('scroll',handleScrollClose);window.removeEventListener('resize',positionYear);window.removeEventListener('resize',positionRange);window.removeEventListener('resize',positionDialog);if(!embedded)conceal();surface.remove();backdrop?.remove();},get isOpen(){return embedded?isActive():Boolean(dialog?.open);}};
 };
