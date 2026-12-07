@@ -1414,13 +1414,16 @@ module.exports = function createHostSettings({
     lastSig = '';
   }
 
-  function insertNavBtn(navContainer, anchor) {
+    function insertNavBtn(navContainer, anchor) {
     if (!navContainer || !navBtn) return;
     const target = findDirectChild(navContainer, anchor);
     if (target && target.parentElement === navContainer) {
-      if (target.nextSibling !== navBtn) {
-        navContainer.insertBefore(navBtn, target.nextSibling || null);
+      if (navBtn.parentElement === navContainer) {
+        for (let cur = target.nextSibling; cur; cur = cur.nextSibling) {
+          if (cur === navBtn) return;
+        }
       }
+      navContainer.insertBefore(navBtn, target.nextSibling || null);
       return;
     }
     if (navBtn.parentElement !== navContainer) {
