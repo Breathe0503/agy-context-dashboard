@@ -25,6 +25,8 @@ module.exports = function createHostSettings({
   thinkingStatus,
   thinkingLoader,
   activityMiniGame,
+  handoff,
+  handoffSkill,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -44,6 +46,7 @@ module.exports = function createHostSettings({
 
   let disposed = false;
   let active = false;
+  let activeLocationPath = '';
   let activeTab = 'dashboard';
   let mountedSidebar = null;
   let mountedNavContainer = null;
@@ -73,6 +76,7 @@ module.exports = function createHostSettings({
   let draggingChipId = null;
 
   const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
+  const readLocationPath = () => (typeof win?.location?.pathname === 'string' ? win.location.pathname : '');
 
   function ensureGlobalStyle() {
     if (!doc?.head || doc.getElementById?.(STYLE_ID)) return;
@@ -437,6 +441,8 @@ module.exports = function createHostSettings({
     if (thinkingStatus?.error) return t('thinkingStatusSaveFailed');
     if (thinkingLoader?.error) return t('thinkingLoaderSaveFailed');
     if (activityMiniGame?.error) return t('activityMiniGameSaveFailed');
+    if (handoff?.error) return t('handoffSaveFailed');
+    if (handoffSkill?.error) return t('handoffSkillSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -494,6 +500,8 @@ module.exports = function createHostSettings({
     void thinkingStatus?.choose?.(true);
     void thinkingLoader?.choose?.('matrix');
     void activityMiniGame?.choose?.('off');
+    void handoff?.choose?.(true);
+    void handoffSkill?.choose?.(false);
   }
 
   function resolvePanelBaseUrl() {
@@ -538,6 +546,7 @@ module.exports = function createHostSettings({
     panelHost.setAttribute('data-ag-pulse-settings-panel', 'true');
     panelHost.setAttribute('data-pulse-widget', 'true');
     panelHost.setAttribute('data-ag-i18n-ignore', 'true');
+    panelHost.setAttribute('translate', 'no');
     panelHost.hidden = !active;
     mountedContentPane.appendChild(panelHost);
 
@@ -614,8 +623,9 @@ module.exports = function createHostSettings({
     return g;
   }
 
-  function addRow(parent, title, ctrl, hint = '') {
+  function addRow(parent, title, ctrl, hint = '', settingKey = '') {
     const row = el('div', 'hs-row');
+    if (settingKey) row.setAttribute('data-setting-key', settingKey);
     const lbl = el('div', 'hs-row-label');
     lbl.appendChild(el('span', 'hs-row-title', title));
     if (hint) lbl.appendChild(el('span', 'hs-row-hint', hint));
@@ -712,6 +722,8 @@ module.exports = function createHostSettings({
       thinkingStatus?.enabled,
       thinkingLoader?.variant,
       activityMiniGame?.mode,
+      handoff?.enabled,
+      handoffSkill?.enabled,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -1311,6 +1323,50 @@ module.exports = function createHostSettings({
     );
     addRow(
       secBar,
+      t('handoffToggle'),
+      segGroup(t('handoffToggle'), [
+        {
+          label: t('handoffOff'),
+          attrs: { 'data-handoff-choice': 'false' },
+          active: handoff?.enabled === false,
+          failed: Boolean(handoff?.error && handoff?.enabled === false),
+          onClick: () => void handoff?.choose?.(false),
+        },
+        {
+          label: t('handoffOn'),
+          attrs: { 'data-handoff-choice': 'true' },
+          active: handoff?.enabled !== false,
+          failed: Boolean(handoff?.error && handoff?.enabled !== false),
+          onClick: () => void handoff?.choose?.(true),
+        },
+      ]),
+      t('handoffHint'),
+      'handoff'
+    );
+    addRow(
+      secBar,
+      t('handoffSkillToggle'),
+      segGroup(t('handoffSkillToggle'), [
+        {
+          label: t('handoffSkillOff'),
+          attrs: { 'data-handoff-skill-choice': 'false' },
+          active: handoffSkill?.enabled !== true,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled !== true),
+          onClick: () => void handoffSkill?.choose?.(false),
+        },
+        {
+          label: t('handoffSkillOn'),
+          attrs: { 'data-handoff-skill-choice': 'true' },
+          active: handoffSkill?.enabled === true,
+          failed: Boolean(handoffSkill?.error && handoffSkill?.enabled === true),
+          onClick: () => void handoffSkill?.choose?.(true),
+        },
+      ]),
+      t('handoffSkillHint'),
+      'handoffSkill'
+    );
+    addRow(
+      secBar,
       t('speedStyle'),
       segGroup(t('speedStyle'), [
         {
@@ -1342,6 +1398,7 @@ module.exports = function createHostSettings({
 
   function deactivate() {
     active = false;
+    activeLocationPath = '';
     stopAsciiPreviewTimer();
     if (mountedSidebar) {
       if (mountedSidebar.dataset) delete mountedSidebar.dataset.agPulseNavActive;
@@ -1365,6 +1422,7 @@ module.exports = function createHostSettings({
     if (!mountedContentPane || !ensurePanelHost()) return;
     if (!active) activeTab = canShowDashboard() ? 'dashboard' : 'settings';
     active = true;
+    activeLocationPath = readLocationPath();
     if (mountedSidebar.dataset) mountedSidebar.dataset.agPulseNavActive = 'true';
     mountedSidebar.setAttribute('data-ag-pulse-nav-active', 'true');
     if (navBtn) {
@@ -1414,13 +1472,29 @@ module.exports = function createHostSettings({
     lastSig = '';
   }
 
+  function isExternalNavEntry(node) {
+    if (!node || node === navBtn || node.nodeType !== 1) return false;
+    return Boolean(
+      node.hasAttribute?.('data-agy-powertools-root') ||
+      node.hasAttribute?.('data-agy-ext-root')
+    );
+  }
+
   function insertNavBtn(navContainer, anchor) {
     if (!navContainer || !navBtn) return;
     const target = findDirectChild(navContainer, anchor);
     if (target && target.parentElement === navContainer) {
-      if (target.nextSibling !== navBtn) {
-        navContainer.insertBefore(navBtn, target.nextSibling || null);
+      if (navBtn.parentElement === navContainer) {
+        // Already mounted after anchor: never displace sibling plugin entries (e.g. agy-powertools).
+        for (let cur = target.nextSibling; cur; cur = cur.nextSibling) {
+          if (cur === navBtn) return;
+        }
       }
+      let cursor = target.nextSibling;
+      while (cursor && isExternalNavEntry(cursor)) {
+        cursor = cursor.nextSibling;
+      }
+      navContainer.insertBefore(navBtn, cursor || null);
       return;
     }
     if (navBtn.parentElement !== navContainer) {
@@ -1442,6 +1516,10 @@ module.exports = function createHostSettings({
   function scan() {
     if (disposed || !doc) return;
     ensureGlobalStyle();
+    if (active && activeLocationPath) {
+      const nextPath = readLocationPath();
+      if (nextPath && nextPath !== activeLocationPath) deactivate();
+    }
     if (mountedSidebar && !mountedSidebar.isConnected) {
       teardownSidebar();
     }
@@ -1494,6 +1572,7 @@ module.exports = function createHostSettings({
     navBtn.setAttribute('data-testid', NAV_TEST_ID);
     navBtn.setAttribute('data-ag-pulse-settings-nav', 'true');
     navBtn.setAttribute('data-ag-i18n-ignore', 'true');
+    navBtn.setAttribute('translate', 'no');
     navBtn.appendChild(buildPulseIcon());
     navLabelEl = el('span', 'ag-pulse-sidebar-nav-label', navLabelText());
     navBtn.appendChild(navLabelEl);

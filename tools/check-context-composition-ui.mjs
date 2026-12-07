@@ -23,7 +23,7 @@ const tokenBase = tokenBaseMetrics({
     totalTokens: 16500,
     groups: [
       { name: 'Rules', numTokens: 6600, children: [{ name: '/repo/.rules/global.md', numTokens: 4600 }, { name: '/repo/.rules/style.md', numTokens: 2000 }] },
-      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 9300 }] },
+      { name: 'Skills', numTokens: 9300, children: [{ name: 'devflow', numTokens: 800 }, ...Array.from({ length: 34 }, (_, i) => ({ name: `skill-item-${String(i + 1).padStart(2, '0')}`, numTokens: 250 }))] },
       { name: 'Mcp Tools', numTokens: 600 },
     ],
   },
@@ -72,7 +72,9 @@ window.testOwner=owner;
 window.testPrefs={language:'en',languageGuideDismissed:true,quotaDisplay:'both',revision:1};
 window.testTokenBaseBroken=false;
 window.testTokenBaseFetched=false;
+window.testContextFractionOverride=null;
 window.testRequests=[];
+window.testHandoffPrompts=[];
 const samples=${JSON.stringify({ [cidA]: sampleA, [cidB]: sampleB })};
 const tokenBase=${JSON.stringify(tokenBase)};
 const attach=(comp)=>{
@@ -91,16 +93,36 @@ const windows={'5h':{remaining:0.874,available:true,resetAt:new Date(Date.now()+
 window.agPulseHost={
   getPreferences:async()=>window.testPrefs,
   setPreferences:async input=>(window.testPrefs={...window.testPrefs,...input,revision:window.testPrefs.revision+1}),
+  handoffModels:async()=>({
+    ok:true,
+    defaultModelId:'MODEL_PLACEHOLDER_M532',
+    currentModelId:'MODEL_PLACEHOLDER_M532',
+    models:[
+      {id:'MODEL_PLACEHOLDER_M532',label:'Gemini 4 Neon (High)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M535',label:'Gemini 4 Neon (XHigh)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M438',label:'Gemini 4 Carbon (Low)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M437',label:'Gemini 4 Carbon (Medium)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M427',label:'Gemini 4 Carbon (High)',tag:'New'},
+      {id:'MODEL_PLACEHOLDER_M538',label:'Claude Opus 5.5',tag:'Paid Pro',disabled:true},
+    ],
+  }),
+  handoffChat:async input=>{
+    window.testHandoffPrompts.push(input);
+    const seq=window.testHandoffPrompts.length;
+    const newCid='33333333-3333-4333-8333-33333333333'+seq;
+    return {ok:true,conversationId:newCid,url:'conversation://'+newCid,modelId:input?.model||'MODEL_PLACEHOLDER_M532',modelLabel:input?.model==='MODEL_PLACEHOLDER_M427'?'Gemini 4 Carbon (High)':'Gemini 4 Neon (High)'};
+  },
   getMetrics:async(input={})=>{
     window.testRequests.push({conversationId:input.conversationId||null,contextDetail:input.contextDetail===true});
     if(input.contextDetail===true&&!window.testTokenBaseBroken)window.testTokenBaseFetched=true;
     const s=samples[input.conversationId];
+    const baseSpeed=s?(window.testContextFractionOverride!=null?{...s.base,context:{...s.base.context,usedFraction:window.testContextFractionOverride}}:s.base):null;
     return {
       connection:'live',
       preferences:window.testPrefs,
       groups:[{id:'gemini',name:'Gemini',windows}],
       quotaUpdatedAt:'2026-11-21T08:00:00Z',
-      speed:s?{...s.base,contextComposition:attach(s.comp)}:null,
+      speed:baseSpeed?{...baseSpeed,contextComposition:attach(s.comp)}:null,
     };
   },
 };
@@ -349,8 +371,175 @@ try {
   const inlinePopText = await inlinePopover.textContent();
   assert.match(inlinePopText, /global\.md/);
   assert.match(inlinePopText, /style\.md/);
+  // Verify drilldown popover renders above Top-Layer #context-card (never occluded even over left/right columns)
+  const popTopLayer = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const pop = sr.getElementById('composition-drilldown-popover');
+    const r = pop.getBoundingClientRect();
+    const hitLeft = sr.elementFromPoint(r.left + 12, r.top + 12);
+    const hitCenter = sr.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      popoverAttr: pop.getAttribute('popover'),
+      popoverOpen: pop.matches(':popover-open'),
+      leftCoveredByPop: Boolean(hitLeft && (hitLeft === pop || pop.contains(hitLeft))),
+      centerCoveredByPop: Boolean(hitCenter && (hitCenter === pop || pop.contains(hitCenter))),
+    };
+  });
+  assert.deepEqual(popTopLayer, { popoverAttr: 'manual', popoverOpen: true, leftCoveredByPop: true, centerCoveredByPop: true }, 'drilldown popover must stack above Top-Layer context card');
+  // Verify Skills item also reveals unoccluded above #context-card
+  const skillsDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="skills"]');
+  await page.mouse.move(4, 4);
+  await inlinePopover.waitFor({ state: 'hidden' });
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await skillsDrillTarget.hover();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('composition-drilldown-popover')?.dataset.activeId === 'skills');
+  const skillsHitOk = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const pop = sr.getElementById('composition-drilldown-popover');
+    const r = pop.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    const list = pop.querySelector('.comp-pop-list');
+    const rowHeights = [...pop.querySelectorAll('.comp-pop-row')].map(el => Math.round(el.getBoundingClientRect().height));
+    return {
+      hitOk: Boolean(hit && (hit === pop || pop.contains(hit))),
+      listDisplay: list ? getComputedStyle(list).display : '',
+      rowCount: rowHeights.length,
+      minRowHeight: rowHeights.length ? Math.min(...rowHeights) : 0,
+      scrollable: Boolean(list && list.scrollHeight > list.clientHeight + 100),
+    };
+  });
+  assert.equal(skillsHitOk.hitOk, true, 'skills drilldown popover must stay unoccluded above context card');
+  assert.equal(skillsHitOk.listDisplay, 'flex', 'drilldown list must use flex column so long lists scroll without squashing rows');
+  assert.ok(skillsHitOk.rowCount >= 35, `expected >=35 skill drilldown rows, got ${skillsHitOk.rowCount}`);
+  assert.equal(skillsHitOk.scrollable, true, 'long skill drilldown list must scroll inside popover');
+  assert.ok(skillsHitOk.minRowHeight >= 22, `drilldown rows must keep >=22px height without vertical clipping, got ${skillsHitOk.minRowHeight}px`);
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
+
+  // 7c. Inline Handoff opens goal + model popover and spawns a new same-directory session without touching current chat (#214)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
+  await handoffBtn.waitFor({ state: 'visible' });
+  await handoffBtn.click();
+  const handoffPop = page.locator('#ag-pulse-status-bar').locator('#handoff-popover');
+  await handoffPop.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => window.testHandoffPrompts.length), 0, 'opening goal popover must not spawn before Send click');
+  const hpBox = await handoffPop.boundingBox();
+  const barRect = await page.locator('#ag-pulse-status-bar').locator('.bar').boundingBox();
+  assert.ok(hpBox && barRect && hpBox.y + hpBox.height <= barRect.y + 1, 'handoff goal popover must stay above bar without covering it');
+  await page.waitForFunction(() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('handoff-model-menu')?.querySelectorAll('button.handoff-model-option')?.length || 0) >= 3);
+  // Blank input + clicking Send defaults goal to 继续 and renders Open/Copy actions without touching current editor
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-send-btn').click();
+  await page.waitForFunction(() => window.testHandoffPrompts.length === 1);
+  const firstCall = await page.evaluate(() => window.testHandoffPrompts[0]);
+  assert.equal(firstCall.conversationId, cidA);
+  assert.equal(firstCall.goal, '继续');
+  assert.equal(firstCall.model, 'MODEL_PLACEHOLDER_M532');
+  assert.equal(firstCall.locale, 'zh-CN');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-open-btn').waitFor({ state: 'visible' });
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-copy-link-btn').waitFor({ state: 'visible' });
+  const editorAfterSpawn = await page.evaluate(() => document.querySelector('[contenteditable="true"]')?.textContent || '');
+  assert.equal(editorAfterSpawn, '', 'direct new-session handoff must never inject text into current composer');
+  // Verify "Open session" clicks the inner React Router <a href="/c/<cid>"> rather than the dead outer [data-cascade-id] div
+  await page.evaluate(() => {
+    window.testNavClicks = [];
+    const newCid = '33333333-3333-4333-8333-333333333331';
+    const row = document.createElement('div');
+    row.setAttribute('data-testid', 'conversation-row-sidebar');
+    row.setAttribute('data-cascade-id', newCid);
+    row.addEventListener('click', e => { if (e.target === row) window.testNavClicks.push('outer-div'); });
+    const link = document.createElement('a');
+    link.setAttribute('href', `/c/${newCid}`);
+    link.textContent = 'Spawned Session';
+    link.addEventListener('click', e => { e.preventDefault(); window.testNavClicks.push(`anchor:${newCid}`); });
+    row.append(link);
+    document.body.append(row);
+  });
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-open-btn').click();
+  await handoffPop.waitFor({ state: 'hidden' });
+  const navClicks = await page.evaluate(() => window.testNavClicks);
+  assert.deepEqual(navClicks, ['anchor:33333333-3333-4333-8333-333333333331'], 'Open session must click inner <a href="/c/<cid>"> instead of outer data-cascade-id div');
+  // Re-open handoff popover for 2-level cascading model picker check
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await handoffBtn.click();
+  await handoffPop.waitFor({ state: 'visible' });
+  // Open 2-level cascading model menu (never native <select>), hover Gemini 4 Carbon -> pick High in submenu + custom goal + Enter
+  assert.equal(await page.evaluate(() => Boolean(document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('#handoff-popover select'))), false, 'handoff model picker must use custom menu instead of native select');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-model-trigger').click();
+  const modelMenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-menu');
+  await modelMenu.waitFor({ state: 'visible' });
+  const menuTopLayer = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const menu = sr.getElementById('handoff-model-menu');
+    const r = menu.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    const disabledOpus = sr.querySelector('#handoff-model-menu [data-family-key="claude opus 5.5"]')?.disabled === true;
+    return { popoverOpen: menu.matches(':popover-open'), unoccluded: Boolean(hit && (hit === menu || menu.contains(hit))), disabledOpus };
+  });
+  assert.deepEqual(menuTopLayer, { popoverOpen: true, unoccluded: true, disabledOpus: true }, 'custom cascading model menu must stack in Top Layer and disable Paid Pro models');
+  await modelMenu.locator('[data-family-key="gemini 4 carbon"]').hover();
+  const modelSubmenu = page.locator('#ag-pulse-status-bar').locator('#handoff-model-submenu');
+  await modelSubmenu.waitFor({ state: 'visible' });
+  const submenuTiers = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const sub = sr.getElementById('handoff-model-submenu');
+    const r = sub.getBoundingClientRect();
+    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
+    return {
+      popoverOpen: sub.matches(':popover-open'),
+      unoccluded: Boolean(hit && (hit === sub || sub.contains(hit))),
+      tiers: [...sub.querySelectorAll('.handoff-model-opt-label')].map(n => n.textContent),
+    };
+  });
+  assert.deepEqual(submenuTiers, { popoverOpen: true, unoccluded: true, tiers: ['Low', 'Medium', 'High'] }, 'thinking effort submenu must be ordered Low -> Medium -> High and unoccluded');
+  await modelSubmenu.locator('[data-model-id="MODEL_PLACEHOLDER_M427"]').click();
+  await modelMenu.waitFor({ state: 'hidden' });
+  await modelSubmenu.waitFor({ state: 'hidden' });
+  const goalInput = page.locator('#ag-pulse-status-bar').locator('#handoff-goal-input');
+  await goalInput.fill('只验证 /Users/alice/repo 发布清单 token=sk-secret1234567890');
+  await goalInput.press('Enter');
+  await page.waitForFunction(() => window.testHandoffPrompts.length === 2);
+  const secondCall = await page.evaluate(() => window.testHandoffPrompts[1]);
+  assert.equal(secondCall.model, 'MODEL_PLACEHOLDER_M427');
+  assert.equal(secondCall.goal, '只验证 ~/repo 发布清单 token=[REDACTED]');
+  await page.locator('#ag-pulse-status-bar').locator('#handoff-pop-close').click();
+  await handoffPop.waitFor({ state: 'hidden' });
+
+  // 7d. Bundled agy-handoff skill defaults off (opt-in) and is decoupled from the Handoff button; disabling handoff hides the button (#214)
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').getAttribute('aria-pressed'), 'true', 'bundled agy-handoff skill must default to disabled (0-skill install)');
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="true"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  assert.equal(await handoffBtn.isVisible(), true, 'inline handoff button must keep working standalone when bundled skill is disabled');
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="false"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
+  assert.equal(await handoffBtn.isVisible(), false, 'disabling handoff must hide inline handoff button');
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="true"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+
+  // 7e. 80% waterline bubble appears when >=80% and its Settings shortcut opens & highlights handoff row
+  await page.evaluate(() => { window.testContextFractionOverride = 0.85; });
+  const wlTip = page.locator('#ag-pulse-status-bar').locator('#context-waterline-tip');
+  await wlTip.waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('#ag-pulse-status-bar').locator('#waterline-settings-btn').click();
+  await wlTip.waitFor({ state: 'hidden' });
+  const highlighted = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      settingsOpen: sr.getElementById('pulse-settings-dialog')?.getAttribute('data-open'),
+      highlighted: sr.querySelector('[data-setting-key="handoff"]')?.getAttribute('data-highlighted'),
+      skillHighlighted: sr.querySelector('[data-setting-key="handoffSkill"]')?.getAttribute('data-highlighted'),
+    };
+  });
+  assert.deepEqual(highlighted, { settingsOpen: 'true', highlighted: 'true', skillHighlighted: 'true' });
+  await page.evaluate(() => { window.testContextFractionOverride = null; });
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
 
   // 8. Composition segment colors stay distinct per category in both themes (#196)
   const SEG_CLASSES = { chat: ['chatMessages', 'user'], tool: ['tools', 'tool'], system: ['systemPrompt', 'system'], rules: ['rules', 'customization', 'group-rules'], skills: ['skills', 'group-skills'], subagents: ['subagents', 'group-subagents'], plugins: ['plugins'], mcp: ['mcpTools', 'group-mcp'], thinking: ['thinking'], reply: ['reply'], assistant: ['assistant'], other: ['other'] };
