@@ -3022,6 +3022,7 @@ function syncHandoffVisibility(){
 }
 $('comp-handoff-btn')?.addEventListener('click',async()=>{
   const btn=$('comp-handoff-btn');
+  const labelEl=$('comp-handoff-btn-text')||btn;
   if(!btn)return;
   const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
   const model=snapshot?.speed?.context?.model||snapshot?.speed?.model||'';
@@ -3032,7 +3033,7 @@ $('comp-handoff-btn')?.addEventListener('click',async()=>{
       const data=await res.json().catch(()=>null);
       if(data?.ok&&data.conversationId){
         launched=true;
-        btn.textContent=`${t('handoffSkillSent')} · ${String(data.conversationId).slice(0,8)}`;
+        labelEl.textContent=`${t('handoffSkillSent')} · ${String(data.conversationId).slice(0,8)}`;
       }
     }
   }catch{}
@@ -3044,10 +3045,10 @@ $('comp-handoff-btn')?.addEventListener('click',async()=>{
     if(!copied){
       try{const ta=document.createElement('textarea');ta.value=prompt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.append(ta);ta.select();copied=document.execCommand('copy');ta.remove();}catch{}
     }
-    btn.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
+    labelEl.textContent=t(copied?'handoffSkillCopied':'compositionCopyFailed');
   }
   clearTimeout(handoffSkillTimer);
-  handoffSkillTimer=setTimeout(()=>{handoffSkillTimer=null;if($('comp-handoff-btn'))$('comp-handoff-btn').textContent=t('handoffButton');},2600);
+  handoffSkillTimer=setTimeout(()=>{handoffSkillTimer=null;const el=$('comp-handoff-btn-text')||$('comp-handoff-btn');if(el)el.textContent=t('handoffButton');},2600);
 });
 $('trend-mode-total')?.addEventListener('click',()=>{trendMode='total';renderContextComposition(snapshot?.speed?.contextComposition||null);});
 $('trend-mode-delta')?.addEventListener('click',()=>{trendMode='delta';renderContextComposition(snapshot?.speed?.contextComposition||null);});
