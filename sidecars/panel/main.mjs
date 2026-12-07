@@ -21,6 +21,7 @@ import { readHostTheme } from '../../compat/host-theme.mjs';
 import { readHostOrchestrator } from '../../compat/host-orchestrator.mjs';
 import { panelAppSource,panelPageSource } from './panel-source.mjs';
 import { AppUpdater, releaseRuntimeDirectory } from './updater.mjs';
+import { AccountManager } from './account-manager.mjs';
 import { scheduleHostRelaunch } from '../../compat/debug-relaunch.mjs';
 import {
   sanitizeRemoteHost,
@@ -58,6 +59,20 @@ store.onTrajectory=async(scope,id,raw,options={})=>{
 store.onBackgroundResult=(scope,id,file,options)=>usage.ingestDisk(scope,id,file,options);
 const preferences=new PreferencesStore();
 const updater=new AppUpdater({pluginDir:join(HERE,'..','..'),dataDir:paths.data});
+const accountManager = new AccountManager({
+  dataDir: paths.data,
+  profileDir: paths.profile,
+  quotaSnapshots: store.quotaSnapshots,
+  owns,
+  relaunch: () => relaunchHost('manual'),
+});
+const handleAccountRequest = async (input = {}) => {
+  if (ownership && !await ownership.isOwner()) {
+    return { ok: false, code: 'NOT_OWNER', error: 'Sidecar ownership changed' };
+  }
+  runtimeSettings();
+  return accountManager.request(input);
+};
 let liveComposerModel = null;
 const remoteBackoff = createUnreachableTracker();
 const metrics = async input => {
@@ -354,6 +369,7 @@ const integration = new RuntimeUi({
   sessionAudit,
   handoffModels: input => listHandoffModels({ client: store.client, conversationId: input?.conversationId || null }),
   handoffSpawn: async input => spawnHandoffConversation({ client: store.client, sourceConversationId: input?.sourceConversationId || null, goal: input?.goal || '', model: input?.model || '', locale: input?.locale || 'en', useSkill: (await preferences.get().catch(() => ({}))).handoffSkill === true }),
+  accounts: handleAccountRequest,
   owner:ownership?.token,owns:()=>ownership?ownership.isOwner():true,
   source: rendererSource(),
   sourceForTarget: rendererSource,
@@ -446,6 +462,8 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
     try{return await relaunchHost('manual');}
     catch{return new Response(JSON.stringify({error:'Relaunch failed'}),{status:500,contentType:'application/json'});}
   },'POST');
+  app.api('/api/accounts', () => handleAccountRequest({ action: 'status' }), 'GET');
+  app.api('/api/accounts', data => handleAccountRequest(data), 'POST');
   app.run();
   sidecarStartedAt = Date.now();
   integration.start();
@@ -462,6 +480,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   const shutdown=async()=>{
     clearTimeout(passiveUpdateBoot);clearInterval(passiveUpdateTimer);
     try { remoteBridge?.close(); } catch {}
+    accountManager.dispose();
     auditService.dispose();insightsScanner.dispose();usage.dispose();store.dispose();
     const exitTimer=setTimeout(()=>process.exit(0),2000);exitTimer.unref();
     await integration.stop();ownership.stop();process.exit(0);
@@ -523,6 +542,25 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       if (req.method === 'POST' && sameOrigin) {
         try { res.end(JSON.stringify(await relaunchHost('manual'))); }
         catch { res.writeHead(500); res.end(JSON.stringify({ error: 'Relaunch failed' })); }
+        return;
+      }
+      res.writeHead(405); res.end(); return;
+    }
+    if (url.pathname === '/api/accounts') {
+      const sameOrigin = req.headers.origin === `http://${host}`;
+      if (req.headers.origin && !sameOrigin) { res.writeHead(403); res.end(); return; }
+      res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (req.method === 'GET') {
+        try { res.end(JSON.stringify(await handleAccountRequest({ action: 'status' }))); }
+        catch { res.writeHead(500); res.end(JSON.stringify({ ok: false, error: 'Account service unavailable' })); }
+        return;
+      }
+      if (req.method === 'POST' && sameOrigin && String(req.headers['content-type']).startsWith('application/json')) {
+        let body = '';
+        try {
+          for await (const chunk of req) { body += chunk; if (body.length > 4096) throw new Error('Payload too large'); }
+          res.end(JSON.stringify(await handleAccountRequest(JSON.parse(body || '{}'))));
+        } catch { res.writeHead(400); res.end(JSON.stringify({ ok: false, error: 'Invalid account request' })); }
         return;
       }
       res.writeHead(405); res.end(); return;

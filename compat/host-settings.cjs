@@ -24,6 +24,7 @@ module.exports = function createHostSettings({
   quotaForecast,
   handoff,
   handoffSkill,
+  accounts = null,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -69,6 +70,22 @@ module.exports = function createHostSettings({
   let scanFrame = null;
   let lastSig = '';
   let draggingChipId = null;
+  let accountPollTimer = null;
+  let accountEpoch = 0;
+  const accountState = {
+    loaded: false,
+    loading: false,
+    busy: false,
+    switchingId: '',
+    data: null,
+    error: '',
+    info: '',
+    confirmRemoveId: '',
+    showFallbackGuide: false,
+    pasteDraft: '',
+    copiedLink: false,
+    relaunchState: '',
+  };
 
   const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
   const readLocationPath = () => (typeof win?.location?.pathname === 'string' ? win.location.pathname : '');
@@ -320,6 +337,34 @@ module.exports = function createHostSettings({
       '.hs-switch[aria-checked="true"]::after{transform:translateX(15px);}',
       '.hs-switch:disabled{opacity:.5;cursor:not-allowed;}',
       '.hs-subblock{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--pulse-background,#1c1d1f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
+      '.hs-acc-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.hs-btn{padding:4px 10px;border-radius:7px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-control,#383b3f);color:var(--pulse-foreground,#e1e3e7);font-size:12px;line-height:1.25;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}',
+      '.hs-btn:hover:not(:disabled){background:var(--pulse-selected,#444950);}',
+      '.hs-btn:disabled{opacity:.5;cursor:not-allowed;}',
+      '.hs-btn-primary{background:var(--pulse-accent,#315fc4);border-color:var(--pulse-accent,#315fc4);color:#fff;}',
+      '.hs-btn-primary:hover:not(:disabled){filter:brightness(1.08);background:var(--pulse-accent,#315fc4);}',
+      '.hs-btn-danger{border-color:var(--pulse-danger,#e99b9b);color:var(--pulse-danger,#e99b9b);background:transparent;}',
+      '.hs-btn-danger:hover:not(:disabled){background:rgba(233,155,155,.12);}',
+      '.hs-acc-note{margin:0;font-size:11px;line-height:1.45;color:var(--pulse-muted,#adb2ba);}',
+      '.hs-acc-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:8px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
+      '.hs-acc-banner.is-warn{border-color:rgba(217,119,6,.55);background:rgba(217,119,6,.10);}',
+      '.hs-acc-banner.is-info{border-color:rgba(49,95,196,.45);background:rgba(49,95,196,.10);}',
+      '.hs-acc-banner-text{font-size:12px;color:var(--pulse-foreground,#e1e3e7);flex:1;min-width:180px;}',
+      '.hs-acc-list{display:flex;flex-direction:column;gap:8px;}',
+      '.hs-acc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:9px;border:1px solid var(--pulse-separator,rgba(255,255,255,.08));background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
+      '.hs-acc-card.is-active{border-color:var(--pulse-accent,#85a8ff);}',
+      '.hs-acc-meta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}',
+      '.hs-acc-head-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.hs-acc-label{font-size:13px;font-weight:600;color:var(--pulse-foreground,#e1e3e7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.hs-acc-badge{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);font-weight:500;}',
+      '.hs-acc-badge.is-active{background:rgba(49,95,196,.22);color:var(--pulse-accent,#85a8ff);}',
+      '.hs-acc-sub{font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
+      '.hs-acc-login{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border-radius:9px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-background,#1c1d1f);}',
+      '.hs-acc-url{font-family:var(--pulse-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11px;padding:6px 8px;border-radius:6px;background:var(--pulse-card,#2a2c2f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));color:var(--pulse-muted,#adb2ba);word-break:break-all;max-height:54px;overflow:auto;user-select:all;}',
+      '.hs-acc-input-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.hs-acc-input{flex:1;min-width:200px;padding:5px 9px;border-radius:7px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-card,#2a2c2f);color:var(--pulse-foreground,#e1e3e7);font-size:12px;}',
+      '.hs-acc-msg{margin:0;font-size:11px;color:var(--pulse-muted,#adb2ba);}',
+      '.hs-acc-msg.is-error{color:var(--pulse-danger,#e99b9b);}',
       '.hs-footnote{margin:0;min-height:16px;font-size:12px;color:var(--pulse-danger,#e99b9b);}',
     ].join('');
   }
@@ -581,10 +626,409 @@ module.exports = function createHostSettings({
     }
   }
 
+  function clearAccountPoll() {
+    if (accountPollTimer !== null) {
+      clearTimeout(accountPollTimer);
+      accountPollTimer = null;
+    }
+  }
+
+  function scheduleAccountPoll() {
+    clearAccountPoll();
+    if (disposed || !active || typeof accounts !== 'function') return;
+    if (accountState.data?.activeLogin?.status !== 'completing') return;
+    accountPollTimer = setTimeout(() => {
+      accountPollTimer = null;
+      if (!disposed && active) void loadAccounts({ silent: true });
+    }, 1500);
+  }
+
+  function applyAccountStatusPayload(res) {
+    if (!res || typeof res !== 'object') return false;
+    const status = res.status && typeof res.status === 'object' ? res.status : (typeof res.supported === 'boolean' ? res : null);
+    if (!status) return false;
+    accountState.data = status;
+    accountState.loaded = true;
+    if (status.lastLoginOutcome?.status === 'error' && status.lastLoginOutcome.error) {
+      accountState.error = status.lastLoginOutcome.error;
+    }
+    if (!status.activeLogin && accountState.pasteDraft) {
+      accountState.pasteDraft = '';
+    }
+    scheduleAccountPoll();
+    return true;
+  }
+
+  async function loadAccounts({ silent = false, skipInitialRender = false } = {}) {
+    if (disposed || typeof accounts !== 'function') return;
+    const epoch = ++accountEpoch;
+    if (!silent) {
+      accountState.loading = true;
+      accountState.error = '';
+      if (active && !skipInitialRender) renderPanel();
+    }
+    try {
+      const res = await accounts({ action: 'status' });
+      if (disposed || epoch !== accountEpoch) return;
+      accountState.loading = false;
+      if (!applyAccountStatusPayload(res)) {
+        accountState.loaded = true;
+        accountState.error = res?.error || t('accountsActionFailed');
+      }
+    } catch {
+      if (disposed || epoch !== accountEpoch) return;
+      accountState.loading = false;
+      accountState.loaded = true;
+      accountState.error = t('accountsActionFailed');
+    }
+    if (active) renderPanel();
+  }
+
+  async function runAccountAction(payload, { switchingId = '', onDone = null } = {}) {
+    if (disposed || typeof accounts !== 'function' || accountState.busy) return;
+    accountState.busy = true;
+    accountState.switchingId = switchingId;
+    accountState.error = '';
+    accountState.info = '';
+    accountState.copiedLink = false;
+    if (active) renderPanel();
+    try {
+      const res = await accounts(payload);
+      if (disposed) return;
+      applyAccountStatusPayload(res);
+      if (res?.code === 'CLI_NOT_FOUND') {
+        accountState.showFallbackGuide = true;
+      } else if (res?.ok === false) {
+        accountState.error = res.error || t('accountsActionFailed');
+      }
+      if (typeof onDone === 'function') onDone(res);
+    } catch {
+      if (disposed) return;
+      accountState.error = t('accountsActionFailed');
+    } finally {
+      if (!disposed) {
+        accountState.busy = false;
+        accountState.switchingId = '';
+        if (active) renderPanel();
+      }
+    }
+  }
+
+  function formatCachedQuotaSummary(item) {
+    const groups = Array.isArray(item?.groups) ? item.groups : [];
+    const primary = groups.find(g => g?.windows?.['5h']?.available || g?.windows?.weekly?.available) || groups[0];
+    if (!primary) return t('accountsQuotaNoSnap');
+    const fmtPct = win => (win?.available && typeof win.remaining === 'number' && Number.isFinite(win.remaining))
+      ? `${Math.round(win.remaining * 100)}%`
+      : '—';
+    return t('accountsQuotaCached', {
+      five: fmtPct(primary.windows?.['5h']),
+      week: fmtPct(primary.windows?.weekly),
+    });
+  }
+
+  function buildAccountsSection() {
+    const sec = el('section', 'hs-section');
+    sec.setAttribute('data-accounts-section', 'true');
+
+    const secHead = el('div', 'hs-sec-head');
+    secHead.appendChild(el('span', '', t('settingsSectionAccounts')));
+    const headerActions = el('div', 'hs-acc-actions');
+
+    const refreshBtn = el('button', 'hs-btn', t('accountsRefresh'));
+    refreshBtn.type = 'button';
+    refreshBtn.setAttribute('data-account-action', 'refresh');
+    refreshBtn.disabled = accountState.loading || accountState.busy;
+    refreshBtn.addEventListener('click', () => {
+      accountState.showFallbackGuide = false;
+      void loadAccounts();
+    });
+    headerActions.appendChild(refreshBtn);
+
+    const data = accountState.data;
+    if (data?.supported !== false) {
+      const hasActiveInList = Boolean(data?.currentAccountId);
+      if (!hasActiveInList) {
+        const collectQuickBtn = el('button', 'hs-btn', t('accountsCollectCurrent'));
+        collectQuickBtn.type = 'button';
+        collectQuickBtn.setAttribute('data-account-action', 'collect');
+        collectQuickBtn.disabled = accountState.busy || accountState.loading;
+        collectQuickBtn.addEventListener('click', () => {
+          accountState.showFallbackGuide = false;
+          void runAccountAction({ action: 'import-current' });
+        });
+        headerActions.appendChild(collectQuickBtn);
+      }
+
+      const addBtn = el('button', 'hs-btn hs-btn-primary', t('accountsAdd'));
+      addBtn.type = 'button';
+      addBtn.setAttribute('data-account-action', 'add');
+      addBtn.disabled = accountState.busy || accountState.loading || Boolean(data?.activeLogin);
+      addBtn.addEventListener('click', () => {
+        if (data && data.cliAvailable === false) {
+          accountState.showFallbackGuide = true;
+          accountState.error = '';
+          renderPanel();
+          return;
+        }
+        accountState.showFallbackGuide = false;
+        void runAccountAction({ action: 'login-start' });
+      });
+      headerActions.appendChild(addBtn);
+    }
+
+    secHead.appendChild(headerActions);
+    sec.appendChild(secHead);
+    sec.appendChild(el('p', 'hs-acc-note', t('accountsComplianceNote')));
+
+    if (accountState.loading && !accountState.loaded) {
+      sec.appendChild(el('p', 'hs-acc-msg', t('accountsLoading')));
+      return sec;
+    }
+
+    if (data && data.supported === false) {
+      sec.appendChild(el('p', 'hs-acc-msg is-error', t('accountsUnsupported')));
+      return sec;
+    }
+
+    if (data?.restartRequired || data?.switchIncomplete) {
+      const banner = el('div', 'hs-acc-banner is-warn');
+      banner.setAttribute('data-account-restart-banner', 'true');
+      const msgText = data.switchIncomplete ? t('accountsSwitchIncomplete') : t('accountsRestartTitle');
+      banner.appendChild(el('span', 'hs-acc-banner-text', msgText));
+      const relaunchBtn = el(
+        'button',
+        'hs-btn hs-btn-primary',
+        accountState.relaunchState === 'busy' ? t('accountsRelaunching') : t('accountsRelaunchBtn'),
+      );
+      relaunchBtn.type = 'button';
+      relaunchBtn.setAttribute('data-account-action', 'relaunch');
+      relaunchBtn.disabled = accountState.busy || accountState.relaunchState === 'busy';
+      relaunchBtn.addEventListener('click', () => {
+        accountState.relaunchState = 'busy';
+        void runAccountAction({ action: 'relaunch' }, {
+          onDone: res => {
+            if (res?.scheduled) {
+              accountState.relaunchState = 'sent';
+              accountState.info = t('accountsRelaunchSent');
+            } else {
+              accountState.relaunchState = '';
+              accountState.error = t('accountsRelaunchFailed');
+            }
+          },
+        });
+      });
+      banner.appendChild(relaunchBtn);
+      sec.appendChild(banner);
+    }
+
+    if (data?.uncollectedLogin) {
+      const banner = el('div', 'hs-acc-banner is-info');
+      banner.setAttribute('data-account-uncollected-banner', 'true');
+      banner.appendChild(el('span', 'hs-acc-banner-text', t('accountsUncollectedHint', { label: data.uncollectedLogin.maskedLabel })));
+      const btn = el('button', 'hs-btn hs-btn-primary', t('accountsCollectCurrent'));
+      btn.type = 'button';
+      btn.setAttribute('data-account-action', 'collect-banner');
+      btn.disabled = accountState.busy;
+      btn.addEventListener('click', () => void runAccountAction({ action: 'import-current' }));
+      banner.appendChild(btn);
+      sec.appendChild(banner);
+    }
+
+    if (data?.stashedLogin) {
+      const banner = el('div', 'hs-acc-banner is-info');
+      banner.setAttribute('data-account-stashed-banner', 'true');
+      banner.appendChild(el('span', 'hs-acc-banner-text', t('accountsStashedHint', { label: data.stashedLogin.maskedLabel })));
+      const btn = el('button', 'hs-btn', t('accountsRestoreStashed'));
+      btn.type = 'button';
+      btn.setAttribute('data-account-action', 'restore-stashed');
+      btn.disabled = accountState.busy;
+      btn.addEventListener('click', () => void runAccountAction({ action: 'restore-stashed' }));
+      banner.appendChild(btn);
+      sec.appendChild(banner);
+    }
+
+    if (data?.activeLogin?.authUrl) {
+      const loginBox = el('div', 'hs-acc-login');
+      loginBox.setAttribute('data-account-login-box', 'true');
+      loginBox.appendChild(el('div', 'hs-row-title', t('accountsLoginTitle')));
+      loginBox.appendChild(el('div', 'hs-row-hint', t('accountsLoginHint')));
+
+      const urlBox = el('div', 'hs-acc-url', data.activeLogin.authUrl);
+      urlBox.setAttribute('data-account-login-url', 'true');
+      loginBox.appendChild(urlBox);
+
+      const linkRow = el('div', 'hs-acc-actions');
+      const openLink = el('a', 'hs-btn hs-btn-primary', t('accountsLoginOpen'));
+      openLink.href = data.activeLogin.authUrl;
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      linkRow.appendChild(openLink);
+
+      const copyBtn = el('button', 'hs-btn', accountState.copiedLink ? t('accountsLoginCopied') : t('accountsLoginCopy'));
+      copyBtn.type = 'button';
+      copyBtn.setAttribute('data-account-action', 'copy-login-url');
+      copyBtn.addEventListener('click', () => {
+        try {
+          void win?.navigator?.clipboard?.writeText?.(data.activeLogin.authUrl);
+        } catch {}
+        accountState.copiedLink = true;
+        renderPanel();
+      });
+      linkRow.appendChild(copyBtn);
+
+      const cancelBtn = el('button', 'hs-btn', t('accountsLoginCancelRestore'));
+      cancelBtn.type = 'button';
+      cancelBtn.setAttribute('data-account-login-cancel', 'true');
+      cancelBtn.disabled = accountState.busy;
+      cancelBtn.addEventListener('click', () => {
+        accountState.pasteDraft = '';
+        void runAccountAction({ action: 'login-cancel', flowId: data.activeLogin.flowId });
+      });
+      linkRow.appendChild(cancelBtn);
+      loginBox.appendChild(linkRow);
+
+      const inputRow = el('div', 'hs-acc-input-row');
+      const pasteInput = el('input', 'hs-acc-input');
+      pasteInput.type = 'text';
+      pasteInput.placeholder = t('accountsLoginPlaceholder');
+      pasteInput.value = accountState.pasteDraft;
+      pasteInput.setAttribute('data-account-login-input', 'true');
+      pasteInput.disabled = accountState.busy || data.activeLogin.status === 'completing';
+      pasteInput.addEventListener('input', () => {
+        accountState.pasteDraft = pasteInput.value;
+      });
+      const submitBtn = el(
+        'button',
+        'hs-btn hs-btn-primary',
+        data.activeLogin.status === 'completing' ? t('accountsLoginSubmitting') : t('accountsLoginSubmit'),
+      );
+      submitBtn.type = 'button';
+      submitBtn.setAttribute('data-account-login-submit', 'true');
+      submitBtn.disabled = accountState.busy || data.activeLogin.status === 'completing';
+      submitBtn.addEventListener('click', () => {
+        const value = pasteInput.value || accountState.pasteDraft;
+        void runAccountAction({
+          action: 'login-paste',
+          flowId: data.activeLogin.flowId,
+          input: value,
+        }, {
+          onDone: res => {
+            if (res?.ok && res.completed) accountState.pasteDraft = '';
+          },
+        });
+      });
+      inputRow.appendChild(pasteInput);
+      inputRow.appendChild(submitBtn);
+      loginBox.appendChild(inputRow);
+      sec.appendChild(loginBox);
+    } else if (accountState.showFallbackGuide) {
+      const guide = el('div', 'hs-acc-login');
+      guide.setAttribute('data-account-cli-fallback', 'true');
+      guide.appendChild(el('div', 'hs-row-title', t('accountsCliFallbackTitle')));
+      guide.appendChild(el('div', 'hs-row-hint', t('accountsCliFallbackHint')));
+      const row = el('div', 'hs-acc-actions');
+      const collectBtn = el('button', 'hs-btn hs-btn-primary', t('accountsCollectCurrent'));
+      collectBtn.type = 'button';
+      collectBtn.disabled = accountState.busy;
+      collectBtn.addEventListener('click', () => {
+        accountState.showFallbackGuide = false;
+        void runAccountAction({ action: 'import-current' });
+      });
+      const closeBtn = el('button', 'hs-btn', t('accountsCancel'));
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', () => {
+        accountState.showFallbackGuide = false;
+        renderPanel();
+      });
+      row.appendChild(collectBtn);
+      row.appendChild(closeBtn);
+      guide.appendChild(row);
+      sec.appendChild(guide);
+    }
+
+    const list = Array.isArray(data?.accounts) ? data.accounts : [];
+    if (list.length === 0) {
+      sec.appendChild(el('p', 'hs-acc-msg', t('accountsEmpty')));
+    } else {
+      const listWrap = el('div', 'hs-acc-list');
+      for (const item of list) {
+        const card = el('div', item.active ? 'hs-acc-card is-active' : 'hs-acc-card');
+        card.setAttribute('data-account-row', item.id);
+        if (item.active) card.setAttribute('data-account-active', 'true');
+
+        const meta = el('div', 'hs-acc-meta');
+        const headRow = el('div', 'hs-acc-head-row');
+        headRow.appendChild(el('span', 'hs-acc-label', item.maskedLabel));
+        if (item.planTag) headRow.appendChild(el('span', 'hs-acc-badge', item.planTag));
+        if (item.active) headRow.appendChild(el('span', 'hs-acc-badge is-active', t('accountsActiveBadge')));
+        meta.appendChild(headRow);
+        meta.appendChild(el('span', 'hs-acc-sub', formatCachedQuotaSummary(item)));
+        card.appendChild(meta);
+
+        const actions = el('div', 'hs-acc-actions');
+        if (!item.active) {
+          const isThisSwitching = accountState.busy && accountState.switchingId === item.id;
+          const switchBtn = el('button', 'hs-btn hs-btn-primary', isThisSwitching ? t('accountsSwitching') : t('accountsSwitch'));
+          switchBtn.type = 'button';
+          switchBtn.setAttribute('data-account-switch', item.id);
+          switchBtn.disabled = accountState.busy || Boolean(data?.activeLogin);
+          switchBtn.addEventListener('click', () => {
+            accountState.confirmRemoveId = '';
+            void runAccountAction({ action: 'switch', accountId: item.id }, { switchingId: item.id });
+          });
+          actions.appendChild(switchBtn);
+        }
+
+        if (accountState.confirmRemoveId === item.id) {
+          const confirmBtn = el('button', 'hs-btn hs-btn-danger', t('accountsRemoveConfirm'));
+          confirmBtn.type = 'button';
+          confirmBtn.setAttribute('data-account-remove-confirm', item.id);
+          confirmBtn.disabled = accountState.busy;
+          confirmBtn.addEventListener('click', () => {
+            accountState.confirmRemoveId = '';
+            void runAccountAction({ action: 'remove', accountId: item.id });
+          });
+          const cancelBtn = el('button', 'hs-btn', t('accountsCancel'));
+          cancelBtn.type = 'button';
+          cancelBtn.disabled = accountState.busy;
+          cancelBtn.addEventListener('click', () => {
+            accountState.confirmRemoveId = '';
+            renderPanel();
+          });
+          actions.appendChild(confirmBtn);
+          actions.appendChild(cancelBtn);
+        } else {
+          const removeBtn = el('button', 'hs-btn', t('accountsRemove'));
+          removeBtn.type = 'button';
+          removeBtn.title = t('accountsRemoveTitle');
+          removeBtn.setAttribute('data-account-remove', item.id);
+          removeBtn.disabled = accountState.busy;
+          removeBtn.addEventListener('click', () => {
+            accountState.confirmRemoveId = item.id;
+            renderPanel();
+          });
+          actions.appendChild(removeBtn);
+        }
+
+        card.appendChild(actions);
+        listWrap.appendChild(card);
+      }
+      sec.appendChild(listWrap);
+    }
+
+    if (accountState.info) sec.appendChild(el('p', 'hs-acc-msg', accountState.info));
+    if (accountState.error) sec.appendChild(el('p', 'hs-acc-msg is-error', accountState.error));
+    return sec;
+  }
+
   function renderPanel(force = false) {
     if (disposed || !panelRootEl) return;
     const showTabs = canShowDashboard();
     const effectiveTab = showTabs ? (activeTab === 'settings' ? 'settings' : 'dashboard') : 'settings';
+    if (effectiveTab === 'settings' && typeof accounts === 'function' && !accountState.loaded && !accountState.loading) {
+      void loadAccounts({ skipInitialRender: true });
+    }
     const order = barPrefs?.order || ['speed', 'cache', 'quota', 'context'];
     const hiddenArr = barPrefs?.hidden || [];
     const hiddenSet = new Set(hiddenArr);
@@ -592,6 +1036,19 @@ module.exports = function createHostSettings({
     const colors = barColorsPref?.colors || {};
     const activeScheme = panelHost?.dataset?.pulseTheme || 'dark';
     const err = errorMessage();
+    const accountSig = typeof accounts === 'function' ? [
+      accountState.loaded,
+      accountState.loading,
+      accountState.busy,
+      accountState.switchingId,
+      accountState.error,
+      accountState.info,
+      accountState.confirmRemoveId,
+      accountState.showFallbackGuide,
+      accountState.copiedLink,
+      accountState.relaunchState,
+      accountState.data,
+    ] : null;
     const sig = JSON.stringify([
       language?.language,
       version,
@@ -619,6 +1076,7 @@ module.exports = function createHostSettings({
       quotaForecast?.enabled,
       handoff?.enabled,
       handoffSkill?.enabled,
+      accountSig,
       err,
     ]);
     if (!force && sig === lastSig) return;
@@ -1204,15 +1662,24 @@ module.exports = function createHostSettings({
 
     const footnote = el('p', 'hs-footnote', err);
     footnote.id = 'host-settings-save-note';
+    const sections = [
+      head,
+      ...(typeof accounts === 'function' ? [buildAccountsSection()] : []),
+      secCore,
+      secTheme,
+      secBar,
+      footnote,
+    ];
     if (typeof panelRootEl.replaceChildren === 'function') {
-      panelRootEl.replaceChildren(head, secCore, secTheme, secBar, footnote);
+      panelRootEl.replaceChildren(...sections);
     } else {
       while (panelRootEl.firstChild) panelRootEl.removeChild(panelRootEl.firstChild);
-      for (const child of [head, secCore, secTheme, secBar, footnote]) panelRootEl.appendChild(child);
+      for (const child of sections) panelRootEl.appendChild(child);
     }
   }
 
   function deactivate() {
+    clearAccountPoll();
     active = false;
     activeLocationPath = '';
     if (mountedSidebar) {
@@ -1248,6 +1715,9 @@ module.exports = function createHostSettings({
     if (mountedContentPane.dataset) mountedContentPane.dataset.agPulseSettingsActive = 'true';
     mountedContentPane.setAttribute('data-ag-pulse-settings-active', 'true');
     if (panelHost) panelHost.hidden = false;
+    if (typeof accounts === 'function' && accountState.loaded && !accountState.busy && !accountState.data?.activeLogin) {
+      void loadAccounts({ silent: true });
+    }
     renderPanel(true);
   }
 
@@ -1462,6 +1932,7 @@ module.exports = function createHostSettings({
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearAccountPoll();
       if (scanFrame !== null) {
         win?.cancelAnimationFrame?.(scanFrame);
         scanFrame = null;

@@ -21,6 +21,28 @@ const dict = JSON.parse(await readFile(join(repo, 'compat', 'host-i18n-dict.json
 
 const cid = '11111111-1111-1111-1111-111111111111';
 let prefs = { language: 'zh-CN', languageGuideDismissed: true, revision: 1 };
+let mockAccounts = {
+  ok: true,
+  supported: true,
+  platform: 'darwin',
+  cliAvailable: true,
+  currentAccountId: null,
+  restartRequired: false,
+  switchIncomplete: false,
+  accounts: [
+    {
+      id: 'bbbbbbbbbbbbbbbb',
+      maskedLabel: 'b***@corp.dev',
+      active: false,
+      planTag: 'Ultra',
+      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.92 }, weekly: { available: true, remaining: 0.96 } } }],
+    },
+  ],
+  uncollectedLogin: { id: 'aaaaaaaaaaaaaaaa', maskedLabel: 'a***@gmail.com', planTag: 'Pro' },
+  stashedLogin: null,
+  activeLogin: null,
+  lastLoginOutcome: null,
+};
 const snapshot = () => ({
   connection: 'live',
   serverTime: new Date().toISOString(),
@@ -83,6 +105,7 @@ window.agPulseHost = {
   getPreferences: async () => await (await fetch('/api/preferences')).json(),
   setPreferences: async input => await (await fetch('/api/preferences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })).json(),
   getHostI18nOverrides: async () => ({ overrides: {} }),
+  accounts: async input => await (await fetch('/api/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input || { action: 'status' }) })).json(),
 };
 window.__agPulseVersion = '1.0.3';
 window.__agPulsePanelUrl = location.origin + '/mock-panel';
@@ -101,6 +124,45 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/preferences') {
     if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; prefs = { ...prefs, ...JSON.parse(b), revision: prefs.revision + 1 }; }
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(prefs)); return;
+  }
+  if (url.pathname === '/api/accounts') {
+    let payload = { action: 'status' };
+    if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; payload = JSON.parse(b || '{}'); }
+    if (payload.action === 'import-current') {
+      mockAccounts = {
+        ...mockAccounts,
+        currentAccountId: 'aaaaaaaaaaaaaaaa',
+        uncollectedLogin: null,
+        accounts: [
+          {
+            id: 'aaaaaaaaaaaaaaaa',
+            maskedLabel: 'a***@gmail.com',
+            active: true,
+            planTag: 'Pro',
+            groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.74 }, weekly: { available: true, remaining: 0.89 } } }],
+          },
+          ...mockAccounts.accounts.filter(a => a.id !== 'aaaaaaaaaaaaaaaa'),
+        ],
+      };
+      res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, accountId: 'aaaaaaaaaaaaaaaa', status: mockAccounts })); return;
+    }
+    if (payload.action === 'switch') {
+      mockAccounts = {
+        ...mockAccounts,
+        currentAccountId: payload.accountId,
+        restartRequired: true,
+        accounts: mockAccounts.accounts.map(a => ({ ...a, active: a.id === payload.accountId })),
+      };
+      res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, restartRequired: true, status: mockAccounts })); return;
+    }
+    if (payload.action === 'remove') {
+      mockAccounts = {
+        ...mockAccounts,
+        accounts: mockAccounts.accounts.filter(a => a.id !== payload.accountId),
+      };
+      res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, removedId: payload.accountId, status: mockAccounts })); return;
+    }
+    res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(mockAccounts)); return;
   }
   if (url.pathname === '/mock-panel') {
     res.setHeader('Content-Type', 'text/html;charset=utf-8');
@@ -161,6 +223,19 @@ try {
   await settingsTab.click();
   assert.equal(await settingsTab.getAttribute('aria-selected'), 'true');
   assert.equal(await dashFrame.isVisible(), false);
+
+  // Accounts section (#229): collect active login, switch to second account, verify restart banner, two-click remove
+  const accountsSec = panel.locator('[data-accounts-section="true"]');
+  await accountsSec.waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-uncollected-banner="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-action="collect-banner"]').click();
+  await accountsSec.locator('[data-account-row="aaaaaaaaaaaaaaaa"][data-account-active="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-switch="bbbbbbbbbbbbbbbb"]').click();
+  await accountsSec.locator('[data-account-row="bbbbbbbbbbbbbbbb"][data-account-active="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-restart-banner="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-remove="aaaaaaaaaaaaaaaa"]').click();
+  await accountsSec.locator('[data-account-remove-confirm="aaaaaaaaaaaaaaaa"]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-ag-pulse-settings-panel="true"]')?.shadowRoot?.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'));
 
   // Toggle sidebarDashboard -> false and back to true
   await panel.locator('[data-sidebar-dashboard-choice="false"]').click();
@@ -255,7 +330,7 @@ try {
   assert.deepEqual(nestedGeometry, { belowRow: true, sameLeft: true, fullWidth: true });
 
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ hostSettingsUi: true, nested238Layout: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
+  console.log(JSON.stringify({ hostSettingsUi: true, accountsSectionUi: true, nested238Layout: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
 } finally {
   await browser.close();
   server.closeAllConnections?.();

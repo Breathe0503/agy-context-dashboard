@@ -43,6 +43,7 @@ async function entryFixture(host,url,selection=false){
     'host-orchestrator.mjs':{readHostOrchestrator:async()=>({orchestratorModel:null,orchestratorExecutorModel:null})},
     'panel-source.mjs':{panelAppSource:()=>'',panelPageSource:()=>''},
     'updater.mjs':{AppUpdater:class{},releaseRuntimeDirectory(){}},
+    'account-manager.mjs':{AccountManager:class{constructor(options){if(options?.owns)state.predicates.push(options.owns);}async request(){return {ok:true,supported:false,accounts:[]};}dispose(){}}},
     'history.mjs':{SessionHistory:class{}},'transcript.mjs':{TranscriptReader:class{},transcriptBrainRoot:()=>''},
     'client.mjs':{IdeClient:class{}},'runtime.mjs':{ideTargets:async()=>({targets:[],port:0})},
   };
