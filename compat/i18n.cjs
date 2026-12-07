@@ -772,6 +772,14 @@ module.exports = function createDashboardI18n(initialLanguage) {
     const windows=['5h','weekly'],present=windows.filter(key=>group?.windows?.[key]?.available===true);
     return present.length?present:windows;
   }
+  function entitledQuotaGroups(groups){
+    // A pool whose 5h and weekly windows are both missing belongs to a plan the
+    // account does not have. Hide it, but never empty the list: with nothing
+    // returned the existing per-window notices still explain the state.
+    const list=Array.isArray(groups)?groups:[];
+    const entitled=list.filter(group=>['5h','weekly'].some(key=>group?.windows?.[key]?.available===true));
+    return entitled.length?entitled:list;
+  }
   function quotaRemaining(bucket){
     const value=bucket?.remaining;
     return bucket?.disabled===true||bucket?.available===false||typeof value!=='number'||!Number.isFinite(value)||value<0||value>1?null:value;
@@ -877,5 +885,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot};
   }
-  return {mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeBarVisualStyle,connectBarVisualStyle,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeQuotaForecast,connectQuotaForecast,normalizeThinkingStatus,connectThinkingStatus,normalizeThinkingLoader,connectThinkingLoader,normalizeActivityMiniGame,connectActivityMiniGame,normalizeHandoff,connectHandoff,normalizeHandoffSkill,connectHandoffSkill,THINKING_LOADERS,ACTIVITY_MINI_GAMES,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeBarVisualStyle,connectBarVisualStyle,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeQuotaForecast,connectQuotaForecast,normalizeThinkingStatus,connectThinkingStatus,normalizeThinkingLoader,connectThinkingLoader,normalizeActivityMiniGame,connectActivityMiniGame,normalizeHandoff,connectHandoff,normalizeHandoffSkill,connectHandoffSkill,THINKING_LOADERS,ACTIVITY_MINI_GAMES,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=value==='zh-CN'||value==='zh-TW'?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };

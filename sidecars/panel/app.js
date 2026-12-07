@@ -2221,7 +2221,7 @@ function renderUsageSummary(usage){
 
 function render() {
   if (!snapshot) return;
-  const groups = snapshot.groups || [], speed = snapshot.speed, composerModel = snapshot.composerModel || null;
+  const groups = language.entitledQuotaGroups(snapshot.groups), speed = snapshot.speed, composerModel = snapshot.composerModel || null;
   renderAccountCredits(snapshot.accountCredits || null);
   hidden('strip-session-reset', !inspectedConversationId);
   const modelSig = `${composerModel || ''}\n${speed?.model || ''}`;
