@@ -79,6 +79,11 @@ module.exports = function createHostI18n(options = {}) {
     'embed',
     '[data-testid*="teamwork-frame"]',
     '[data-teamwork-frame]',
+    '[data-agy-powertools-root]',
+    '[data-agy-ext-root]',
+    '[data-agy-management-page]',
+    '[data-testid="agy-powertools-page"]',
+    '[translate="no"]',
     '[data-ag-i18n-ignore]',
     '[data-ag-localization-skip]',
   ].join(',');
@@ -435,6 +440,9 @@ module.exports = function createHostI18n(options = {}) {
       if (cur.hasAttribute('data-markdown-root') || cur.hasAttribute('data-pulse-widget')
         || cur.hasAttribute('data-ag-pulse-bar') || cur.hasAttribute('data-ag-i18n-ignore')
         || cur.hasAttribute('data-ag-localization-skip') || cur.hasAttribute('data-model-base')
+        || cur.hasAttribute('data-agy-powertools-root') || cur.hasAttribute('data-agy-ext-root')
+        || cur.hasAttribute('data-agy-management-page') || cur.getAttribute('translate') === 'no'
+        || testId === 'agy-powertools-page'
         || (cur.hasAttribute('data-effort') && testId !== 'model-selector-effort-option')
         || cur.hasAttribute('data-teamwork-frame')) return true;
       if (testId === 'model-selector-trigger' || testId === 'model-selector-orchestrator-model') return true;

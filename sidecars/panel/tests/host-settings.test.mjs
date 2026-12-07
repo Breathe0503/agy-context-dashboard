@@ -717,6 +717,150 @@ test('host-settings mounts on vertical sidebar-navigation-items below nested hor
   assert.deepEqual(verticalList.children, [rowWrap, navBtn2]);
 });
 
+test('host-settings coexists with agy-powertools management and running-group sidebar mounts without thrashing (#216)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  win.top = win;
+  win.location = { pathname: '/c/chat-1' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const splitRoot = new El('div');
+  splitRoot.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('div');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  navItems.className = 'flex flex-col gap-1';
+
+  const pluginsRow = new El('div');
+  pluginsRow.className = 'group/plugin-row relative flex w-full items-center';
+  pluginsRow.setAttribute('data-testid', 'plugins-row');
+  const navPlugins = new El('a');
+  navPlugins.setAttribute('href', '/customizations');
+  pluginsRow.appendChild(navPlugins);
+  const navTail = new El('a');
+  navTail.setAttribute('href', '/settings');
+  navItems.appendChild(pluginsRow);
+  navItems.appendChild(navTail);
+  sidebar.appendChild(navItems);
+
+  const mainPane = new El('div');
+  mainPane.appendChild(new El('div'));
+  splitRoot.appendChild(sidebar);
+  splitRoot.appendChild(mainPane);
+  doc.body.appendChild(splitRoot);
+
+  // Simulate agy-powertools renderRoot enforcing management at pluginsRow.nextSibling
+  // and optional sidebar-running-group at management.nextSibling.
+  let powertoolsMoves = 0;
+  let runningGroupEnabled = false;
+  const ptMgmt = new El('span');
+  ptMgmt.setAttribute('data-agy-powertools-root', 'management');
+  const ptLink = new El('a');
+  ptLink.setAttribute('href', '/powertools');
+  ptLink.setAttribute('data-testid', 'agy-management-trigger');
+  ptMgmt.appendChild(ptLink);
+  const ptRunning = new El('span');
+  ptRunning.setAttribute('data-agy-powertools-root', 'sidebar-running-group');
+
+  const enforcePowertools = () => {
+    const before = pluginsRow.nextSibling || null;
+    if (ptMgmt.parentElement !== navItems || (before ? (before !== ptMgmt && ptMgmt.nextSibling !== before) : ptMgmt.nextSibling !== null)) {
+      powertoolsMoves++;
+      assert.ok(powertoolsMoves < 10, 'Powertools/Pulse sidebar oscillation detected');
+      navItems.insertBefore(ptMgmt, before);
+    }
+    if (runningGroupEnabled) {
+      const rBefore = ptMgmt.nextSibling || null;
+      if (ptRunning.parentElement !== navItems || (rBefore ? (rBefore !== ptRunning && ptRunning.nextSibling !== rBefore) : ptRunning.nextSibling !== null)) {
+        powertoolsMoves++;
+        assert.ok(powertoolsMoves < 10, 'Powertools running-group/Pulse sidebar oscillation detected');
+        navItems.insertBefore(ptRunning, rBefore);
+      }
+    } else if (ptRunning.parentElement) {
+      ptRunning.remove();
+    }
+  };
+
+  // Order 1: agy-powertools mounts BEFORE antigravity-pulse
+  enforcePowertools();
+  const ptObserver = new MO(() => enforcePowertools());
+  ptObserver.observe(navItems, { childList: true });
+  t.after(() => ptObserver.disconnect());
+
+  let pulseInserts = 0;
+  const origInsertBefore = navItems.insertBefore.bind(navItems);
+  navItems.insertBefore = (node, ref) => {
+    if (node.getAttribute?.('data-testid') === 'sidebar-nav-item-antigravity-pulse') pulseInserts++;
+    return origInsertBefore(node, ref);
+  };
+
+  const hs = createHostSettings({ ...ctrls, version: '1.0.20', document: doc, window: win, MutationObserver: MO });
+  t.after(() => hs.dispose());
+
+  const navBtn = navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
+  assert.ok(navBtn);
+  assert.equal(navBtn.getAttribute('translate'), 'no');
+  assert.equal(pulseInserts, 1);
+  assert.equal(powertoolsMoves, 1);
+  assert.deepEqual(
+    navItems.children.map(el => el.getAttribute('data-agy-powertools-root') || el.getAttribute('data-testid') || el.getAttribute('href')),
+    ['plugins-row', 'management', 'sidebar-nav-item-antigravity-pulse', '/settings'],
+  );
+
+  // Dynamically enable agy-powertools sidebar-running-group between management and pulse
+  runningGroupEnabled = true;
+  enforcePowertools();
+  assert.equal(pulseInserts, 1, 'Pulse must not fight sidebar-running-group insertion');
+  assert.equal(powertoolsMoves, 2);
+  assert.deepEqual(
+    navItems.children.map(el => el.getAttribute('data-agy-powertools-root') || el.getAttribute('data-testid') || el.getAttribute('href')),
+    ['plugins-row', 'management', 'sidebar-running-group', 'sidebar-nav-item-antigravity-pulse', '/settings'],
+  );
+
+  // Unknown third-party plugin inserting after Plugins also causes zero fighting
+  const thirdParty = new El('button');
+  thirdParty.setAttribute('data-testid', 'third-party-plugin-nav');
+  origInsertBefore(thirdParty, ptRunning.nextSibling);
+  assert.equal(pulseInserts, 1, 'Pulse must not displace unknown sibling plugin entries after anchor');
+
+  // Programmatic navigation (e.g. Powertools Quick Popover -> /powertools) deactivates Pulse panel
+  navBtn.click();
+  assert.equal(navBtn.getAttribute('data-active'), 'true');
+  const panelHost = mainPane.querySelector('[data-ag-pulse-settings-panel="true"]');
+  assert.equal(panelHost.getAttribute('translate'), 'no');
+  assert.equal(panelHost.hidden, false);
+  win.location.pathname = '/powertools';
+  const ptPage = new El('div');
+  ptPage.setAttribute('data-agy-management-page', 'true');
+  mainPane.appendChild(ptPage);
+  assert.equal(navBtn.getAttribute('data-active'), null, 'Route change must deactivate Pulse overlay');
+  assert.equal(panelHost.hidden, true);
+
+  // Order 2: antigravity-pulse mounts FIRST, then agy-powertools mounts management & running-group
+  hs.dispose();
+  ptObserver.disconnect();
+  navItems.replaceChildren(pluginsRow, navTail);
+  pulseInserts = 0;
+  powertoolsMoves = 0;
+  runningGroupEnabled = false;
+
+  const hs2 = createHostSettings({ ...ctrls, version: '1.0.20', document: doc, window: win, MutationObserver: MO });
+  t.after(() => hs2.dispose());
+  assert.equal(pulseInserts, 1);
+
+  ptObserver.observe(navItems, { childList: true });
+  enforcePowertools();
+  runningGroupEnabled = true;
+  enforcePowertools();
+  assert.equal(pulseInserts, 1, 'Pulse mounted first must yield stably once Powertools inserts ahead of it');
+  assert.equal(powertoolsMoves, 2);
+  assert.deepEqual(
+    navItems.children.map(el => el.getAttribute('data-agy-powertools-root') || el.getAttribute('data-testid') || el.getAttribute('href')),
+    ['plugins-row', 'management', 'sidebar-running-group', 'sidebar-nav-item-antigravity-pulse', '/settings'],
+  );
+});
+
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');
