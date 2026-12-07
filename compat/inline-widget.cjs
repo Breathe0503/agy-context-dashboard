@@ -2617,7 +2617,7 @@ module.exports = function installAgPulseInlineWidget() {
       usageDashboard.update(data.usage);
     }
     if(parked||!composer)return;
-    const groups=data.groups||[],trigger=currentModelTrigger(),models=[trigger?.getAttribute('aria-label'),trigger?.getAttribute('title'),trigger?.textContent,data.speed?.model];
+    const groups=language.entitledQuotaGroups(data.groups),trigger=currentModelTrigger(),models=[trigger?.getAttribute('aria-label'),trigger?.getAttribute('title'),trigger?.textContent,data.speed?.model];
     autoGroupId=language.chooseQuotaGroup(groups,models,null)?.id||null;
     group=language.chooseQuotaGroup(groups,models,chosen);
     text('active-group-name',group?label(group):'—');
