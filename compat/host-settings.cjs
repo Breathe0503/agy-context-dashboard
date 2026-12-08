@@ -839,10 +839,16 @@ module.exports = function createHostSettings({
       const res = await accounts(payload);
       if (disposed) return;
       applyAccountStatusPayload(res);
-      if (res?.code === 'CLI_NOT_FOUND') {
+      if (res?.code === 'CLI_NOT_FOUND' || res?.code === 'CLI_LOGIN_UNSUPPORTED') {
         accountState.showFallbackGuide = true;
       } else if (res?.ok === false) {
-        accountState.error = res.error || t('accountsActionFailed');
+        if (res.code === 'INVALID_PASTE' || res.code === 'EMPTY_PASTE') {
+          accountState.error = t('accountsLoginInvalidPaste');
+        } else if (res.code === 'REAUTH_REQUIRED') {
+          accountState.error = t('accountsReauthRequiredError');
+        } else {
+          accountState.error = res.error || t('accountsActionFailed');
+        }
       }
       if (typeof onDone === 'function') onDone(res);
     } catch {
@@ -1052,6 +1058,13 @@ module.exports = function createHostSettings({
       sec.appendChild(banner);
     }
 
+    if (data?.gatewayInUse) {
+      const gwBanner = el('div', 'hs-acc-banner is-info');
+      gwBanner.setAttribute('data-account-gateway-banner', 'true');
+      gwBanner.appendChild(el('span', 'hs-acc-banner-text', t('accountsGatewayHint')));
+      sec.appendChild(gwBanner);
+    }
+
     if (data?.uncollectedLogin) {
       const banner = el('div', 'hs-acc-banner is-info');
       banner.setAttribute('data-account-uncollected-banner', 'true');
@@ -1068,12 +1081,15 @@ module.exports = function createHostSettings({
     if (data?.stashedLogin) {
       const banner = el('div', 'hs-acc-banner is-info');
       banner.setAttribute('data-account-stashed-banner', 'true');
-      banner.appendChild(el('span', 'hs-acc-banner-text', t('accountsStashedHint', { label: data.stashedLogin.maskedLabel })));
+      const stashText = data.stashedLogin.count > 1
+        ? t('accountsStashedMultiHint', { label: data.stashedLogin.maskedLabel, extra: data.stashedLogin.count - 1 })
+        : t('accountsStashedHint', { label: data.stashedLogin.maskedLabel });
+      banner.appendChild(el('span', 'hs-acc-banner-text', stashText));
       const btn = el('button', 'hs-btn', t('accountsRestoreStashed'));
       btn.type = 'button';
       btn.setAttribute('data-account-action', 'restore-stashed');
       btn.disabled = accountState.busy;
-      btn.addEventListener('click', () => void runAccountAction({ action: 'restore-stashed' }));
+      btn.addEventListener('click', () => void runAccountAction({ action: 'restore-stashed', stashId: data.stashedLogin.id }));
       banner.appendChild(btn);
       sec.appendChild(banner);
     }

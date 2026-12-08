@@ -27,6 +27,7 @@ import {
 import {
   AccountManager,
   decryptVaultPayload,
+  detectGatewayInUse,
   discoverNativeGeminiCredentialFiles,
   encryptVaultPayload,
   expandHomePath,
@@ -34,8 +35,10 @@ import {
   extractOAuthUrl,
   inspectCredentialHealth,
   isLoggedOutMetadataJson,
+  parseAuthorizationUrl,
   parseCredentialIdentity,
   resolveAgyCli,
+  validateAcpLoginPaste,
 } from '../account-manager.mjs';
 import { QuotaSnapshotStore } from '../quota-snapshots.mjs';
 
@@ -1009,4 +1012,181 @@ test('local credential scanner and JSON importer support native ~/.gemini files,
   assert.equal(picked.scan?.totalFound, 4);
   assert.equal(picked.scan?.newCount, 0);
   assert.equal(pickerCalls[0].file, 'osascript');
+});
+
+test('auth hardening: state-checked paste validation, browser shim isolation, active live token refresh, multi-slot stash, and gateway detection', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-harden-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const home = join(dir, 'home');
+  const dataDir = join(dir, 'data');
+  await mkdir(join(home, '.gemini', 'config'), { recursive: true });
+
+  // 1. Strict OAuth URL & callback state validation
+  const validAuth = parseAuthorizationUrl(
+    'https://accounts.google.com/o/oauth2/auth?client_id=abc&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=st_123',
+  );
+  assert.ok(validAuth);
+  assert.equal(validAuth.state, 'st_123');
+  assert.equal(validAuth.strictState, true);
+  assert.equal(
+    parseAuthorizationUrl('https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fevil.example%2Fcb&response_type=code&state=s'),
+    null,
+  );
+  assert.equal(validateAcpLoginPaste('4/0AanRRrt_clean-code~1', validAuth), '4/0AanRRrt_clean-code~1');
+  assert.equal(
+    validateAcpLoginPaste('https://antigravity.google/oauth-callback?code=4/0Aok&state=st_123', validAuth),
+    'https://antigravity.google/oauth-callback?code=4/0Aok&state=st_123',
+  );
+  assert.equal(
+    validateAcpLoginPaste('https://antigravity.google/oauth-callback?code=4/0Aok&state=WRONG_STATE', validAuth),
+    null,
+  );
+  assert.equal(validateAcpLoginPaste('accidental@gmail.com', validAuth), null);
+  assert.equal(validateAcpLoginPaste('random clipboard words', validAuth), null);
+
+  // 2. Windows resolveAgyCli prefers native agy.exe over earlier PATH agy.cmd stub
+  const winChosen = resolveAgyCli({
+    platform: 'win32',
+    home: 'C:\\Users\\dev',
+    env: { PATH: 'C:\\OldStub;C:\\Other', LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' },
+    existsSyncImpl: p => p.endsWith('OldStub\\agy.cmd') || p.endsWith('OldStub/agy.cmd') || p.includes('resources') && p.endsWith('agy.exe'),
+  });
+  assert.ok(winChosen && winChosen.endsWith('agy.exe'), `expected agy.exe priority, got ${winChosen}`);
+
+  // 3. Invalid paste keeps stdin open & awaiting_paste; env strips file-token/API-key/gateway vars and injects no-browser shim
+  const credStaleLegacy = JSON.stringify({
+    auth_method: 'consumer',
+    id_token: makeJwt({ sub: 'sub-cross', email: 'cross@example.com' }),
+    token: { access_token: 'ya29.OLD', refresh_token: '1//SHARED_RT', expiry: '2026-10-01T00:00:00Z' },
+  });
+  const credFreshModern = JSON.stringify({
+    auth_method: 'consumer',
+    writer_id: 'w-15',
+    id_token_email: 'cross@example.com',
+    token: { access_token: 'ya29.FRESH', refresh_token: '1//SHARED_RT', expiry: '2026-12-08T19:00:00Z' },
+  });
+  const keychain = createMemoryKeychain({ initialCredential: credStaleLegacy, home });
+  const spawned = [];
+  const fakeCli = '/usr/local/bin/agy';
+  const mgr = new AccountManager({
+    dataDir,
+    home,
+    platform: 'darwin',
+    keychain,
+    now: () => Date.parse('2026-12-08T18:00:00Z'),
+    env: {
+      PATH: '/usr/bin:/bin',
+      AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
+      AGY_LLM_GATEWAY_URL: 'https://gw.internal',
+      GEMINI_API_KEY: 'AIza-test',
+      GOOGLE_GEMINI_BASE_URL: 'https://proxy.example',
+    },
+    existsSyncImpl: p => p === fakeCli || p === home,
+    spawnImpl: (file, args, options) => {
+      const child = createFakeSpawnChild();
+      spawned.push({ file, args, options, child });
+      setImmediate(() => {
+        child.stdout.write(
+          'https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=live_state_99\n',
+        );
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr.dispose());
+
+  // Enroll legacy stale credential -> initially flagged staleWarning: true
+  const impLegacy = await mgr.importCurrent();
+  assert.equal(impLegacy.ok, true);
+  const originalId = impLegacy.accountId;
+  assert.equal(impLegacy.status.accounts[0].staleWarning, true);
+  assert.equal(impLegacy.status.gatewayInUse, true, 'gateway env detected');
+
+  // Simulate Antigravity 1.5 renewing the active account in OS keychain (strips id_token, adds writer_id)
+  await keychain.writeAntigravityCredential(credFreshModern);
+  const refreshedStatus = await mgr.getStatus();
+  assert.equal(refreshedStatus.accounts.length, 1, 'must not duplicate sub: vs email: account');
+  assert.equal(refreshedStatus.accounts[0].id, originalId, 'canonical account id preserved');
+  assert.equal(refreshedStatus.accounts[0].active, true);
+  assert.equal(refreshedStatus.accounts[0].staleWarning, false, 'staleWarning cleared once live keychain token is refreshed');
+
+  // Start ACP login: verify env isolation, no-browser shim, and non-destructive invalid paste handling
+  const login = await mgr.startAcpLogin();
+  assert.equal(login.ok, true);
+  const childEnv = spawned[0].options.env;
+  assert.equal(childEnv.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined);
+  assert.equal(childEnv.AGY_LLM_GATEWAY_URL, undefined);
+  assert.equal(childEnv.GEMINI_API_KEY, undefined);
+  assert.equal(childEnv.GOOGLE_GEMINI_BASE_URL, undefined);
+  assert.ok(childEnv.PATH.startsWith(join(dataDir, 'accounts', 'no-browser')), 'no-browser shim prepended to PATH');
+  assert.equal(spawned[0].options.cwd, home);
+
+  const badPaste = await mgr.submitAcpLoginPaste(
+    login.flowId,
+    'https://antigravity.google/oauth-callback?code=4/abc&state=MISMATCHED_STATE',
+  );
+  assert.equal(badPaste.ok, false);
+  assert.equal(badPaste.code, 'INVALID_PASTE');
+  assert.equal(spawned[0].child.stdinChunks.length, 0, 'invalid paste must not write to or close child stdin');
+  assert.equal(badPaste.status.activeLogin?.status, 'awaiting_paste');
+
+  // Valid state-matched paste succeeds immediately on the same running child
+  spawned[0].child.stdin.on('data', async () => {
+    await keychain.writeAntigravityCredential(credFreshModern);
+    spawned[0].child.finish(0);
+  });
+  const goodPaste = await mgr.submitAcpLoginPaste(
+    login.flowId,
+    'https://antigravity.google/oauth-callback?code=4/good_code&state=live_state_99',
+  );
+  assert.equal(goodPaste.ok, true);
+  assert.equal(goodPaste.completed, true);
+  assert.equal(goodPaste.accountId, originalId, 're-authing existing account preserves canonical id');
+
+  // 4. Multi-slot loginStashes preserves multiple uncollected accounts + unrecognized payloads
+  const uncollected1 = makeModernCredential({ email: 'stash.one@example.com', refreshToken: '1//ST1' });
+  const uncollected2 = makeModernCredential({ email: 'stash.two@example.com', refreshToken: '1//ST2' });
+  await keychain.writeAntigravityCredential(uncollected1);
+  await mgr.switchAccount(originalId);
+  await keychain.writeAntigravityCredential(uncollected2);
+  await mgr.switchAccount(originalId);
+  await keychain.writeAntigravityCredential('{"future_unknown_schema":true}');
+  const afterMultiStash = await mgr.switchAccount(originalId);
+  assert.equal(afterMultiStash.status.stashedLogin?.count, 2);
+  assert.equal(afterMultiStash.status.stashedLogin?.maskedLabel, 's***@example.com');
+  const vaultCheck = await mgr.readVault();
+  assert.equal(vaultCheck.loginStashes.some(s => s.unrecognized), true, 'unrecognized non-empty keychain payload preserved');
+
+  const r1 = await mgr.restoreStashed();
+  assert.equal(r1.ok, true);
+  assert.equal(r1.status.stashedLogin?.count, 1);
+  const r2 = await mgr.restoreStashed();
+  assert.equal(r2.ok, true);
+  assert.equal(r2.status.stashedLogin, null);
+  assert.equal(r2.status.accounts.length, 3);
+
+  // 5. Enterprise Gateway config file detection & older CLI --login unsupported detection
+  await writeFile(join(home, '.gemini', 'config', 'config.json'), JSON.stringify({ gateway: { enabled: true } }), 'utf8');
+  assert.equal(await detectGatewayInUse({ home, env: {} }), true);
+  await writeFile(join(home, '.gemini', 'config', 'config.json'), JSON.stringify({ gateway: { enabled: false } }), 'utf8');
+  assert.equal(await detectGatewayInUse({ home, env: {} }), false);
+
+  const mgrOldCli = new AccountManager({
+    dataDir: join(dir, 'd-old-cli'),
+    home,
+    keychain,
+    existsSyncImpl: p => p === fakeCli,
+    spawnImpl: () => {
+      const child = createFakeSpawnChild();
+      setImmediate(() => {
+        child.stderr.write('Error: unknown flag: --login\n');
+        child.finish(1);
+      });
+      return child;
+    },
+  });
+  t.after(() => mgrOldCli.dispose());
+  const oldRes = await mgrOldCli.startAcpLogin();
+  assert.equal(oldRes.ok, false);
+  assert.equal(oldRes.code, 'CLI_LOGIN_UNSUPPORTED');
 });

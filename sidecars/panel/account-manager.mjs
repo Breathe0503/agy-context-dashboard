@@ -19,8 +19,9 @@ const VAULT_SCHEMA = 1;
 const VAULT_ALG = 'aes-256-gcm';
 const VAULT_AAD = Buffer.from('antigravity-pulse:accounts-vault:v1', 'utf8');
 const MAX_ACCOUNTS = 16;
+const MAX_STASHED_LOGINS = 16;
 const MAX_DISMISSED = 64;
-const MAX_PASTE_CHARS = 2048;
+const MAX_PASTE_CHARS = 4096;
 const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_IMPORT_FILES = 64;
 const MAX_IMPORT_PATH_CHARS = 512;
@@ -31,6 +32,8 @@ const DEFAULT_PICK_WAIT_MS = 12_000;
 const DEFAULT_PICK_TTL_MS = 3 * 60 * 1000;
 
 const STALE_CREDENTIAL_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+const ANTIGRAVITY_OAUTH_REDIRECT_URI = 'https://antigravity.google/oauth-callback';
+const AUTH_CODE_TOKEN_RE = /^[A-Za-z0-9_./~-]{1,2048}$/;
 
 const NATIVE_TOKEN_FILE_RE = /^(jetski-standalone-oauth-token|antigravity-oauth-token)/i;
 
@@ -97,6 +100,7 @@ export function parseCredentialIdentity(rawJson) {
   const id = sha256Hex(idSource).slice(0, 16);
   const emailHash = emailRaw ? sha256Hex(emailRaw) : null;
   const emailLowerHash = emailLower ? sha256Hex(emailLower) : null;
+  const refreshTokenHash = refreshToken ? sha256Hex(refreshToken) : null;
   const maskedLabel = maskAccountEmail(emailRaw)
     || (nameRaw ? `${[...nameRaw][0] || '*'}***` : `Account ${id.slice(0, 6)}`);
 
@@ -105,6 +109,7 @@ export function parseCredentialIdentity(rawJson) {
     sub,
     emailHash,
     emailLowerHash,
+    refreshTokenHash,
     maskedLabel,
   };
 }
@@ -152,18 +157,84 @@ export function decryptVaultPayload(envelope, key) {
   return parsed;
 }
 
-export function extractOAuthUrl(text) {
+export function parseAuthorizationUrl(text) {
   if (typeof text !== 'string' || !text) return null;
   const clean = text.replace(ANSI_RE, '');
   const match = clean.match(/https:\/\/accounts\.google\.com\/[^\s"'<>)\]]+/);
-  if (!match) return null;
+  if (!match || match[0].length > 4096) return null;
   try {
     const parsed = new URL(match[0]);
-    if (parsed.protocol !== 'https:' || parsed.hostname !== 'accounts.google.com') return null;
-    return parsed.toString();
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'accounts.google.com' ||
+      parsed.port !== '' ||
+      parsed.username !== '' ||
+      parsed.password !== '' ||
+      parsed.hash !== '' ||
+      !parsed.pathname.startsWith('/o/oauth2/')
+    ) {
+      return null;
+    }
+    const redirectUris = parsed.searchParams.getAll('redirect_uri');
+    if (redirectUris.length > 1) return null;
+    const redirectUri = redirectUris[0] || null;
+    if (redirectUri && redirectUri !== ANTIGRAVITY_OAUTH_REDIRECT_URI) return null;
+
+    const responseTypes = parsed.searchParams.getAll('response_type');
+    if (responseTypes.length > 1) return null;
+    if (responseTypes.length === 1 && responseTypes[0] !== 'code') return null;
+
+    const states = parsed.searchParams.getAll('state');
+    if (states.length > 1) return null;
+    const state = states[0] || null;
+    if (state !== null && (!state || state.length > 512 || /\s/.test(state))) return null;
+
+    return {
+      authUrl: parsed.toString(),
+      redirectUri,
+      state,
+      strictState: Boolean(redirectUri && state),
+    };
   } catch {
     return null;
   }
+}
+
+export function extractOAuthUrl(text) {
+  return parseAuthorizationUrl(text)?.authUrl || null;
+}
+
+export function validateAcpLoginPaste(rawInput, expectedAuth = null) {
+  const cleaned = cleanSingleLine(rawInput, MAX_PASTE_CHARS);
+  if (!cleaned || /\s/.test(cleaned)) return null;
+  if (!cleaned.includes('://') && AUTH_CODE_TOKEN_RE.test(cleaned)) {
+    return cleaned;
+  }
+  let url;
+  let expectedUrl;
+  try {
+    url = new URL(cleaned);
+    expectedUrl = new URL(expectedAuth?.redirectUri || ANTIGRAVITY_OAUTH_REDIRECT_URI);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== expectedUrl.protocol ||
+    url.hostname !== expectedUrl.hostname ||
+    url.port !== expectedUrl.port ||
+    url.pathname !== expectedUrl.pathname ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
+    return null;
+  }
+  const codes = url.searchParams.getAll('code');
+  if (codes.length !== 1 || !codes[0]?.trim()) return null;
+  const states = url.searchParams.getAll('state');
+  if (states.length > 1) return null;
+  if (expectedAuth?.strictState && states[0] !== expectedAuth.state) return null;
+  if (states.length === 1 && expectedAuth?.state && states[0] !== expectedAuth.state) return null;
+  return cleaned;
 }
 
 function parseTimestampScore(value) {
@@ -212,6 +283,8 @@ export function inspectCredentialHealth(rawJson, nowMs = Date.now()) {
   return { tokenExpiry, hasRefreshToken, hasWriterId, locallyExpired, staleWarning };
 }
 
+const LOGGED_OUT_META_KEYS = new Set(['writer_id', 'auth_method', 'token', 'id_token', 'id_token_email']);
+
 export function isLoggedOutMetadataJson(rawJson) {
   if (typeof rawJson !== 'string' || !rawJson.trim()) return false;
   let parsed;
@@ -221,6 +294,10 @@ export function isLoggedOutMetadataJson(rawJson) {
     return false;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  const keys = Object.keys(parsed);
+  if (keys.length === 0) return true;
+  if (keys.some(k => !LOGGED_OUT_META_KEYS.has(k))) return false;
+  if (typeof parsed.id_token === 'string' && parsed.id_token.trim()) return false;
   const tok = parsed.token;
   if (tok === undefined || tok === null) return true;
   if (typeof tok === 'object' && !Array.isArray(tok)) {
@@ -475,11 +552,16 @@ export function resolveAgyCli({
         join(home, '.antigravity', 'bin'),
         ...(platform === 'darwin' ? ['/Applications/Antigravity.app/Contents/Resources/bin'] : []),
       ];
+  const allDirs = [];
   const seen = new Set();
   for (const dir of [...pathDirs, ...extraDirs]) {
     if (!dir || seen.has(dir)) continue;
     seen.add(dir);
-    for (const name of names) {
+    allDirs.push(dir);
+  }
+  // Prefer native agy.exe across all candidate dirs before falling back to .cmd wrappers on Windows.
+  for (const name of names) {
+    for (const dir of allDirs) {
       const candidate = join(dir, name);
       try {
         if (existsSyncImpl(candidate)) return candidate;
@@ -494,10 +576,14 @@ function buildSanitizedLoginEnv(env = process.env) {
   for (const [key, value] of Object.entries(env || {})) {
     if (value === undefined) continue;
     const upper = key.toUpperCase();
-    // Strip SSH/host overrides so agy writes directly to the local OS keychain.
+    // Strip SSH, file-storage, API-key, and gateway overrides so agy performs Google OAuth into OS keychain.
     if (
       upper === 'ELECTRON_RUN_AS_NODE' ||
       upper.startsWith('ANTIGRAVITY_') ||
+      upper === 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE' ||
+      upper.startsWith('AGY_LLM_GATEWAY_') ||
+      upper === 'GEMINI_API_KEY' ||
+      upper === 'GOOGLE_GEMINI_BASE_URL' ||
       upper === 'SSH_CONNECTION' ||
       upper === 'SSH_CLIENT' ||
       upper === 'SSH_TTY'
@@ -507,14 +593,113 @@ function buildSanitizedLoginEnv(env = process.env) {
   return clean;
 }
 
+async function prepareLoginSpawnEnv({ env = process.env, platform = process.platform, vaultDir = null, cliPath = '' } = {}) {
+  const clean = buildSanitizedLoginEnv(env);
+  if (platform === 'win32') {
+    // Native .exe runs without PATH; clearing PATH prevents agy from auto-launching rundll32 browser tabs.
+    if (typeof cliPath === 'string' && !cliPath.toLowerCase().endsWith('.cmd')) {
+      clean.PATH = '';
+      delete clean.Path;
+    }
+    return clean;
+  }
+  if (platform !== 'darwin' && platform !== 'linux') return clean;
+  const opener = platform === 'darwin' ? 'open' : 'xdg-open';
+  const script = '#!/bin/sh\nexit 0\n';
+  if (vaultDir) {
+    const shimDir = join(vaultDir, 'no-browser');
+    const shimBin = join(shimDir, opener);
+    try {
+      await mkdir(shimDir, { recursive: true, mode: 0o700 });
+      await chmod(shimDir, 0o700).catch(() => {});
+      let ready = false;
+      try {
+        const info = await lstat(shimBin);
+        if (!info.isSymbolicLink() && info.isFile() && (info.mode & 0o777) === 0o700) {
+          ready = (await readFile(shimBin, 'utf8')) === script;
+        }
+      } catch {}
+      if (!ready) {
+        const tmp = join(shimDir, `.${opener}.${randomUUID()}.tmp`);
+        try {
+          await writeFile(tmp, script, { encoding: 'utf8', mode: 0o700 });
+          await chmod(tmp, 0o700);
+          await rename(tmp, shimBin);
+        } catch (err) {
+          await unlink(tmp).catch(() => {});
+          throw err;
+        }
+      }
+      const existingPath = String(clean.PATH || '').split(delimiter).filter(Boolean);
+      clean.PATH = [shimDir, ...existingPath].join(delimiter);
+      return clean;
+    } catch {}
+  }
+  const filtered = String(clean.PATH || '')
+    .split(delimiter)
+    .filter(dir => dir && !existsSync(join(dir, opener)));
+  clean.PATH = filtered.join(delimiter);
+  return clean;
+}
+
+export async function detectGatewayInUse({ home = homedir(), env = process.env } = {}) {
+  const envEnabled = String(env?.AGY_LLM_GATEWAY_ENABLED || '').trim().toLowerCase();
+  if (envEnabled === '1' || envEnabled === 'true' || String(env?.AGY_LLM_GATEWAY_URL || '').trim()) {
+    return true;
+  }
+  const cfgPath = join(home, '.gemini', 'config', 'config.json');
+  try {
+    const info = await lstat(cfgPath);
+    if (info.isSymbolicLink() || !info.isFile() || info.size <= 0 || info.size > 256 * 1024) return false;
+    const parsed = JSON.parse(await readFile(cfgPath, 'utf8'));
+    return parsed?.gateway?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
 function emptyVault() {
   return {
     accounts: [],
     loginStash: null,
+    loginStashes: [],
     dismissed: [],
     switchIncomplete: false,
     lastSwitchedTo: null,
     lastSwitchedAt: null,
+  };
+}
+
+function normalizeStashEntry(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (typeof item.rawCredential !== 'string' || !item.rawCredential || isLoggedOutMetadataJson(item.rawCredential)) {
+    return null;
+  }
+  const parsed = parseCredentialIdentity(item.rawCredential);
+  const capturedAt = typeof item.capturedAt === 'string' ? item.capturedAt : new Date().toISOString();
+  if (parsed) {
+    return {
+      id: parsed.id,
+      sub: parsed.sub,
+      emailHash: parsed.emailHash,
+      emailLowerHash: parsed.emailLowerHash,
+      refreshTokenHash: parsed.refreshTokenHash,
+      maskedLabel: parsed.maskedLabel,
+      unrecognized: false,
+      capturedAt,
+      rawCredential: item.rawCredential,
+    };
+  }
+  return {
+    id: 'unrecognized',
+    sub: null,
+    emailHash: null,
+    emailLowerHash: null,
+    refreshTokenHash: null,
+    maskedLabel: 'Unrecognized login',
+    unrecognized: true,
+    capturedAt,
+    rawCredential: item.rawCredential,
   };
 }
 
@@ -526,11 +711,16 @@ function normalizeVault(raw) {
       if (!item || typeof item !== 'object') continue;
       if (typeof item.id !== 'string' || !ACCOUNT_ID_RE.test(item.id)) continue;
       if (typeof item.rawCredential !== 'string' || !item.rawCredential) continue;
+      const rt = refreshTokenFromJson(item.rawCredential);
+      const refreshTokenHash = typeof item.refreshTokenHash === 'string' && item.refreshTokenHash
+        ? item.refreshTokenHash
+        : (rt ? sha256Hex(rt) : null);
       base.accounts.push({
         id: item.id,
         sub: typeof item.sub === 'string' && item.sub ? item.sub : null,
         emailHash: typeof item.emailHash === 'string' && item.emailHash ? item.emailHash : null,
         emailLowerHash: typeof item.emailLowerHash === 'string' && item.emailLowerHash ? item.emailLowerHash : null,
+        refreshTokenHash,
         maskedLabel: cleanSingleLine(item.maskedLabel, 80) || `Account ${item.id.slice(0, 6)}`,
         addedAt: typeof item.addedAt === 'string' ? item.addedAt : new Date().toISOString(),
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
@@ -539,25 +729,21 @@ function normalizeVault(raw) {
       if (base.accounts.length >= MAX_ACCOUNTS) break;
     }
   }
-  if (
-    raw.loginStash &&
-    typeof raw.loginStash === 'object' &&
-    typeof raw.loginStash.rawCredential === 'string' &&
-    raw.loginStash.rawCredential
-  ) {
-    const parsed = parseCredentialIdentity(raw.loginStash.rawCredential);
-    if (parsed) {
-      base.loginStash = {
-        id: parsed.id,
-        sub: parsed.sub,
-        emailHash: parsed.emailHash,
-        emailLowerHash: parsed.emailLowerHash,
-        maskedLabel: parsed.maskedLabel,
-        capturedAt: typeof raw.loginStash.capturedAt === 'string' ? raw.loginStash.capturedAt : new Date().toISOString(),
-        rawCredential: raw.loginStash.rawCredential,
-      };
-    }
+  const rawStashes = [
+    ...(Array.isArray(raw.loginStashes) ? raw.loginStashes : []),
+    ...(raw.loginStash && typeof raw.loginStash === 'object' ? [raw.loginStash] : []),
+  ];
+  for (const item of rawStashes) {
+    const entry = normalizeStashEntry(item);
+    if (!entry) continue;
+    const dup = base.loginStashes.some(existing => (
+      entry.unrecognized ? existing.unrecognized : (!existing.unrecognized && matchesIdentity(existing, entry))
+    ));
+    if (dup) continue;
+    base.loginStashes.push(entry);
+    if (base.loginStashes.length >= MAX_STASHED_LOGINS) break;
   }
+  base.loginStash = base.loginStashes.find(s => !s.unrecognized) || null;
   if (Array.isArray(raw.dismissed)) {
     for (const item of raw.dismissed) {
       if (!item || typeof item !== 'object') continue;
@@ -565,6 +751,7 @@ function normalizeVault(raw) {
       base.dismissed.push({
         id: item.id,
         emailLowerHash: typeof item.emailLowerHash === 'string' ? item.emailLowerHash : null,
+        refreshTokenHash: typeof item.refreshTokenHash === 'string' ? item.refreshTokenHash : null,
         dismissedAt: typeof item.dismissedAt === 'string' ? item.dismissedAt : new Date().toISOString(),
       });
       if (base.dismissed.length >= MAX_DISMISSED) break;
@@ -578,8 +765,9 @@ function normalizeVault(raw) {
 
 function matchesIdentity(entry, identity) {
   if (!entry || !identity) return false;
-  if (entry.id === identity.id) return true;
+  if (entry.id && identity.id && entry.id === identity.id) return true;
   if (entry.sub && identity.sub && entry.sub === identity.sub) return true;
+  if (entry.refreshTokenHash && identity.refreshTokenHash && entry.refreshTokenHash === identity.refreshTokenHash) return true;
   if (entry.emailLowerHash && identity.emailLowerHash && entry.emailLowerHash === identity.emailLowerHash) return true;
   return false;
 }
@@ -728,8 +916,11 @@ export class AccountManager {
     return { pickId, status, startedAt };
   }
 
-  async buildStatus() {
-    const cliAvailable = Boolean(this.resolveCli());
+  async buildStatus({ persistActiveRefresh = false } = {}) {
+    const [cliAvailable, gatewayInUse] = await Promise.all([
+      Promise.resolve(Boolean(this.resolveCli())),
+      detectGatewayInUse({ home: this.home, env: this.env }),
+    ]);
     if (!this.keychain?.supported) {
       return {
         ok: true,
@@ -737,6 +928,7 @@ export class AccountManager {
         unavailableReason: 'keychain-unsupported',
         platform: this.platform,
         cliAvailable,
+        gatewayInUse,
         currentAccountId: null,
         restartRequired: this.restartRequired,
         switchIncomplete: false,
@@ -764,6 +956,7 @@ export class AccountManager {
           unavailableReason: code.toLowerCase(),
           platform: this.platform,
           cliAvailable,
+          gatewayInUse,
           currentAccountId: null,
           restartRequired: this.restartRequired,
           switchIncomplete: false,
@@ -779,7 +972,26 @@ export class AccountManager {
       throw err;
     }
 
-    const liveIdentity = liveRaw ? parseCredentialIdentity(liveRaw) : null;
+    const liveValid = Boolean(liveRaw && !isLoggedOutMetadataJson(liveRaw));
+    const liveIdentity = liveValid ? parseCredentialIdentity(liveRaw) : null;
+    // Keep already-enrolled active account's vault token fresh when Antigravity renews it in OS keychain
+    // (never auto-enrolls uncollected or dismissed logins).
+    const activeVaultEntry = liveIdentity ? vault.accounts.find(a => matchesIdentity(a, liveIdentity)) : null;
+    if (activeVaultEntry && !credentialsEquivalent(activeVaultEntry.rawCredential, liveRaw)) {
+      activeVaultEntry.rawCredential = liveRaw;
+      activeVaultEntry.sub = liveIdentity.sub || activeVaultEntry.sub;
+      activeVaultEntry.emailHash = liveIdentity.emailHash || activeVaultEntry.emailHash;
+      activeVaultEntry.emailLowerHash = liveIdentity.emailLowerHash || activeVaultEntry.emailLowerHash;
+      activeVaultEntry.refreshTokenHash = liveIdentity.refreshTokenHash || activeVaultEntry.refreshTokenHash;
+      if (liveIdentity.maskedLabel && (!liveIdentity.maskedLabel.startsWith('Account ') || activeVaultEntry.maskedLabel.startsWith('Account '))) {
+        activeVaultEntry.maskedLabel = liveIdentity.maskedLabel;
+      }
+      activeVaultEntry.updatedAt = new Date(this.now()).toISOString();
+      if (persistActiveRefresh && !this.disposed && this.owns()) {
+        await this.writeVault(vault).catch(() => {});
+      }
+    }
+
     const quotaIndex = await this.loadQuotaSnapshotIndex();
     const liveQuota = (() => {
       try { return typeof this.getLiveActiveQuota === 'function' ? this.getLiveActiveQuota() : null; }
@@ -819,7 +1031,7 @@ export class AccountManager {
 
     let uncollectedLogin = null;
     if (liveIdentity && !currentAccountId) {
-      const dismissed = vault.dismissed.some(d => d.id === liveIdentity.id || (d.emailLowerHash && d.emailLowerHash === liveIdentity.emailLowerHash));
+      const dismissed = vault.dismissed.some(d => matchesIdentity(d, liveIdentity));
       if (!dismissed) {
         const snap = matchesLiveQuota(liveIdentity) ? liveQuota : this.findQuotaSnapshot(quotaIndex, liveIdentity);
         uncollectedLogin = {
@@ -830,11 +1042,14 @@ export class AccountManager {
       }
     }
 
-    const stashedLogin = vault.loginStash
+    const restorableStashes = (vault.loginStashes || []).filter(s => !s.unrecognized);
+    const primaryStash = restorableStashes[0] || null;
+    const stashedLogin = primaryStash
       ? {
-          id: vault.loginStash.id,
-          maskedLabel: vault.loginStash.maskedLabel,
-          capturedAt: vault.loginStash.capturedAt,
+          id: primaryStash.id,
+          maskedLabel: primaryStash.maskedLabel,
+          capturedAt: primaryStash.capturedAt,
+          count: restorableStashes.length,
         }
       : null;
 
@@ -844,6 +1059,7 @@ export class AccountManager {
       unavailableReason: null,
       platform: this.platform,
       cliAvailable,
+      gatewayInUse,
       currentAccountId,
       restartRequired: this.restartRequired,
       switchIncomplete: vault.switchIncomplete,
@@ -858,62 +1074,97 @@ export class AccountManager {
   }
 
   getStatus() {
-    return this.buildStatus();
+    return this.enqueue(() => this.buildStatus({ persistActiveRefresh: true }));
   }
 
   upsertAccountInVault(vault, rawCredential, identity) {
     const nowIso = new Date(this.now()).toISOString();
-    vault.dismissed = vault.dismissed.filter(
-      d => d.id !== identity.id && (!identity.emailLowerHash || d.emailLowerHash !== identity.emailLowerHash),
-    );
-    const existing = vault.accounts.find(a => matchesIdentity(a, identity));
-    if (existing) {
-      existing.sub = identity.sub || existing.sub;
-      existing.emailHash = identity.emailHash || existing.emailHash;
-      existing.emailLowerHash = identity.emailLowerHash || existing.emailLowerHash;
-      existing.maskedLabel = identity.maskedLabel || existing.maskedLabel;
-      existing.updatedAt = nowIso;
-      existing.rawCredential = rawCredential;
+    vault.dismissed = vault.dismissed.filter(d => !matchesIdentity(d, identity));
+    let saved = vault.accounts.find(a => matchesIdentity(a, identity));
+    if (saved) {
+      saved.sub = identity.sub || saved.sub;
+      saved.emailHash = identity.emailHash || saved.emailHash;
+      saved.emailLowerHash = identity.emailLowerHash || saved.emailLowerHash;
+      saved.refreshTokenHash = identity.refreshTokenHash || saved.refreshTokenHash;
+      if (identity.maskedLabel && (!identity.maskedLabel.startsWith('Account ') || saved.maskedLabel.startsWith('Account '))) {
+        saved.maskedLabel = identity.maskedLabel;
+      }
+      saved.updatedAt = nowIso;
+      saved.rawCredential = rawCredential;
     } else {
       if (vault.accounts.length >= MAX_ACCOUNTS) {
         throw makeCodedError('ACCOUNT_LIMIT_REACHED', `Maximum of ${MAX_ACCOUNTS} saved accounts reached`);
       }
-      vault.accounts.push({
+      saved = {
         id: identity.id,
         sub: identity.sub,
         emailHash: identity.emailHash,
         emailLowerHash: identity.emailLowerHash,
+        refreshTokenHash: identity.refreshTokenHash,
         maskedLabel: identity.maskedLabel,
         addedAt: nowIso,
         updatedAt: nowIso,
         rawCredential,
-      });
+      };
+      vault.accounts.push(saved);
     }
-    if (vault.loginStash && matchesIdentity(vault.loginStash, identity)) {
-      vault.loginStash = null;
-    }
+    vault.loginStashes = (vault.loginStashes || []).filter(s => s.unrecognized || !matchesIdentity(s, identity));
+    vault.loginStash = vault.loginStashes.find(s => !s.unrecognized) || null;
+    return saved;
   }
 
   captureLiveIntoVault(vault, liveRaw) {
     if (!liveRaw || isLoggedOutMetadataJson(liveRaw)) return null;
+    const nowIso = new Date(this.now()).toISOString();
     const identity = parseCredentialIdentity(liveRaw);
-    if (!identity) return null;
+    if (!identity) {
+      const unrecognizedEntry = {
+        id: 'unrecognized',
+        sub: null,
+        emailHash: null,
+        emailLowerHash: null,
+        refreshTokenHash: null,
+        maskedLabel: 'Unrecognized login',
+        unrecognized: true,
+        capturedAt: nowIso,
+        rawCredential: liveRaw,
+      };
+      vault.loginStashes = [
+        unrecognizedEntry,
+        ...(vault.loginStashes || []).filter(s => !s.unrecognized),
+      ].slice(0, MAX_STASHED_LOGINS);
+      vault.loginStash = vault.loginStashes.find(s => !s.unrecognized) || null;
+      return null;
+    }
     const existing = vault.accounts.find(a => matchesIdentity(a, identity));
     if (existing) {
       existing.rawCredential = liveRaw;
-      existing.updatedAt = new Date(this.now()).toISOString();
-      if (identity.maskedLabel) existing.maskedLabel = identity.maskedLabel;
+      existing.sub = identity.sub || existing.sub;
+      existing.emailHash = identity.emailHash || existing.emailHash;
+      existing.emailLowerHash = identity.emailLowerHash || existing.emailLowerHash;
+      existing.refreshTokenHash = identity.refreshTokenHash || existing.refreshTokenHash;
+      existing.updatedAt = nowIso;
+      if (identity.maskedLabel && (!identity.maskedLabel.startsWith('Account ') || existing.maskedLabel.startsWith('Account '))) {
+        existing.maskedLabel = identity.maskedLabel;
+      }
       return identity;
     }
-    vault.loginStash = {
+    const stashedEntry = {
       id: identity.id,
       sub: identity.sub,
       emailHash: identity.emailHash,
       emailLowerHash: identity.emailLowerHash,
+      refreshTokenHash: identity.refreshTokenHash,
       maskedLabel: identity.maskedLabel,
-      capturedAt: new Date(this.now()).toISOString(),
+      unrecognized: false,
+      capturedAt: nowIso,
       rawCredential: liveRaw,
     };
+    vault.loginStashes = [
+      stashedEntry,
+      ...(vault.loginStashes || []).filter(s => s.unrecognized || !matchesIdentity(s, identity)),
+    ].slice(0, MAX_STASHED_LOGINS);
+    vault.loginStash = stashedEntry;
     return identity;
   }
 
@@ -921,32 +1172,38 @@ export class AccountManager {
     return this.enqueue(async () => {
       if (!this.keychain?.supported) return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
       const liveRaw = await this.keychain.readAntigravityCredential();
-      if (!liveRaw) return { ok: false, code: 'NO_ACTIVE_LOGIN', error: 'No active Antigravity login found in OS keychain' };
+      if (!liveRaw || isLoggedOutMetadataJson(liveRaw)) {
+        return { ok: false, code: 'NO_ACTIVE_LOGIN', error: 'No active Antigravity login found in OS keychain' };
+      }
       const identity = parseCredentialIdentity(liveRaw);
       if (!identity) return { ok: false, code: 'INVALID_CREDENTIAL', error: 'Current OS keychain credential format is unrecognized' };
 
       const vault = await this.readVault();
-      this.upsertAccountInVault(vault, liveRaw, identity);
+      const saved = this.upsertAccountInVault(vault, liveRaw, identity);
       await this.writeVault(vault);
-      return { ok: true, accountId: identity.id, status: await this.buildStatus() };
+      return { ok: true, accountId: saved.id, status: await this.buildStatus() };
     });
   }
 
-  restoreStashed() {
+  restoreStashed(stashId = null) {
     return this.enqueue(async () => {
       if (!this.keychain?.supported) return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
       const vault = await this.readVault();
-      if (!vault.loginStash) return { ok: false, code: 'NO_STASH', error: 'No stashed login available' };
-      const identity = parseCredentialIdentity(vault.loginStash.rawCredential);
+      const stashes = vault.loginStashes || [];
+      const targetStash = stashId
+        ? stashes.find(s => !s.unrecognized && s.id === stashId)
+        : stashes.find(s => !s.unrecognized);
+      if (!targetStash) return { ok: false, code: 'NO_STASH', error: 'No stashed login available' };
+      const identity = parseCredentialIdentity(targetStash.rawCredential);
       if (!identity) {
-        vault.loginStash = null;
+        vault.loginStashes = stashes.filter(s => s !== targetStash);
+        vault.loginStash = vault.loginStashes.find(s => !s.unrecognized) || null;
         await this.writeVault(vault);
         return { ok: false, code: 'INVALID_CREDENTIAL', error: 'Stashed login payload was invalid' };
       }
-      this.upsertAccountInVault(vault, vault.loginStash.rawCredential, identity);
-      vault.loginStash = null;
+      const saved = this.upsertAccountInVault(vault, targetStash.rawCredential, identity);
       await this.writeVault(vault);
-      return { ok: true, accountId: identity.id, status: await this.buildStatus() };
+      return { ok: true, accountId: saved.id, status: await this.buildStatus() };
     });
   }
 
@@ -978,7 +1235,46 @@ export class AccountManager {
 
       // Step 1: Capture current live keychain login so no token refresh or unknown login is lost.
       const liveRaw = await this.keychain.readAntigravityCredential();
-      this.captureLiveIntoVault(vault, liveRaw);
+      const priorTargetRaw = target.rawCredential;
+      const liveIdentity = this.captureLiveIntoVault(vault, liveRaw);
+
+      if (liveIdentity && matchesIdentity(target, liveIdentity)) {
+        if (!vault.switchIncomplete) {
+          if (!credentialsEquivalent(priorTargetRaw, target.rawCredential)) {
+            await this.writeVault(vault);
+          }
+          return {
+            ok: true,
+            accountId: target.id,
+            alreadyActive: true,
+            restartRequired: this.restartRequired,
+            fallbackSynced: false,
+            scopeCleared: false,
+            status: await this.buildStatus(),
+          };
+        }
+        // Previous switch updated keychain to target before finishing cache sync; complete without overwriting newer token.
+        const fallbackSync = await this.keychain.syncStandaloneFallbackFile(target.rawCredential).catch(err => ({
+          synced: false,
+          error: err?.message || 'fallback-sync-failed',
+        }));
+        const scopeClear = await this.keychain.clearDesktopUserScope().catch(err => ({
+          cleared: false,
+          error: err?.message || 'scope-clear-failed',
+        }));
+        vault.switchIncomplete = false;
+        vault.lastSwitchedTo = target.id;
+        vault.lastSwitchedAt = new Date(this.now()).toISOString();
+        await this.writeVault(vault);
+        return {
+          ok: true,
+          accountId: target.id,
+          restartRequired: this.restartRequired,
+          fallbackSynced: fallbackSync?.synced === true,
+          scopeCleared: scopeClear?.cleared === true,
+          status: await this.buildStatus(),
+        };
+      }
 
       // Step 2: Persist switchIncomplete marker before mutating OS keychain.
       vault.switchIncomplete = true;
@@ -1060,6 +1356,7 @@ export class AccountManager {
         {
           id: removed.id,
           emailLowerHash: removed.emailLowerHash || null,
+          refreshTokenHash: removed.refreshTokenHash || null,
           dismissedAt: new Date(this.now()).toISOString(),
         },
         ...vault.dismissed.filter(d => d.id !== removed.id),
@@ -1130,9 +1427,11 @@ export class AccountManager {
         flowId,
         status: 'starting',
         authUrl: null,
+        parsedAuth: null,
         error: null,
         startedAt: new Date(this.now()).toISOString(),
         backupCredential,
+        priorIdentity,
         priorAccountId: priorIdentity?.id || null,
         backupRestored: false,
         child: null,
@@ -1147,11 +1446,19 @@ export class AccountManager {
       let resolveExit;
       flow.exitPromise = new Promise(r => { resolveExit = r; });
 
-      const child = this.spawnImpl(cliPath, ['acp', '--login'], {
+      const spawnEnv = await prepareLoginSpawnEnv({
+        env: this.env,
+        platform: this.platform,
+        vaultDir: this.vaultDir,
+        cliPath,
+      });
+      const spawnOpts = {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
-        env: buildSanitizedLoginEnv(this.env),
-      });
+        env: spawnEnv,
+        ...(this.home && this.existsSyncImpl(this.home) ? { cwd: this.home } : {}),
+      };
+      const child = this.spawnImpl(cliPath, ['acp', '--login'], spawnOpts);
       flow.child = child;
 
       let buffer = '';
@@ -1159,11 +1466,12 @@ export class AccountManager {
         buffer += String(chunk);
         if (buffer.length > 16384) buffer = buffer.slice(-8192);
         if (!flow.authUrl) {
-          const found = extractOAuthUrl(buffer);
-          if (found) {
-            flow.authUrl = found;
+          const parsed = parseAuthorizationUrl(buffer);
+          if (parsed) {
+            flow.parsedAuth = parsed;
+            flow.authUrl = parsed.authUrl;
             flow.status = 'awaiting_paste';
-            resolveUrl({ found: true, authUrl: found });
+            resolveUrl({ found: true, authUrl: parsed.authUrl });
           }
         }
       };
@@ -1195,22 +1503,22 @@ export class AccountManager {
               throw makeCodedError('LOGIN_NO_CREDENTIAL', 'Official sign-in finished without writing a readable credential');
             }
             const vault = await this.readVault();
-            this.upsertAccountInVault(vault, freshRaw, freshId);
+            const saved = this.upsertAccountInVault(vault, freshRaw, freshId);
             await this.writeVault(vault);
             await this.keychain.syncStandaloneFallbackFile(freshRaw).catch(() => {});
             await this.keychain.clearDesktopUserScope().catch(() => {});
-            if (freshId.id !== flow.priorAccountId) this.restartRequired = true;
+            if (!flow.priorIdentity || !matchesIdentity(saved, flow.priorIdentity)) this.restartRequired = true;
             flow.status = 'completed';
             flow.error = null;
             this.lastLoginOutcome = {
               flowId,
               status: 'completed',
-              accountId: freshId.id,
+              accountId: saved.id,
               error: null,
               finishedAt: new Date(this.now()).toISOString(),
             };
             if (this.activeLogin === flow) this.activeLogin = null;
-            return { ok: true, accountId: freshId.id };
+            return { ok: true, accountId: saved.id };
           } catch (err) {
             await this.restoreLoginBackup(flow);
             flow.status = 'error';
@@ -1269,10 +1577,13 @@ export class AccountManager {
         };
       }
       await this.cleanupActiveLogin({ restoreBackup: true });
+      const unsupportedFlag = /unknown flag.*--login|flag provided but not defined.*login|unrecognized option.*--login/i.test(buffer);
       return {
         ok: false,
-        code: outcome?.timedOut ? 'LOGIN_START_TIMEOUT' : 'LOGIN_START_FAILED',
-        error: outcome?.error || 'Official CLI did not emit a sign-in link in time',
+        code: unsupportedFlag ? 'CLI_LOGIN_UNSUPPORTED' : (outcome?.timedOut ? 'LOGIN_START_TIMEOUT' : 'LOGIN_START_FAILED'),
+        error: unsupportedFlag
+          ? 'Installed agy CLI does not support acp --login; sign in natively and click Collect current account.'
+          : (outcome?.error || 'Official CLI did not emit a sign-in link in time'),
         status: await this.buildStatus(),
       };
     }).then(async initial => {
@@ -1301,9 +1612,18 @@ export class AccountManager {
       if (!cleaned) {
         return { ok: false, code: 'EMPTY_PASTE', error: 'Paste the callback URL or authorization code first' };
       }
+      const validated = validateAcpLoginPaste(cleaned, flow.parsedAuth);
+      if (!validated) {
+        return {
+          ok: false,
+          code: 'INVALID_PASTE',
+          error: 'Paste the authorization code shown on the sign-in page, or the matching callback URL for this sign-in.',
+          status: await this.buildStatus(),
+        };
+      }
       flow.status = 'completing';
       try {
-        flow.child?.stdin?.write?.(`${cleaned}\n`, 'utf8');
+        flow.child?.stdin?.write?.(`${validated}\n`, 'utf8');
         flow.child?.stdin?.end?.();
       } catch (err) {
         await this.cleanupActiveLogin({ restoreBackup: true });
@@ -1603,7 +1923,7 @@ export class AccountManager {
     const handlers = {
       status: () => this.getStatus(),
       'import-current': () => this.importCurrent(),
-      'restore-stashed': () => this.restoreStashed(),
+      'restore-stashed': () => this.restoreStashed(input.stashId || null),
       'scan-local': () => this.scanLocalImport(input.path || null),
       'import-local': () => this.importLocalAccounts({ path: input.path || null, accountIds: input.accountIds || null }),
       'pick-file': () => this.pickLocalFile(),
