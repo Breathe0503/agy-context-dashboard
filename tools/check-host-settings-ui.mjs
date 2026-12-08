@@ -492,7 +492,7 @@ try {
 
   // Conversation ID chip sits beside session name with localized ID prefix, suppresses jump hint, and footer omits steps count
   const cidChip = unmountedCard.locator('.live-item-top .live-cid-chip');
-  assert.equal(await cidChip.textContent(), `ID ${cidUnmounted.slice(0, 8)}`);
+  assert.equal(await cidChip.textContent(), `ID: ${cidUnmounted.slice(0, 8)}`);
   assert.ok((await cidChip.getAttribute('title') || '').includes(cidUnmounted));
   assert.equal((await unmountedCard.locator('.live-foot').textContent() || '').includes('steps'), false, 'footer must omit fallback step count');
   await cidChip.hover();

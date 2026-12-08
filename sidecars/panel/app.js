@@ -230,7 +230,7 @@ function renderSessionContextBar() {
   }
   const cidBtn = $('session-context-cid');
   if (cidBtn) {
-    const cidLabel = `${t('liveSessionsIdPrefix')} ${cid.slice(0, 8)}`;
+    const cidLabel = t('liveSessionsIdLabel', { id: cid.slice(0, 8) });
     cidBtn.hidden = false;
     cidBtn.dataset.cid = cid;
     if (cidBtn.dataset.copied !== 'true' && cidBtn.textContent !== cidLabel) cidBtn.textContent = cidLabel;
@@ -2616,7 +2616,7 @@ function renderPanelLiveSessions() {
     top.append(dot, name);
     if (isCur) top.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
     if (sidLower) {
-      const cidLabel = `${t('liveSessionsIdPrefix')} ${sidLower.slice(0, 8)}`;
+      const cidLabel = t('liveSessionsIdLabel', { id: sidLower.slice(0, 8) });
       const cidChip = Object.assign(document.createElement('button'), {
         type: 'button',
         className: 'panel-cid-chip',
@@ -2729,7 +2729,7 @@ function renderSessionsList() {
         if (s.id) {
           leftMeta.append(Object.assign(document.createElement('span'), {
             className: 'session-row-cid',
-            textContent: `${t('liveSessionsIdPrefix')} ${String(s.id).slice(0, 8)}`,
+            textContent: t('liveSessionsIdLabel', { id: String(s.id).slice(0, 8) }),
             title: `Conversation ID: ${s.id}`,
           }));
         }
@@ -3701,7 +3701,7 @@ $('session-context-cid')?.addEventListener('click',()=>{
   const btn=$('session-context-cid');
   const cid=btn?.dataset?.cid||'';
   if(!cid||!btn)return;
-  const cidLabel=`${t('liveSessionsIdPrefix')} ${cid.slice(0,8)}`;
+  const cidLabel=t('liveSessionsIdLabel',{id:cid.slice(0,8)});
   void copyTextToClipboard(cid).then(copied=>{
     if(!copied||!btn.isConnected)return;
     btn.dataset.copied='true';
