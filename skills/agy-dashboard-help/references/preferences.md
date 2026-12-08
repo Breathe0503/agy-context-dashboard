@@ -38,6 +38,8 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | `quotaFetch` | `true`, `false` | `false` stops host quota requests |
 | `quotaForecast` | `true`, `false` | Depletion-pace forecast badge |
 | `themeMode` | `"auto"`, `"light"`, `"dark"` | Dashboard theme |
+| `panelTheme` | `"host"`, `"tokyo-night"`, `"catppuccin"`, `"nord"`, `"warm-paper"`, `"matcha"` | Side-panel color palette preset |
+| `panelWallpaper` | `{type, id?, scrim?, blur?, cardOpacity?, rev?}` | Side-panel lightweight wallpaper & frost settings (`type`: `"none"`, `"preset"`, `"custom"`; `id`: `"aurora"`, `"dawn"`, `"nebula"`, `"paper-grain"`) |
 | `contextChipMode` | `"rounds"`, `"label"`, `"compact"` | Context chip text |
 | `cacheChipMode` | `"both"`, `"tokens"`, `"hit"` | Cache chip text |
 | `inlineCacheHit` | `true`, `false` | Legacy boolean synced with `cacheChipMode` |
@@ -48,8 +50,9 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | `liveSessions` | `true`, `false` | Live Running Sessions chip |
 | `turnFooter` | `true`, `false` | Per-turn reply telemetry footer |
 | `sidebarDashboard` | `true`, `false` | Sidebar dashboard entry |
-| `handoff` | `true`, `false` | Handoff to New Session (Beta) button |
-| `handoffSkill` | `true`, `false` | Bundled `agy-handoff` skill |
+| `handoff` | `true`, `false` | Handoff to New Session (Beta) button & 80% waterline tip (opt-in, default `false`) |
+| `handoffSkill` | `true`, `false` | Bundled `agy-handoff` skill (opt-in, default `false`) |
+| `accountSwitcher` | `true`, `false` | Opt-in local manual account switcher (Experimental, default `false`) |
 
 ## Bar layout and custom colors
 

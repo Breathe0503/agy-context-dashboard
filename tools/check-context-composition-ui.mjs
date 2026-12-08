@@ -174,6 +174,8 @@ try {
     return {
       source: sr.getElementById('composition-source').textContent,
       trackHidden: sr.getElementById('context-track').hidden,
+      pieHidden: sr.getElementById('composition-pie').hidden,
+      meterHidden: sr.getElementById('composition-meter').hidden,
       listHidden: sr.getElementById('composition-list').hidden,
       legendHidden: sr.getElementById('composition-legend').hidden,
       viewOrder,
@@ -190,9 +192,11 @@ try {
   });
   assert.equal(degraded.source, 'Config — · steps + logged text');
   assert.equal(degraded.trackHidden, true, 'Plain track is hidden when composition meter is active');
-  assert.deepEqual(degraded.viewOrder, ['bar', 'list'], 'Bar button must appear before List button');
-  assert.equal(degraded.listHidden, true, 'List mode is hidden when Bar mode is active by default');
-  assert.equal(degraded.legendHidden, false, 'Bar 2-col legend is active by default');
+  assert.deepEqual(degraded.viewOrder, ['pie', 'bar', 'list'], 'Pie button must appear first before Bar and List');
+  assert.equal(degraded.pieHidden, false, 'Pie donut mode is active by default');
+  assert.equal(degraded.meterHidden, true, 'Bar meter is hidden when Pie mode is active by default');
+  assert.equal(degraded.listHidden, true, 'List mode is hidden when Pie mode is active by default');
+  assert.equal(degraded.legendHidden, false, '2-col legend is active by default');
   assert.equal(degraded.descending, true, 'List rows must be sorted descending by share');
   assert.equal(degraded.compactionPillText, '1× compacted');
   assert.equal(degraded.compactionPillSvg, null, 'Compaction pill must be plain text with no SVG icon');
@@ -221,7 +225,71 @@ try {
   assert.match(enrichedList.skillsTitle, /^Skills: 9,300 toks .* · exact$/);
   assert.ok(enrichedList.meterClasses.includes('composition-seg-group-skills'));
 
-  // 4. Toggle Bar -> List -> Bar and verify persistence in localStorage
+  // 4. Verify default Pie donut, then toggle Bar -> Pie -> List -> Bar and verify persistence in localStorage
+  assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), null);
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="pie"]').click();
+  await page.waitForTimeout(150);
+  const pieState = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const svg = sr.getElementById('composition-pie-svg');
+    const svgRect = svg?.getBoundingClientRect();
+    const slices = [...sr.querySelectorAll('#composition-pie-svg .composition-pie-slice')];
+    const fills = slices.map(el => getComputedStyle(el).fill);
+    return {
+      stored: localStorage.getItem('ag-pulse-composition-view'),
+      pieHidden: sr.getElementById('composition-pie').hidden,
+      meterHidden: sr.getElementById('composition-meter').hidden,
+      listHidden: sr.getElementById('composition-list').hidden,
+      legendHidden: sr.getElementById('composition-legend').hidden,
+      svgWidth: Math.round(svgRect?.width || 0),
+      svgHeight: Math.round(svgRect?.height || 0),
+      hasTrackCircle: Boolean(sr.querySelector('#composition-pie-svg circle.composition-pie-track')),
+      sliceCount: slices.length,
+      sliceIds: slices.map(el => el.dataset.segId),
+      allPathsValid: slices.every(el => /^M .+ Z$/.test(el.getAttribute('d') || '')),
+      distinctFills: new Set(fills).size,
+      idleReadout: sr.getElementById('composition-pie-readout').textContent,
+    };
+  });
+  assert.equal(pieState.stored, 'pie');
+  assert.equal(pieState.pieHidden, false);
+  assert.equal(pieState.meterHidden, true);
+  assert.equal(pieState.listHidden, true);
+  assert.equal(pieState.legendHidden, false);
+  assert.equal(pieState.hasTrackCircle, true, 'donut SVG must render subtle background track ring');
+  assert.ok(pieState.svgWidth >= 115 && pieState.svgHeight >= 115, `pie SVG must override base 13px icon rule, got ${pieState.svgWidth}x${pieState.svgHeight}`);
+  assert.ok(pieState.sliceCount >= 2 && pieState.sliceCount <= 5, `donut must stay uncluttered by grouping sub-2% tail categories, got ${pieState.sliceCount} (${JSON.stringify(pieState.sliceIds)})`);
+  assert.ok(pieState.sliceIds.includes('configGroup'), `expected sub-2% categories to group into configGroup arc, got ${JSON.stringify(pieState.sliceIds)}`);
+  assert.equal(pieState.allPathsValid, true);
+  assert.equal(pieState.distinctFills, pieState.sliceCount, 'each donut arc must render a distinct fill color');
+  assert.match(pieState.idleReadout, /23\.4%/);
+  assert.match(pieState.idleReadout, /392K left/);
+  await page.locator('#ag-pulse-status-bar').locator('#composition-pie-svg .composition-pie-slice').first().hover();
+  const pieHoverState = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      hasHover: sr.getElementById('context-composition').classList.contains('has-hover'),
+      activeSliceId: sr.querySelector('#composition-pie-svg .composition-pie-slice.is-seg-active')?.dataset.segId || null,
+      activeLegendId: sr.querySelector('#composition-legend .composition-legend-item.is-seg-active')?.dataset.segId || null,
+      readout: sr.getElementById('composition-pie-readout').textContent,
+    };
+  });
+  assert.equal(pieHoverState.hasHover, true);
+  assert.ok(pieHoverState.activeSliceId && pieHoverState.activeSliceId === pieHoverState.activeLegendId, 'hovering donut arc must highlight matching legend item');
+  assert.notEqual(pieHoverState.readout, pieState.idleReadout, 'hovering donut arc must update center readout to active slice details');
+  // Hovering a grouped tail legend item highlights the configGroup donut arc while showing that item's exact details in the center
+  await page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-seg-id="group-rules"]').hover();
+  const tailHoverState = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    return {
+      activeSliceId: sr.querySelector('#composition-pie-svg .composition-pie-slice.is-seg-active')?.dataset.segId || null,
+      readout: sr.getElementById('composition-pie-readout').textContent,
+    };
+  });
+  assert.equal(tailHoverState.activeSliceId, 'configGroup', 'hovering a sub-2% legend item must highlight the grouped donut arc');
+  assert.match(tailHoverState.readout, /Rules/, 'center readout must display the hovered tail category name');
+
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(() => localStorage.getItem('ag-pulse-composition-view')), 'list');
@@ -336,6 +404,7 @@ try {
       labels,
       viewBtnList: sr.querySelector('[data-composition-view="list"]').textContent,
       viewBtnBar: sr.querySelector('[data-composition-view="bar"]').textContent,
+      viewBtnPie: sr.querySelector('[data-composition-view="pie"]').textContent,
       valueBtn: sr.querySelector('[data-composition-value-mode="pct"]').textContent,
       cacheLabel: sr.querySelector('#context-cache-row span').textContent,
       markerTitle: sr.querySelector('#context-trend-svg .trend-marker-group title')?.textContent,
@@ -345,6 +414,7 @@ try {
   assert.ok(zhCheck.labels.includes('规则') && zhCheck.labels.includes('技能') && zhCheck.labels.includes('MCP 工具'));
   assert.equal(zhCheck.viewBtnList, '清单');
   assert.equal(zhCheck.viewBtnBar, '条形');
+  assert.equal(zhCheck.viewBtnPie, '饼图');
   assert.equal(zhCheck.valueBtn, '百分比');
   assert.equal(zhCheck.cacheLabel, '平均缓存命中率');
   assert.equal(zhCheck.markerTitle, '检查点: 80,000 → 60,000');
@@ -416,9 +486,16 @@ try {
   await page.keyboard.press('Escape');
   await inlinePopover.waitFor({ state: 'hidden' });
 
-  // 7c. Inline Handoff opens goal + model popover and spawns a new same-directory session without touching current chat (#214)
+  // 7c. Handoff and bundled agy-handoff skill both default off (opt-in); enabling Handoff shows button & opens goal + model popover (#214)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   const handoffBtn = page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn');
+  assert.equal(await handoffBtn.isVisible(), false, 'inline handoff button must default hidden (opt-in)');
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-toggle').click();
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="false"]').getAttribute('aria-pressed'), 'true', 'handoff must default to off (opt-in)');
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('[data-handoff-skill-choice="false"]').getAttribute('aria-pressed'), 'true', 'bundled agy-handoff skill must default to disabled (0-skill install)');
+  await page.locator('#ag-pulse-status-bar').locator('[data-handoff-choice="true"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#pulse-settings-close').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   await handoffBtn.waitFor({ state: 'visible' });
   await handoffBtn.click();
   const handoffPop = page.locator('#ag-pulse-status-bar').locator('#handoff-popover');

@@ -533,6 +533,7 @@ try {
   await page.locator('#panel-context-composition').waitFor({ state: 'visible' });
   await page.locator('#panel-composition-source').filter({ hasText: 'host 8-category' }).waitFor();
   assert.equal(await page.locator('#panel-composition-meter i').count(), 9); // 8 categories + remaining
+  assert.equal(await page.locator('#panel-composition-pie').isVisible(), true);
 
   await page.locator('#comp-view-list').click();
   assert.equal(await page.locator('#panel-composition-legend').evaluate(el => el.classList.contains('is-list')), true);
@@ -1195,6 +1196,56 @@ try {
   assert.equal(await widePage.locator('#panel-trend-svg .trend-ref-200k').count(), 1, 'Trend chart shows 200K reference guide when max > 200K');
   assert.equal(await widePage.locator('#panel-trend-ref-200k').isVisible(), true);
 
+  assert.equal(await widePage.locator('#panel-composition-pie').isVisible(), true, 'Wide Bento mode defaults to Pie donut view');
+  assert.equal(await widePage.evaluate(() => localStorage.getItem('ag-pulse-panel-composition-view')), null);
+  await widePage.locator('#comp-view-bar').click();
+  await widePage.locator('#comp-view-pie').click();
+  await widePage.locator('#panel-composition-pie').waitFor({ state: 'visible' });
+  const panelPie = await widePage.evaluate(() => {
+    const svg = document.getElementById('panel-composition-pie-svg');
+    const r = svg.getBoundingClientRect();
+    const slices = [...svg.querySelectorAll('.composition-pie-slice')];
+    return {
+      stored: localStorage.getItem('ag-pulse-panel-composition-view'),
+      meterHidden: document.getElementById('panel-composition-meter').hidden,
+      matrixHidden: document.getElementById('panel-composition-matrix').hidden,
+      hasTrackCircle: Boolean(svg.querySelector('circle.composition-pie-track')),
+      sliceCount: slices.length,
+      sliceIds: slices.map(s => s.dataset.segId),
+      legendCount: document.querySelectorAll('#panel-composition-legend .composition-legend-item').length,
+      distinctFills: new Set(slices.map(s => getComputedStyle(s).fill)).size,
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      idleReadout: document.getElementById('panel-composition-pie-readout').textContent,
+    };
+  });
+  assert.equal(panelPie.stored, 'pie');
+  assert.equal(panelPie.meterHidden, true);
+  assert.equal(panelPie.matrixHidden, true);
+  assert.equal(panelPie.hasTrackCircle, true, 'Donut renders soft background track circle');
+  assert.ok(panelPie.sliceCount >= 2 && panelPie.sliceCount <= 5, `Donut aggregates sub-2% host categories into a clean ring, got ${panelPie.sliceCount} (${JSON.stringify(panelPie.sliceIds)})`);
+  assert.ok(panelPie.sliceIds.includes('configGroup'));
+  assert.equal(panelPie.legendCount, 8, 'Legend still preserves all 8 exact host categories');
+  assert.equal(panelPie.distinctFills, panelPie.sliceCount);
+  assert.ok(panelPie.width >= 120 && panelPie.height >= 120);
+  await widePage.locator('#panel-composition-pie-svg .composition-pie-slice').first().hover();
+  const panelPieHover = await widePage.evaluate(() => ({
+    hasHover: document.getElementById('panel-context-composition').classList.contains('has-hover'),
+    activeSliceId: document.querySelector('#panel-composition-pie-svg .composition-pie-slice.is-seg-active')?.dataset.segId || null,
+    activeLegendId: document.querySelector('#panel-composition-legend .composition-legend-item.is-seg-active')?.dataset.segId || null,
+    readout: document.getElementById('panel-composition-pie-readout').textContent,
+  }));
+  assert.equal(panelPieHover.hasHover, true);
+  assert.ok(panelPieHover.activeSliceId && panelPieHover.activeSliceId === panelPieHover.activeLegendId);
+  assert.notEqual(panelPieHover.readout, panelPie.idleReadout);
+  await widePage.locator('#panel-composition-legend .composition-legend-item[data-seg-id="rules"]').hover();
+  const panelTailHover = await widePage.evaluate(() => ({
+    activeSliceId: document.querySelector('#panel-composition-pie-svg .composition-pie-slice.is-seg-active')?.dataset.segId || null,
+    readout: document.getElementById('panel-composition-pie-readout').textContent,
+  }));
+  assert.equal(panelTailHover.activeSliceId, 'configGroup');
+  assert.match(panelTailHover.readout, /Rules/);
+
   await widePage.locator('#comp-view-map').click();
   await widePage.locator('#panel-composition-matrix').waitFor({ state: 'visible' });
   assert.equal(await widePage.locator('#panel-composition-matrix .composition-matrix-cell').count(), 100, 'DotMatrix map renders exactly 100 cells');
@@ -1222,8 +1273,14 @@ try {
   assert.match(copied, /Breakdown:/);
   assert.doesNotMatch(copied, /\/Users\/mac\//, 'Copied /context report must not leak raw home path');
 
-  // Issue #214: Panel Handoff button copies agy-handoff skill prompt directly with zero modal popup
+  // Issue #214: Panel Handoff button defaults hidden (opt-in); once enabled it copies agy-handoff prompt directly with zero modal popup
   assert.equal(await widePage.locator('#handoff-modal').count(), 0, 'intermediate panel handoff modal must be removed');
+  assert.equal(await widePage.locator('#comp-handoff-btn').isVisible(), false, 'Panel Handoff button must default hidden (opt-in)');
+  prefs = { language: 'en', handoff: true, revision: prefs.revision + 1 };
+  await widePage.reload();
+  await widePage.locator('#strip-tps').waitFor();
+  await widePage.locator('#context-tab').click();
+  await widePage.locator('#comp-handoff-btn').waitFor({ state: 'visible' });
   await widePage.evaluate(() => { window.__copiedReport = ''; });
   await widePage.locator('#comp-handoff-btn').click();
   await widePage.waitForFunction(() => window.__copiedReport.includes('agy-handoff'));

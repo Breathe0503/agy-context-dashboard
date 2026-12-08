@@ -195,6 +195,7 @@ function rendererBridge(binding, allowNested = false) {
     handoffModels: input => call('handoff-models', input),
     handoffChat: input => call('handoff-chat', input),
     getSessionAudit: input => call('session-audit', input),
+    accounts: input => call('accounts', input),
     report: input => { void call('diagnostic', input); },
   };
 }
@@ -221,8 +222,8 @@ const frameHref = frame => typeof frame?.url === 'string'
 
 export class RuntimeUi {
   constructor({ snapshot, source, profile = platformPaths().profile,
-    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, handoffModels=null, handoffSpawn=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
-    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit; this.handoffModels = handoffModels; this.handoffSpawn = handoffSpawn;
+    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, handoffModels=null, handoffSpawn=null, accounts=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
+    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit; this.handoffModels = handoffModels; this.handoffSpawn = handoffSpawn; this.accounts = accounts;
     this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.onTargetInvalidated = onTargetInvalidated; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
     this.targetOrigin=targetOrigin;
     this.sourceForTarget=sourceForTarget;
@@ -318,7 +319,9 @@ export class RuntimeUi {
         ? {}
         : input.type === 'preferences'
           ? { error: 'Language preference could not be saved or read' }
-          : offline('等待 Antigravity Dashboard 重新连接');
+          : input.type === 'accounts'
+            ? { ok: false, code: 'BUSY', error: 'Account service busy' }
+            : offline('等待 Antigravity Dashboard 重新连接');
       try { await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(busy) + ')'), contextId: p.executionContextId }); } catch { /* The next poll reconnects. */ }
       return;
     }
@@ -348,7 +351,7 @@ export class RuntimeUi {
       }
       else if (input.type === 'preferences' && this.preferences) {
         const value=input.input;
-        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill'].includes(key)))throw new Error('Invalid preferences request');
+        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','panelTheme','panelWallpaper','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill','accountSwitcher'].includes(key)))throw new Error('Invalid preferences request');
         result=Object.keys(value).length?await this.preferences.set(value):await this.preferences.get();
         if(Object.keys(value).length&&result&&!result.error)void this.pushPreferences(result,{exclude:connection});
       }
@@ -407,6 +410,12 @@ export class RuntimeUi {
         }
         result = { ok: true };
       }
+      else if (input.type === 'accounts' && typeof this.accounts === 'function') {
+        const payload = input.input && typeof input.input === 'object' && !Array.isArray(input.input) ? input.input : {};
+        result = await this.enabled()
+          ? await this.accounts(payload)
+          : { ok: false, code: 'PLUGIN_DISABLED', error: 'Plugin disabled' };
+      }
       else if (input.type === 'diagnostic' && ['boot', 'mounted', 'mount-error'].includes(input.input?.stage)) {
         if (input.input.stage === 'mounted' && input.input.editorFound && input.input.composerFound) connection.mounted = true;
       } else return;
@@ -418,7 +427,11 @@ export class RuntimeUi {
       if(this.stopping||!await this.owns()||!current())return;
       await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + payloadJson + ')'), contextId: p.executionContextId });
     } catch {
-      const failure=input.type==='preferences'?{error:'Language preference could not be saved or read'}:offline('等待 Antigravity Dashboard 重新连接');
+      const failure = input.type === 'preferences'
+        ? { error: 'Language preference could not be saved or read' }
+        : input.type === 'accounts'
+          ? { ok: false, code: 'BRIDGE_ERROR', error: 'Account service temporarily unavailable' }
+          : offline('等待 Antigravity Dashboard 重新连接');
       if(this.stopping||!await this.owns()||!current())return;
       try { await connection.command('Runtime.evaluate', { expression: this.rendererGuard('window.__agPulseRuntimeBridge?.resolve(' + input.id + ',' + JSON.stringify(failure) + ')'), contextId: p.executionContextId }); } catch { /* The next poll reconnects. */ }
     } finally { connection.inflight--; }

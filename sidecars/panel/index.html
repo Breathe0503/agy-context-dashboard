@@ -51,13 +51,14 @@
       <path d="M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z" fill="currentColor" opacity="0.55"/>
     </symbol>
   </svg>
+  <div class="panel-wp-backdrop" id="panel-wp-backdrop" aria-hidden="true"><div class="panel-wp-image" id="panel-wp-image"></div><div class="panel-wp-scrim" id="panel-wp-scrim"></div></div>
   <main class="widget" data-i18n-aria="strip" aria-label="Antigravity Dashboard statistics">
     <div class="panel-sticky-head" id="panel-sticky-head">
       <header class="widget-header">
         <div class="brand"><svg class="icon"><use href="#pulse"/></svg><span id="panel-name">Antigravity Dashboard</span><span class="connection-dot" id="connection-dot"></span><span class="version-tag" id="panel-version" hidden></span></div>
         <div class="header-controls">
           <label class="sr-only" for="quota-group"><span data-i18n="group">Quota group</span></label>
-          <button class="icon-button" id="host-i18n-toggle" type="button" data-host-i18n-toggle="true" aria-pressed="false" aria-label="Host UI Chinese" title="Enable Host UI Chinese">汉</button><button class="icon-button" id="language-toggle" type="button" data-i18n-aria="language" aria-label="Language" title="Switch to Chinese">EN</button><select id="quota-group" data-i18n-aria="group" aria-label="Quota group"><option value=""><span data-i18n="loadingQuota">Loading quota…</span></option></select>
+          <button class="icon-button" id="panel-appearance-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-appearance-popover" data-i18n="panelThemeButton" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" title="Panel theme &amp; wallpaper">Theme</button><button class="icon-button" id="host-i18n-toggle" type="button" data-host-i18n-toggle="true" aria-pressed="false" aria-label="Host UI Chinese" title="Enable Host UI Chinese">汉</button><button class="icon-button" id="language-toggle" type="button" data-i18n-aria="language" aria-label="Language" title="Switch to Chinese">EN</button><select id="quota-group" data-i18n-aria="group" aria-label="Quota group"><option value=""><span data-i18n="loadingQuota">Loading quota…</span></option></select>
           <button class="icon-button" id="refresh-button" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics" title="Refresh statistics"><svg class="icon"><use href="#refresh"/></svg></button>
         </div>
       </header>
@@ -175,15 +176,22 @@
             <span class="composition-head-right">
               <span class="tag" id="panel-composition-source"></span>
               <span class="mini-seg" role="group" data-i18n-aria="compositionViewToggle">
-                <button class="mini-seg-btn" id="comp-view-bar" type="button" aria-pressed="true" data-i18n="compositionViewBar">Bar</button>
+                <button class="mini-seg-btn" id="comp-view-pie" type="button" aria-pressed="true" data-i18n="compositionViewPie">Pie</button>
+                <button class="mini-seg-btn" id="comp-view-bar" type="button" aria-pressed="false" data-i18n="compositionViewBar">Bar</button>
                 <button class="mini-seg-btn" id="comp-view-list" type="button" aria-pressed="false" data-i18n="compositionViewList">List</button>
                 <button class="mini-seg-btn" id="comp-view-map" type="button" aria-pressed="false" data-i18n="compositionViewMap">Map</button>
               </span>
               <button class="mini-pill-btn" id="comp-copy-report" type="button" data-i18n="compositionCopyReport">Copy /context</button>
-              <button class="mini-pill-btn handoff-trigger-btn" id="comp-handoff-btn" type="button"><span id="comp-handoff-btn-text" data-i18n="handoffButton">Handoff</span><span class="beta-badge">Beta</span></button>
+              <button class="mini-pill-btn handoff-trigger-btn" id="comp-handoff-btn" type="button" hidden><span id="comp-handoff-btn-text" data-i18n="handoffButton">Handoff</span><span class="beta-badge">Beta</span></button>
             </span>
           </div>
-          <div class="composition-meter" id="panel-composition-meter" aria-hidden="true"></div>
+          <div class="composition-meter" id="panel-composition-meter" aria-hidden="true" hidden></div>
+          <div class="composition-pie-stage" id="panel-composition-pie">
+            <div class="composition-pie-box">
+              <svg class="composition-pie-svg" id="panel-composition-pie-svg" viewBox="0 0 140 140" role="img" data-i18n-aria="compositionTitle"></svg>
+              <div class="composition-pie-readout" id="panel-composition-pie-readout"></div>
+            </div>
+          </div>
           <div class="composition-matrix" id="panel-composition-matrix" hidden></div>
           <div class="composition-legend" id="panel-composition-legend"></div>
           <details class="composition-top-items" id="panel-composition-top" hidden>
@@ -368,6 +376,8 @@
     <div class="health-note" id="health-note" role="status">Waiting for the first update</div>
     <div class="health-note" id="integration-note" role="status"></div>
     <div class="composition-drilldown-popover" id="panel-composition-popover" role="tooltip" hidden></div>
+    <aside class="panel-appearance-popover" id="panel-appearance-popover" role="dialog" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" hidden></aside>
+    <input type="file" id="panel-wp-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   </main>
 </body>
 </html>

@@ -321,7 +321,7 @@ test('removed thinkingStatus, thinkingLoader, and activityMiniGame keys are reje
   }
 });
 
-test('Issue 214 handoff defaults on, handoffSkill defaults off (opt-in), validates strictly, whitelists across bridges, and toggles SKILL.md safely',async t=>{
+test('Issue 214 handoff and handoffSkill both default off (opt-in), validate strictly, whitelist across bridges, and toggle SKILL.md safely',async t=>{
   const {directory,file}=await fixture(t);
   const pluginRoot=join(directory,'installed-plugin');
   const skillDir=join(pluginRoot,'skills','agy-handoff');
@@ -335,24 +335,40 @@ test('Issue 214 handoff defaults on, handoffSkill defaults off (opt-in), validat
   const initial=await store.get();
   assert.equal(Object.hasOwn(initial,'handoff'),false);
   assert.equal(Object.hasOwn(initial,'handoffSkill'),false);
-  assert.equal(language.normalizeHandoff(undefined),true);
+  assert.equal(Object.hasOwn(initial,'accountSwitcher'),false);
+  assert.equal(language.normalizeHandoff(undefined),false);
+  assert.equal(language.normalizeHandoff(true),true);
   assert.equal(language.normalizeHandoff(false),false);
   assert.equal(language.normalizeHandoffSkill(undefined),false);
   assert.equal(language.normalizeHandoffSkill(true),true);
   assert.equal(language.normalizeHandoffSkill(false),false);
+  assert.equal(language.normalizeAccountSwitcher(undefined),false);
+  assert.equal(language.normalizeAccountSwitcher(true),true);
+  assert.equal(language.normalizeAccountSwitcher(false),false);
+  const handoffCtrl=language.connectHandoff({initial:null,write:async input=>({...input,revision:1})});
+  const handoffSkillCtrl=language.connectHandoffSkill({initial:null,write:async input=>({...input,revision:1})});
+  assert.equal(handoffCtrl.enabled,false);
+  assert.equal(handoffSkillCtrl.enabled,false);
+  await handoffCtrl.choose(null);
+  await handoffSkillCtrl.choose(null);
+  assert.equal(handoffCtrl.enabled,false);
+  assert.equal(handoffSkillCtrl.enabled,false);
+  handoffCtrl.dispose();
+  handoffSkillCtrl.dispose();
 
   // Default sync disables SKILL.md so fresh installs add 0 unsolicited skills
   assert.deepEqual(await store.syncBundledHandoffSkill(),{changed:true,enabled:false});
   assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md.disabled']);
 
-  for(const bad of [{handoff:'false'},{handoff:0},{handoffSkill:'off'},{handoffSkill:null}]){
+  for(const bad of [{handoff:'false'},{handoff:0},{handoffSkill:'off'},{handoffSkill:null},{accountSwitcher:'on'},{accountSwitcher:1}]){
     await assert.rejects(store.set(bad));
   }
 
-  await store.set({handoff:false,handoffSkill:false});
+  await store.set({handoff:false,handoffSkill:false,accountSwitcher:true});
   const saved=await new PreferencesStore({file,pluginRoot}).get();
   assert.equal(saved.handoff,false);
   assert.equal(saved.handoffSkill,false);
+  assert.equal(saved.accountSwitcher,true);
   assert.deepEqual((await readdir(skillDir)).sort(),['SKILL.md.disabled']);
   assert.equal(await readFile(disabledSkill,'utf8'),'# v1 skill\n');
 
@@ -387,7 +403,7 @@ test('Issue 214 handoff defaults on, handoffSkill defaults off (opt-in), validat
 
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
-    for(const key of ['handoff','handoffSkill']){
+    for(const key of ['handoff','handoffSkill','accountSwitcher']){
       assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
     }
   }
