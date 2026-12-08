@@ -82,6 +82,13 @@ module.exports = function createHostSettings({
     info: '',
     confirmRemoveId: '',
     showFallbackGuide: false,
+    showImportPanel: false,
+    importScanning: false,
+    importPathDraft: '',
+    importActivePath: null,
+    importScan: null,
+    pickingFile: false,
+    lastHandledPickId: '',
     pasteDraft: '',
     copiedLink: false,
     relaunchState: '',
@@ -365,6 +372,8 @@ module.exports = function createHostSettings({
       '.hs-acc-input{flex:1;min-width:200px;padding:5px 9px;border-radius:7px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-card,#2a2c2f);color:var(--pulse-foreground,#e1e3e7);font-size:12px;}',
       '.hs-acc-msg{margin:0;font-size:11px;color:var(--pulse-muted,#adb2ba);}',
       '.hs-acc-msg.is-error{color:var(--pulse-danger,#e99b9b);}',
+      '.hs-acc-import-list{display:flex;flex-direction:column;gap:6px;margin-top:2px;}',
+      '.hs-acc-import-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:7px;border:1px solid var(--pulse-separator,rgba(255,255,255,.08));background:var(--pulse-card,#2a2c2f);flex-wrap:wrap;}',
       '.hs-footnote{margin:0;min-height:16px;font-size:12px;color:var(--pulse-danger,#e99b9b);}',
     ].join('');
   }
@@ -636,16 +645,41 @@ module.exports = function createHostSettings({
   function scheduleAccountPoll() {
     clearAccountPoll();
     if (disposed || !active || typeof accounts !== 'function') return;
-    if (accountState.data?.activeLogin?.status !== 'completing') return;
+    const needsPoll = accountState.data?.activeLogin?.status === 'completing'
+      || accountState.pickingFile
+      || Boolean(accountState.data?.activePick);
+    if (!needsPoll) return;
     accountPollTimer = setTimeout(() => {
       accountPollTimer = null;
       if (!disposed && active) void loadAccounts({ silent: true });
-    }, 1500);
+    }, 1200);
+  }
+
+  function applyPickOutcome(outcome) {
+    if (!outcome || typeof outcome !== 'object' || !outcome.pickId) return;
+    if (outcome.pickId === accountState.lastHandledPickId) return;
+    accountState.lastHandledPickId = outcome.pickId;
+    accountState.pickingFile = false;
+    if (outcome.status === 'picked' && outcome.path) {
+      accountState.importPathDraft = outcome.path;
+      accountState.importActivePath = outcome.path;
+      if (outcome.scan && outcome.scan.ok) {
+        accountState.importScan = outcome.scan;
+        accountState.error = '';
+      } else if (outcome.scan?.error) {
+        accountState.importScan = null;
+        accountState.error = outcome.scan.error;
+      }
+    } else if (outcome.status === 'error' && outcome.error) {
+      accountState.error = outcome.error;
+    }
   }
 
   function applyAccountStatusPayload(res) {
     if (!res || typeof res !== 'object') return false;
-    const status = res.status && typeof res.status === 'object' ? res.status : (typeof res.supported === 'boolean' ? res : null);
+    const status = (res.statusData && typeof res.statusData === 'object')
+      ? res.statusData
+      : (res.status && typeof res.status === 'object' ? res.status : (typeof res.supported === 'boolean' ? res : null));
     if (!status) return false;
     accountState.data = status;
     accountState.loaded = true;
@@ -655,8 +689,98 @@ module.exports = function createHostSettings({
     if (!status.activeLogin && accountState.pasteDraft) {
       accountState.pasteDraft = '';
     }
+    if (!status.activePick && status.lastPickOutcome) {
+      applyPickOutcome(status.lastPickOutcome);
+    }
     scheduleAccountPoll();
     return true;
+  }
+
+  async function scanLocalCredentials(rawPath = null) {
+    if (disposed || typeof accounts !== 'function') return;
+    const targetPath = typeof rawPath === 'string' && rawPath.trim() ? rawPath.trim() : null;
+    accountState.importScanning = true;
+    accountState.importActivePath = targetPath;
+    accountState.error = '';
+    accountState.info = '';
+    if (active) renderPanel();
+    try {
+      const res = await accounts({ action: 'scan-local', ...(targetPath ? { path: targetPath } : {}) });
+      if (disposed) return;
+      accountState.importScanning = false;
+      if (res?.ok) {
+        accountState.importScan = res;
+      } else {
+        accountState.importScan = null;
+        accountState.error = res?.error || t('accountsActionFailed');
+      }
+    } catch {
+      if (disposed) return;
+      accountState.importScanning = false;
+      accountState.importScan = null;
+      accountState.error = t('accountsActionFailed');
+    }
+    if (active) renderPanel();
+  }
+
+  async function browseLocalImportFile() {
+    if (disposed || typeof accounts !== 'function' || accountState.busy || accountState.pickingFile) return;
+    accountState.pickingFile = true;
+    accountState.error = '';
+    accountState.info = '';
+    if (active) renderPanel();
+    try {
+      const res = await accounts({ action: 'pick-file' });
+      if (disposed) return;
+      applyAccountStatusPayload(res);
+      if (res?.pending) {
+        scheduleAccountPoll();
+      } else if (res?.pickId) {
+        applyPickOutcome(res);
+      } else {
+        accountState.pickingFile = false;
+        if (res?.ok === false && res?.error) accountState.error = res.error;
+      }
+    } catch {
+      if (disposed) return;
+      accountState.pickingFile = false;
+      accountState.error = t('accountsActionFailed');
+    }
+    if (active) renderPanel();
+  }
+
+  async function runLocalImport({ path = null, accountIds = null } = {}) {
+    await runAccountAction(
+      {
+        action: 'import-local',
+        ...(path ? { path } : {}),
+        ...(Array.isArray(accountIds) && accountIds.length ? { accountIds } : {}),
+      },
+      {
+        onDone: res => {
+          if (!res?.ok) return;
+          if (res.importedCount > 0) {
+            accountState.info = res.skippedCount > 0
+              ? t('accountsImportDoneSkipped', { imported: res.importedCount, skipped: res.skippedCount })
+              : t('accountsImportDone', { imported: res.importedCount });
+          } else {
+            accountState.info = t('accountsImportNothingNew');
+          }
+          if (accountState.importScan?.candidates) {
+            const savedIds = new Set((accountState.data?.accounts || []).map(a => a.id));
+            const nextCandidates = accountState.importScan.candidates.map(c => ({
+              ...c,
+              alreadySaved: c.alreadySaved || savedIds.has(c.id),
+            }));
+            accountState.importScan = {
+              ...accountState.importScan,
+              candidates: nextCandidates,
+              newCount: nextCandidates.filter(c => !c.alreadySaved && !c.requiresReauth).length,
+            };
+          }
+        },
+      },
+    );
   }
 
   async function loadAccounts({ silent = false, skipInitialRender = false } = {}) {
@@ -747,6 +871,23 @@ module.exports = function createHostSettings({
 
     const data = accountState.data;
     if (data?.supported !== false) {
+      const importBtn = el('button', 'hs-btn', t('accountsImportBtn'));
+      importBtn.type = 'button';
+      importBtn.setAttribute('data-account-action', 'import-local-toggle');
+      importBtn.disabled = accountState.busy || accountState.loading;
+      importBtn.addEventListener('click', () => {
+        accountState.showImportPanel = !accountState.showImportPanel;
+        accountState.showFallbackGuide = false;
+        accountState.error = '';
+        accountState.info = '';
+        if (accountState.showImportPanel && !accountState.importScan && !accountState.importScanning) {
+          void scanLocalCredentials(accountState.importPathDraft || null);
+        } else {
+          renderPanel();
+        }
+      });
+      headerActions.appendChild(importBtn);
+
       const hasActiveInList = Boolean(data?.currentAccountId);
       if (!hasActiveInList) {
         const collectQuickBtn = el('button', 'hs-btn', t('accountsCollectCurrent'));
@@ -947,6 +1088,130 @@ module.exports = function createHostSettings({
       sec.appendChild(guide);
     }
 
+    if (accountState.showImportPanel && data?.supported !== false) {
+      const importBox = el('div', 'hs-acc-login');
+      importBox.setAttribute('data-account-import-box', 'true');
+
+      const boxHead = el('div', 'hs-sec-head');
+      boxHead.appendChild(el('span', '', t('accountsImportTitle')));
+      const closeImpBtn = el('button', 'hs-btn', t('accountsImportClose'));
+      closeImpBtn.type = 'button';
+      closeImpBtn.setAttribute('data-account-import-close', 'true');
+      closeImpBtn.addEventListener('click', () => {
+        accountState.showImportPanel = false;
+        renderPanel();
+      });
+      boxHead.appendChild(closeImpBtn);
+      importBox.appendChild(boxHead);
+      importBox.appendChild(el('div', 'hs-row-hint', t('accountsImportHint')));
+
+      const pathRow = el('div', 'hs-acc-input-row');
+      const pathInput = el('input', 'hs-acc-input');
+      pathInput.type = 'text';
+      pathInput.placeholder = t('accountsImportPathPlaceholder');
+      pathInput.value = accountState.importPathDraft;
+      pathInput.setAttribute('data-account-import-path', 'true');
+      pathInput.disabled = accountState.importScanning || accountState.busy;
+      pathInput.addEventListener('input', () => {
+        accountState.importPathDraft = pathInput.value;
+      });
+      pathInput.addEventListener('keydown', e => {
+        if (e?.key === 'Enter') {
+          e.preventDefault?.();
+          void scanLocalCredentials(pathInput.value || accountState.importPathDraft);
+        }
+      });
+
+      const scanBtn = el('button', 'hs-btn hs-btn-primary', t('accountsImportScanBtn'));
+      scanBtn.type = 'button';
+      scanBtn.setAttribute('data-account-import-scan', 'true');
+      scanBtn.disabled = accountState.importScanning || accountState.busy;
+      scanBtn.addEventListener('click', () => {
+        void scanLocalCredentials(pathInput.value || accountState.importPathDraft);
+      });
+
+      const browseBtn = el('button', 'hs-btn', accountState.pickingFile ? t('accountsImportBrowsing') : t('accountsImportBrowseBtn'));
+      browseBtn.type = 'button';
+      browseBtn.setAttribute('data-account-import-browse', 'true');
+      browseBtn.disabled = accountState.pickingFile || accountState.importScanning || accountState.busy;
+      browseBtn.addEventListener('click', () => {
+        void browseLocalImportFile();
+      });
+
+      const nativeBtn = el('button', 'hs-btn', t('accountsImportNativeBtn'));
+      nativeBtn.type = 'button';
+      nativeBtn.setAttribute('data-account-import-native', 'true');
+      nativeBtn.disabled = accountState.importScanning || accountState.busy;
+      nativeBtn.addEventListener('click', () => {
+        accountState.importPathDraft = '';
+        void scanLocalCredentials(null);
+      });
+
+      pathRow.appendChild(pathInput);
+      pathRow.appendChild(scanBtn);
+      pathRow.appendChild(browseBtn);
+      pathRow.appendChild(nativeBtn);
+      importBox.appendChild(pathRow);
+
+      if (accountState.importScanning) {
+        importBox.appendChild(el('p', 'hs-acc-msg', t('accountsImportScanning')));
+      } else if (accountState.importScan) {
+        const scan = accountState.importScan;
+        const cands = Array.isArray(scan.candidates) ? scan.candidates : [];
+        if (cands.length === 0) {
+          importBox.appendChild(el('p', 'hs-acc-msg', t('accountsImportNoneFound', { path: scan.displayPath || '~/.gemini' })));
+        } else {
+          const sumRow = el('div', 'hs-sec-head');
+          sumRow.appendChild(el('span', 'hs-row-hint', t('accountsImportFoundSummary', {
+            total: scan.totalFound,
+            path: scan.displayPath || '~/.gemini',
+            fresh: scan.newCount,
+          })));
+          if (scan.newCount > 0) {
+            const importAllBtn = el('button', 'hs-btn hs-btn-primary', t('accountsImportAllNew', { n: scan.newCount }));
+            importAllBtn.type = 'button';
+            importAllBtn.setAttribute('data-account-import-all', 'true');
+            importAllBtn.disabled = accountState.busy;
+            importAllBtn.addEventListener('click', () => {
+              void runLocalImport({ path: accountState.importActivePath });
+            });
+            sumRow.appendChild(importAllBtn);
+          }
+          importBox.appendChild(sumRow);
+
+          const candList = el('div', 'hs-acc-import-list');
+          for (const item of cands) {
+            const row = el('div', 'hs-acc-import-row');
+            row.setAttribute('data-account-import-row', item.id);
+            const infoCol = el('div', 'hs-acc-meta');
+            const titleLine = el('div', 'hs-acc-head-row');
+            titleLine.appendChild(el('span', 'hs-acc-label', item.maskedLabel));
+            if (item.planTag) titleLine.appendChild(el('span', 'hs-acc-badge', item.planTag));
+            if (item.alreadySaved) titleLine.appendChild(el('span', 'hs-acc-badge is-active', t('accountsImportAlreadySaved')));
+            else if (item.requiresReauth) titleLine.appendChild(el('span', 'hs-acc-badge', t('accountsImportNeedsReauth')));
+            infoCol.appendChild(titleLine);
+            if (item.sourceName) infoCol.appendChild(el('span', 'hs-acc-sub', item.sourceName));
+            row.appendChild(infoCol);
+
+            if (!item.alreadySaved) {
+              const oneBtn = el('button', 'hs-btn', t('accountsImportOne'));
+              oneBtn.type = 'button';
+              oneBtn.setAttribute('data-account-import-one', item.id);
+              oneBtn.disabled = accountState.busy;
+              oneBtn.addEventListener('click', () => {
+                void runLocalImport({ path: accountState.importActivePath, accountIds: [item.id] });
+              });
+              row.appendChild(oneBtn);
+            }
+            candList.appendChild(row);
+          }
+          importBox.appendChild(candList);
+        }
+      }
+
+      sec.appendChild(importBox);
+    }
+
     const list = Array.isArray(data?.accounts) ? data.accounts : [];
     if (list.length === 0) {
       sec.appendChild(el('p', 'hs-acc-msg', t('accountsEmpty')));
@@ -1045,6 +1310,11 @@ module.exports = function createHostSettings({
       accountState.info,
       accountState.confirmRemoveId,
       accountState.showFallbackGuide,
+      accountState.showImportPanel,
+      accountState.importScanning,
+      accountState.importActivePath,
+      accountState.importScan,
+      accountState.pickingFile,
       accountState.copiedLink,
       accountState.relaunchState,
       accountState.data,

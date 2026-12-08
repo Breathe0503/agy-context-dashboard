@@ -162,6 +162,35 @@ const server = createServer(async (req, res) => {
       };
       res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, removedId: payload.accountId, status: mockAccounts })); return;
     }
+    if (payload.action === 'scan-local') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({
+        ok: true,
+        mode: payload.path ? 'path' : 'native',
+        displayPath: payload.path || '~/.gemini',
+        totalFound: 2,
+        newCount: 1,
+        candidates: [
+          { id: 'cccccccccccccccc', maskedLabel: 'c***@gmail.com', planTag: 'Pro', alreadySaved: false, requiresReauth: false, hasRefreshToken: true, sourceName: 'accounts.json' },
+          { id: 'bbbbbbbbbbbbbbbb', maskedLabel: 'b***@corp.dev', planTag: 'Ultra', alreadySaved: true, requiresReauth: false, hasRefreshToken: true, sourceName: 'accounts.json' },
+        ],
+      }));
+      return;
+    }
+    if (payload.action === 'import-local') {
+      if (!mockAccounts.accounts.some(a => a.id === 'cccccccccccccccc')) {
+        mockAccounts = {
+          ...mockAccounts,
+          accounts: [
+            ...mockAccounts.accounts,
+            { id: 'cccccccccccccccc', maskedLabel: 'c***@gmail.com', active: false, planTag: 'Pro', groups: [] },
+          ],
+        };
+      }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ ok: true, importedCount: 1, skippedCount: 1, importedLabels: ['c***@gmail.com'], status: mockAccounts }));
+      return;
+    }
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(mockAccounts)); return;
   }
   if (url.pathname === '/mock-panel') {
@@ -236,6 +265,14 @@ try {
   await accountsSec.locator('[data-account-remove="aaaaaaaaaaaaaaaa"]').click();
   await accountsSec.locator('[data-account-remove-confirm="aaaaaaaaaaaaaaaa"]').click();
   await page.waitForFunction(() => !document.querySelector('[data-ag-pulse-settings-panel="true"]')?.shadowRoot?.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'));
+
+  // Local import drawer: open -> preview candidates -> import new -> new card appears
+  await accountsSec.locator('[data-account-action="import-local-toggle"]').click();
+  await accountsSec.locator('[data-account-import-box="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-import-row="cccccccccccccccc"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-import-all="true"]').click();
+  await accountsSec.locator('[data-account-row="cccccccccccccccc"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-import-close="true"]').click();
 
   // Toggle sidebarDashboard -> false and back to true
   await panel.locator('[data-sidebar-dashboard-choice="false"]').click();

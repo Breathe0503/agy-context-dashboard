@@ -6,9 +6,9 @@
 import { spawn } from 'node:child_process';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { basename, delimiter, join, resolve } from 'node:path';
 import {
   createOsKeychainAdapter,
   validateWindowsCredentialSize,
@@ -21,9 +21,16 @@ const VAULT_AAD = Buffer.from('antigravity-pulse:accounts-vault:v1', 'utf8');
 const MAX_ACCOUNTS = 16;
 const MAX_DISMISSED = 64;
 const MAX_PASTE_CHARS = 2048;
+const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_IMPORT_FILES = 64;
+const MAX_IMPORT_PATH_CHARS = 512;
 const DEFAULT_LOGIN_URL_TIMEOUT_MS = 10_000;
 const DEFAULT_PASTE_WAIT_MS = 10_000;
 const DEFAULT_LOGIN_TTL_MS = 5 * 60 * 1000;
+const DEFAULT_PICK_WAIT_MS = 12_000;
+const DEFAULT_PICK_TTL_MS = 3 * 60 * 1000;
+
+const NATIVE_TOKEN_FILE_RE = /^(jetski-standalone-oauth-token|antigravity-oauth-token)/i;
 
 const ACCOUNT_ID_RE = /^[a-f0-9]{16}$/;
 const FLOW_ID_RE = /^[a-f0-9-]{8,64}$/i;
@@ -155,6 +162,253 @@ export function extractOAuthUrl(text) {
   } catch {
     return null;
   }
+}
+
+function parseTimestampScore(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return 0;
+}
+
+function hasRefreshTokenInJson(rawJson) {
+  try {
+    const parsed = JSON.parse(rawJson);
+    return typeof parsed?.token?.refresh_token === 'string' && parsed.token.refresh_token.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function dedupeImportEntries(entries) {
+  const chosen = [];
+  for (const item of entries) {
+    const idx = chosen.findIndex(existing => matchesIdentity(existing.identity, item.identity));
+    if (idx < 0) {
+      chosen.push(item);
+      continue;
+    }
+    const prev = chosen[idx];
+    const rank = e => [
+      e.requiresReauth ? 0 : 1,
+      e.hasRefreshToken ? 1 : 0,
+      e.scoreTime || 0,
+    ];
+    const [a0, a1, a2] = rank(item);
+    const [b0, b1, b2] = rank(prev);
+    if (a0 > b0 || (a0 === b0 && (a1 > b1 || (a1 === b1 && a2 > b2)))) {
+      chosen[idx] = item;
+    }
+  }
+  return chosen;
+}
+
+export function extractCredentialsFromJson(rawText, { sourceName = 'file', mtimeMs = 0 } = {}) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return [];
+  const directId = parseCredentialIdentity(rawText);
+  if (directId) {
+    return [{
+      identity: directId,
+      rawCredential: rawText,
+      requiresReauth: false,
+      hasRefreshToken: hasRefreshTokenInJson(rawText),
+      scoreTime: mtimeMs,
+      sourceName,
+    }];
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== 'object') return [];
+
+  const containers = [];
+  if (Array.isArray(parsed)) {
+    containers.push(...parsed);
+  } else {
+    if (Array.isArray(parsed.accounts)) containers.push(...parsed.accounts);
+    else if (parsed.accounts && typeof parsed.accounts === 'object') containers.push(...Object.values(parsed.accounts));
+    if (parsed.credential || parsed.rawCredential) containers.push(parsed);
+  }
+
+  const found = [];
+  for (const entry of containers) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    let rawCredential = null;
+    if (typeof entry.rawCredential === 'string' && entry.rawCredential.trim()) {
+      rawCredential = entry.rawCredential;
+    } else if (typeof entry.credential === 'string' && entry.credential.trim()) {
+      rawCredential = entry.credential;
+    } else if (entry.credential && typeof entry.credential === 'object' && !Array.isArray(entry.credential)) {
+      rawCredential = JSON.stringify(entry.credential);
+    } else if (entry.token && typeof entry.token === 'object') {
+      rawCredential = JSON.stringify(entry);
+    }
+    if (!rawCredential) continue;
+    const identity = parseCredentialIdentity(rawCredential);
+    if (!identity) continue;
+    const scoreTime = Math.max(
+      parseTimestampScore(entry.authenticated_at),
+      parseTimestampScore(entry.updatedAt),
+      parseTimestampScore(entry.updated_at),
+      mtimeMs,
+    );
+    found.push({
+      identity,
+      rawCredential,
+      requiresReauth: entry.requires_reauth === true || entry.requiresReauth === true,
+      hasRefreshToken: hasRefreshTokenInJson(rawCredential),
+      scoreTime,
+      sourceName,
+    });
+  }
+  return dedupeImportEntries(found);
+}
+
+export function expandHomePath(rawPath, home = homedir()) {
+  if (typeof rawPath !== 'string') throw makeCodedError('INVALID_PATH', 'Import path must be a string');
+  let cleaned = rawPath.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  if (!cleaned || cleaned.length > MAX_IMPORT_PATH_CHARS) {
+    throw makeCodedError('INVALID_PATH', 'Import path is empty or too long');
+  }
+  if (cleaned === '~') return resolve(home);
+  if (cleaned.startsWith('~/') || cleaned.startsWith('~\\')) {
+    return resolve(join(home, cleaned.slice(2)));
+  }
+  return resolve(cleaned);
+}
+
+function formatDisplayPath(absPath, home = homedir()) {
+  const normHome = resolve(home);
+  if (absPath === normHome) return '~';
+  if (absPath.startsWith(normHome + '/') || absPath.startsWith(normHome + '\\')) {
+    return '~' + absPath.slice(normHome.length);
+  }
+  return absPath;
+}
+
+async function listSafeRegularFiles(dir, matcher, limit = MAX_IMPORT_FILES) {
+  const out = [];
+  let entries;
+  try {
+    entries = await readdir(dir);
+  } catch {
+    return out;
+  }
+  for (const name of entries) {
+    if (out.length >= limit) break;
+    if (!matcher(name)) continue;
+    const full = join(dir, name);
+    try {
+      const info = await lstat(full);
+      if (info.isSymbolicLink() || !info.isFile() || info.size <= 0 || info.size > MAX_IMPORT_FILE_BYTES) continue;
+      out.push({ file: full, sourceName: name, mtimeMs: Number.isFinite(info.mtimeMs) ? info.mtimeMs : 0 });
+    } catch {}
+  }
+  return out;
+}
+
+// Scans only Antigravity's own ~/.gemini/ directory for native standalone/CLI OAuth token files.
+export async function discoverNativeGeminiCredentialFiles({ home = homedir() } = {}) {
+  const geminiDir = join(home, '.gemini');
+  const files = [];
+  files.push(...await listSafeRegularFiles(geminiDir, name => NATIVE_TOKEN_FILE_RE.test(name), 24));
+  files.push(...await listSafeRegularFiles(join(geminiDir, 'antigravity-cli'), name => NATIVE_TOKEN_FILE_RE.test(name), 8));
+
+  const loginRoot = join(geminiDir, 'account-login');
+  try {
+    const loginStat = await lstat(loginRoot);
+    if (!loginStat.isSymbolicLink() && loginStat.isDirectory()) {
+      const profiles = (await readdir(loginRoot)).slice(0, 32);
+      for (const profile of profiles) {
+        const subDir = join(loginRoot, profile, '.gemini', 'antigravity-cli');
+        const found = await listSafeRegularFiles(subDir, name => NATIVE_TOKEN_FILE_RE.test(name), 4);
+        for (const item of found) {
+          files.push({ ...item, sourceName: `${profile}/${item.sourceName}` });
+        }
+      }
+    }
+  } catch {}
+
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs || a.file.localeCompare(b.file));
+  return files.slice(0, MAX_IMPORT_FILES);
+}
+
+async function collectImportFilesFromTarget(rawPath, home) {
+  const target = expandHomePath(rawPath, home);
+  let info;
+  try {
+    info = await lstat(target);
+  } catch (err) {
+    if (err?.code === 'ENOENT') throw makeCodedError('PATH_NOT_FOUND', 'File or folder not found');
+    throw err;
+  }
+  if (info.isSymbolicLink()) {
+    throw makeCodedError('UNSAFE_PATH', 'Symbolic links are not accepted for credential import');
+  }
+  if (info.isFile()) {
+    if (info.size <= 0) throw makeCodedError('EMPTY_FILE', 'Selected file is empty');
+    if (info.size > MAX_IMPORT_FILE_BYTES) {
+      throw makeCodedError('FILE_TOO_LARGE', 'Selected file exceeds the 2 MiB import limit');
+    }
+    return {
+      displayPath: formatDisplayPath(target, home),
+      files: [{ file: target, sourceName: basename(target), mtimeMs: Number.isFinite(info.mtimeMs) ? info.mtimeMs : 0 }],
+    };
+  }
+  if (info.isDirectory()) {
+    const files = await listSafeRegularFiles(
+      target,
+      name => name.toLowerCase().endsWith('.json') || NATIVE_TOKEN_FILE_RE.test(name),
+      MAX_IMPORT_FILES,
+    );
+    return {
+      displayPath: formatDisplayPath(target, home),
+      files,
+    };
+  }
+  throw makeCodedError('UNSAFE_PATH', 'Unsupported file system target');
+}
+
+function spawnNativeFilePicker(spawnImpl, platform, env) {
+  if (platform === 'darwin') {
+    return spawnImpl(
+      'osascript',
+      ['-e', 'POSIX path of (choose file with prompt "Select local credential JSON file" invisibles true)'],
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env },
+    );
+  }
+  if (platform === 'win32') {
+    const script = [
+      'Add-Type -AssemblyName System.Windows.Forms',
+      '$d = New-Object System.Windows.Forms.OpenFileDialog',
+      '$d.Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"',
+      'if ($d.ShowDialog() -eq "OK") { [Console]::Out.Write($d.FileName) }',
+    ].join('; ');
+    return spawnImpl(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-STA', '-Command', script],
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env },
+    );
+  }
+  if (platform === 'linux') {
+    return spawnImpl(
+      'zenity',
+      ['--file-selection', '--title=Select local credential JSON file'],
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env },
+    );
+  }
+  return null;
 }
 
 export function resolveAgyCli({
@@ -313,6 +567,8 @@ export class AccountManager {
     loginUrlTimeoutMs = DEFAULT_LOGIN_URL_TIMEOUT_MS,
     pasteWaitMs = DEFAULT_PASTE_WAIT_MS,
     loginTtlMs = DEFAULT_LOGIN_TTL_MS,
+    pickWaitMs = DEFAULT_PICK_WAIT_MS,
+    pickTtlMs = DEFAULT_PICK_TTL_MS,
   } = {}) {
     this.dataDir = dataDir;
     this.vaultDir = join(dataDir, 'accounts');
@@ -330,11 +586,15 @@ export class AccountManager {
     this.loginUrlTimeoutMs = loginUrlTimeoutMs;
     this.pasteWaitMs = pasteWaitMs;
     this.loginTtlMs = loginTtlMs;
+    this.pickWaitMs = pickWaitMs;
+    this.pickTtlMs = pickTtlMs;
 
     this.opQueue = Promise.resolve();
     this.restartRequired = false;
     this.activeLogin = null;
     this.lastLoginOutcome = null;
+    this.activePick = null;
+    this.lastPickOutcome = null;
     this.disposed = false;
   }
 
@@ -411,6 +671,12 @@ export class AccountManager {
     return { flowId, status, authUrl, error, startedAt };
   }
 
+  formatActivePick() {
+    if (!this.activePick) return null;
+    const { pickId, status, startedAt } = this.activePick;
+    return { pickId, status, startedAt };
+  }
+
   async buildStatus() {
     const cliAvailable = Boolean(this.resolveCli());
     if (!this.keychain?.supported) {
@@ -428,6 +694,8 @@ export class AccountManager {
         stashedLogin: null,
         activeLogin: this.formatActiveLogin(),
         lastLoginOutcome: this.lastLoginOutcome,
+        activePick: this.formatActivePick(),
+        lastPickOutcome: this.lastPickOutcome,
       };
     }
 
@@ -453,6 +721,8 @@ export class AccountManager {
           stashedLogin: null,
           activeLogin: this.formatActiveLogin(),
           lastLoginOutcome: this.lastLoginOutcome,
+          activePick: this.formatActivePick(),
+          lastPickOutcome: this.lastPickOutcome,
         };
       }
       throw err;
@@ -514,6 +784,8 @@ export class AccountManager {
       stashedLogin,
       activeLogin: this.formatActiveLogin(),
       lastLoginOutcome: this.lastLoginOutcome,
+      activePick: this.formatActivePick(),
+      lastPickOutcome: this.lastPickOutcome,
     };
   }
 
@@ -991,6 +1263,232 @@ export class AccountManager {
     return { ok: Boolean(result?.scheduled), ...result };
   }
 
+  async collectImportCandidates(rawPath = null) {
+    const hasPath = typeof rawPath === 'string' && rawPath.trim().length > 0;
+    let mode = 'native';
+    let displayPath = '~/.gemini';
+    let files;
+    if (hasPath) {
+      mode = 'path';
+      const target = await collectImportFilesFromTarget(rawPath, this.home);
+      displayPath = target.displayPath;
+      files = target.files;
+    } else {
+      files = await discoverNativeGeminiCredentialFiles({ home: this.home });
+    }
+    const rawEntries = [];
+    for (const item of files) {
+      try {
+        const text = await readFile(item.file, 'utf8');
+        rawEntries.push(...extractCredentialsFromJson(text, {
+          sourceName: item.sourceName,
+          mtimeMs: item.mtimeMs,
+        }));
+      } catch {}
+    }
+    return {
+      mode,
+      displayPath,
+      entries: dedupeImportEntries(rawEntries),
+    };
+  }
+
+  async scanLocalImport(rawPath = null) {
+    if (!this.keychain?.supported) {
+      return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
+    }
+    try {
+      const [{ mode, displayPath, entries }, vault, quotaIndex] = await Promise.all([
+        this.collectImportCandidates(rawPath),
+        this.readVault(),
+        this.loadQuotaSnapshotIndex(),
+      ]);
+      const candidates = entries.map(item => {
+        const alreadySaved = vault.accounts.some(a => matchesIdentity(a, item.identity));
+        const snap = this.findQuotaSnapshot(quotaIndex, item.identity);
+        return {
+          id: item.identity.id,
+          maskedLabel: item.identity.maskedLabel,
+          planTag: snap?.planTag || null,
+          alreadySaved,
+          requiresReauth: item.requiresReauth,
+          hasRefreshToken: item.hasRefreshToken,
+          sourceName: item.sourceName,
+        };
+      });
+      candidates.sort((a, b) => (a.alreadySaved === b.alreadySaved ? a.maskedLabel.localeCompare(b.maskedLabel) : (a.alreadySaved ? 1 : -1)));
+      const newCount = candidates.filter(c => !c.alreadySaved && !c.requiresReauth).length;
+      return {
+        ok: true,
+        mode,
+        displayPath,
+        candidates,
+        totalFound: candidates.length,
+        newCount,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        code: err?.code || 'IMPORT_SCAN_FAILED',
+        error: err?.message || 'Could not inspect local path',
+      };
+    }
+  }
+
+  importLocalAccounts({ path: rawPath = null, accountIds = null } = {}) {
+    return this.enqueue(async () => {
+      if (!this.keychain?.supported) {
+        return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
+      }
+      let collected;
+      try {
+        collected = await this.collectImportCandidates(rawPath);
+      } catch (err) {
+        return {
+          ok: false,
+          code: err?.code || 'IMPORT_READ_FAILED',
+          error: err?.message || 'Could not read local credentials',
+        };
+      }
+      const allowedIds = Array.isArray(accountIds) && accountIds.length > 0
+        ? new Set(accountIds.filter(id => typeof id === 'string' && ACCOUNT_ID_RE.test(id)))
+        : null;
+      const vault = await this.readVault();
+      let importedCount = 0;
+      let skippedCount = 0;
+      let limitHit = false;
+      const importedLabels = [];
+
+      for (const item of collected.entries) {
+        if (allowedIds && !allowedIds.has(item.identity.id)) continue;
+        if (item.requiresReauth && !allowedIds) {
+          skippedCount++;
+          continue;
+        }
+        const alreadySaved = vault.accounts.some(a => matchesIdentity(a, item.identity));
+        if (alreadySaved) {
+          skippedCount++;
+          continue;
+        }
+        if (vault.accounts.length >= MAX_ACCOUNTS) {
+          limitHit = true;
+          skippedCount++;
+          continue;
+        }
+        this.upsertAccountInVault(vault, item.rawCredential, item.identity);
+        importedCount++;
+        importedLabels.push(item.identity.maskedLabel);
+      }
+
+      if (importedCount > 0) {
+        // Local vault import only: never modifies OS keychain or source files.
+        await this.writeVault(vault);
+      }
+      return {
+        ok: true,
+        mode: collected.mode,
+        displayPath: collected.displayPath,
+        importedCount,
+        skippedCount,
+        limitHit,
+        importedLabels,
+        status: await this.buildStatus(),
+      };
+    });
+  }
+
+  cleanupActivePick() {
+    const pick = this.activePick;
+    if (!pick) return;
+    clearTimeout(pick.ttlTimer);
+    try {
+      if (pick.child && !pick.child.killed && pick.child.exitCode === null) {
+        pick.child.kill('SIGTERM');
+      }
+    } catch {}
+    if (this.activePick === pick) this.activePick = null;
+  }
+
+  async pickLocalFile() {
+    if (!this.keychain?.supported) {
+      return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
+    }
+    this.cleanupActivePick();
+    const child = spawnNativeFilePicker(this.spawnImpl, this.platform, this.env);
+    if (!child) {
+      return { ok: false, code: 'PICKER_UNSUPPORTED', error: 'Native file picker is not supported on this platform' };
+    }
+    const pickId = randomUUID();
+    this.lastPickOutcome = null;
+    const pick = {
+      pickId,
+      status: 'picking',
+      startedAt: new Date(this.now()).toISOString(),
+      child,
+      ttlTimer: null,
+      donePromise: null,
+    };
+    this.activePick = pick;
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding?.('utf8');
+    child.stderr?.setEncoding?.('utf8');
+    child.stdout?.on?.('data', c => { if (stdout.length < 4096) stdout += c; });
+    child.stderr?.on?.('data', c => { if (stderr.length < 4096) stderr += c; });
+
+    const exitPromise = new Promise(resolveExit => {
+      child.on?.('error', err => resolveExit({ code: -1, error: err?.message || 'Picker failed to start' }));
+      child.on?.('close', code => resolveExit({ code }));
+    });
+
+    pick.donePromise = exitPromise.then(async ({ code, error }) => {
+      clearTimeout(pick.ttlTimer);
+      if (this.activePick !== pick) return { ok: true, status: 'cancelled' };
+      this.activePick = null;
+      const chosen = stdout.trim();
+      if (code === 0 && chosen) {
+        const displayPath = formatDisplayPath(resolve(chosen), this.home);
+        const scan = await this.scanLocalImport(chosen);
+        const outcome = {
+          pickId,
+          status: 'picked',
+          path: displayPath,
+          scan,
+          finishedAt: new Date(this.now()).toISOString(),
+        };
+        this.lastPickOutcome = outcome;
+        return { ok: true, ...outcome };
+      }
+      const cancelled = code === 1 || /-128|User canceled/i.test(stderr);
+      const outcome = {
+        pickId,
+        status: cancelled ? 'cancelled' : 'error',
+        path: null,
+        scan: null,
+        error: cancelled ? null : (error || stderr.trim() || 'File picker unavailable'),
+        finishedAt: new Date(this.now()).toISOString(),
+      };
+      this.lastPickOutcome = outcome;
+      return { ok: cancelled, ...outcome };
+    });
+
+    pick.ttlTimer = setTimeout(() => {
+      if (this.activePick === pick) this.cleanupActivePick();
+    }, this.pickTtlMs);
+    pick.ttlTimer.unref?.();
+
+    const waitTimer = new Promise(r => {
+      const t = setTimeout(() => r({ pending: true }), this.pickWaitMs);
+      t.unref?.();
+    });
+    const res = await Promise.race([pick.donePromise, waitTimer]);
+    if (res?.pending) {
+      return { ok: true, pending: true, pickId, status: await this.buildStatus() };
+    }
+    return { ...res, statusData: await this.buildStatus() };
+  }
+
   async request(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return { ok: false, code: 'INVALID_REQUEST', error: 'Invalid account request' };
@@ -1000,6 +1498,9 @@ export class AccountManager {
       status: () => this.getStatus(),
       'import-current': () => this.importCurrent(),
       'restore-stashed': () => this.restoreStashed(),
+      'scan-local': () => this.scanLocalImport(input.path || null),
+      'import-local': () => this.importLocalAccounts({ path: input.path || null, accountIds: input.accountIds || null }),
+      'pick-file': () => this.pickLocalFile(),
       switch: () => this.switchAccount(input.accountId),
       remove: () => this.removeAccount(input.accountId),
       'login-start': () => this.startAcpLogin(),
@@ -1017,6 +1518,7 @@ export class AccountManager {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.cleanupActivePick();
     void this.cleanupActiveLogin({ restoreBackup: true });
     this.keychain?.clearCachedVaultKey?.();
   }

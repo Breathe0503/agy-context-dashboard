@@ -26,7 +26,10 @@ import {
 import {
   AccountManager,
   decryptVaultPayload,
+  discoverNativeGeminiCredentialFiles,
   encryptVaultPayload,
+  expandHomePath,
+  extractCredentialsFromJson,
   extractOAuthUrl,
   parseCredentialIdentity,
   resolveAgyCli,
@@ -713,4 +716,142 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   assert.equal(calls.length, countBeforeReset, 'resetAll must not touch accounts');
 
   hs.dispose();
+});
+
+test('local credential scanner and JSON importer support native ~/.gemini files, multi-account JSON, picker, and safety guards', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-import-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const home = join(dir, 'home');
+  const dataDir = join(dir, 'data');
+  await mkdir(join(home, '.gemini', 'account-login', 'work', '.gemini', 'antigravity-cli'), { recursive: true });
+  await mkdir(join(home, 'exports'), { recursive: true });
+
+  const credActive = makeLegacyCredential({ sub: 'sub-1', email: 'active.live@gmail.com', accessToken: 'ya29.LIVE_NEWEST', refreshToken: '1//RT1' });
+  const credActiveOlder = makeLegacyCredential({ sub: 'sub-1', email: 'active.live@gmail.com', accessToken: 'ya29.OLDER_BACKUP', refreshToken: '1//RT1' });
+  const credNativeWork = makeModernCredential({ email: 'work.cli@company.dev', accessToken: 'ya29.WORK', refreshToken: '1//RT2' });
+  const credExtra1 = makeLegacyCredential({ sub: 'sub-3', email: 'extra.one@gmail.com', accessToken: 'ya29.EX1', refreshToken: '1//RT3' });
+  const credExtra2 = makeLegacyCredential({ sub: 'sub-4', email: 'extra.two@gmail.com', accessToken: 'ya29.EX2', refreshToken: '1//RT4' });
+  const credReauth = makeLegacyCredential({ sub: 'sub-5', email: 'stale.reauth@gmail.com', accessToken: 'ya29.STALE', refreshToken: '1//RT5' });
+
+  // Pure extractCredentialsFromJson checks
+  const direct = extractCredentialsFromJson(credNativeWork, { sourceName: 'native' });
+  assert.equal(direct.length, 1);
+  assert.equal(direct[0].rawCredential, credNativeWork, 'single native JSON preserved verbatim');
+  assert.equal(direct[0].identity.maskedLabel, 'w***@company.dev');
+
+  const multiPayload = JSON.stringify({
+    version: 1,
+    accounts: {
+      'sub-1': { sub: 'sub-1', email: 'active.live@gmail.com', credential: JSON.parse(credActiveOlder), authenticated_at: 1700000000, requires_reauth: false },
+      'sub-3': { sub: 'sub-3', email: 'extra.one@gmail.com', credential: JSON.parse(credExtra1), authenticated_at: 1700000100, requires_reauth: false },
+      'sub-4': { sub: 'sub-4', email: 'extra.two@gmail.com', credential: JSON.parse(credExtra2), authenticated_at: 1700000200, requires_reauth: false },
+      'sub-5': { sub: 'sub-5', email: 'stale.reauth@gmail.com', credential: JSON.parse(credReauth), authenticated_at: 1700000050, requires_reauth: true },
+    },
+  });
+  const multiParsed = extractCredentialsFromJson(multiPayload, { sourceName: 'backup.json' });
+  assert.equal(multiParsed.length, 4);
+  assert.equal(multiParsed.find(x => x.identity.sub === 'sub-5')?.requiresReauth, true);
+
+  // Path expansion strips quotes and expands ~
+  assert.equal(expandHomePath('"~/exports/backup.json"', home), join(home, 'exports', 'backup.json'));
+
+  // Write native ~/.gemini/ files and a symlink decoy
+  await writeFile(join(home, '.gemini', 'jetski-standalone-oauth-token.backup'), credActiveOlder, 'utf8');
+  await writeFile(join(home, '.gemini', 'account-login', 'work', '.gemini', 'antigravity-cli', 'antigravity-oauth-token'), credNativeWork, 'utf8');
+  const decoyTarget = join(dir, 'decoy.json');
+  await writeFile(decoyTarget, credExtra1, 'utf8');
+  await symlink(decoyTarget, join(home, '.gemini', 'jetski-standalone-oauth-token.link'));
+
+  const nativeFiles = await discoverNativeGeminiCredentialFiles({ home });
+  assert.equal(nativeFiles.length, 2, 'symlink inside ~/.gemini must be ignored');
+
+  // Write multi-account export JSON and a symlink to it
+  const multiFile = join(home, 'exports', 'accounts-export.json');
+  await writeFile(multiFile, multiPayload, 'utf8');
+  const multiLink = join(home, 'exports', 'symlink.json');
+  await symlink(multiFile, multiLink);
+
+  // Oversized file guard (>2 MiB)
+  const hugeFile = join(home, 'exports', 'huge.json');
+  await writeFile(hugeFile, 'x'.repeat(2 * 1024 * 1024 + 64), 'utf8');
+
+  const keychain = createMemoryKeychain({ initialCredential: credActive, home });
+  const pickerCalls = [];
+  const mgr = new AccountManager({
+    dataDir,
+    home,
+    platform: 'darwin',
+    keychain,
+    spawnImpl: (file, args) => {
+      pickerCalls.push({ file, args });
+      const child = createFakeSpawnChild();
+      setImmediate(() => {
+        child.stdout.write(`${multiFile}\n`);
+        child.finish(0);
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr.dispose());
+
+  // Enroll active account first with its newest live token
+  const impLive = await mgr.importCurrent();
+  assert.equal(impLive.ok, true);
+  const kcWritesBefore = keychain.writeCount;
+
+  // 1. Scan native ~/.gemini/ -> finds 2 (1 alreadySaved, 1 new) without exposing raw secrets
+  const nativeScan = await mgr.scanLocalImport(null);
+  assert.equal(nativeScan.ok, true);
+  assert.equal(nativeScan.mode, 'native');
+  assert.equal(nativeScan.totalFound, 2);
+  assert.equal(nativeScan.newCount, 1);
+  assert.equal(JSON.stringify(nativeScan).includes('ya29.'), false);
+  assert.equal(JSON.stringify(nativeScan).includes('work.cli'), false);
+
+  // Import native ~/.gemini/ -> adds work account, does NOT overwrite active live token or touch keychain
+  const nativeImp = await mgr.importLocalAccounts({});
+  assert.equal(nativeImp.ok, true);
+  assert.equal(nativeImp.importedCount, 1);
+  assert.equal(nativeImp.skippedCount, 1);
+  assert.equal(keychain.writeCount, kcWritesBefore, 'local import must never write OS keychain');
+  assert.equal(nativeImp.status.accounts.length, 2);
+
+  // 2. Scan multi-account JSON via ~/ path -> 4 total, 2 new (1 alreadySaved + 1 requiresReauth skipped by default)
+  const pathScan = await mgr.scanLocalImport('~/exports/accounts-export.json');
+  assert.equal(pathScan.ok, true);
+  assert.equal(pathScan.mode, 'path');
+  assert.equal(pathScan.displayPath, '~/exports/accounts-export.json');
+  assert.equal(pathScan.totalFound, 4);
+  assert.equal(pathScan.newCount, 2);
+  assert.equal(JSON.stringify(pathScan).includes('extra.one'), false);
+
+  // Safety guards reject symlinks and >2MiB files
+  const linkScan = await mgr.scanLocalImport(multiLink);
+  assert.equal(linkScan.ok, false);
+  assert.equal(linkScan.code, 'UNSAFE_PATH');
+  const hugeScan = await mgr.scanLocalImport(hugeFile);
+  assert.equal(hugeScan.ok, false);
+  assert.equal(hugeScan.code, 'FILE_TOO_LARGE');
+
+  // Import from multi-account JSON -> adds 2 new accounts, skips 1 existing + 1 requiresReauth
+  const multiImp = await mgr.importLocalAccounts({ path: '~/exports/accounts-export.json' });
+  assert.equal(multiImp.ok, true);
+  assert.equal(multiImp.importedCount, 2);
+  assert.equal(multiImp.skippedCount, 2);
+  assert.equal(multiImp.status.accounts.length, 4);
+  assert.equal(keychain.writeCount, kcWritesBefore, 'still never touches OS keychain');
+
+  // Verify existing active account kept its newest live token rather than the older backup
+  const vault = await mgr.readVault();
+  const savedActive = vault.accounts.find(a => a.sub === 'sub-1');
+  assert.equal(savedActive.rawCredential, credActive, 'existing enrolled account must not be overwritten by older backup');
+
+  // 3. Native file picker returns picked displayPath + masked scan preview
+  const picked = await mgr.pickLocalFile();
+  assert.equal(picked.ok, true);
+  assert.equal(picked.status, 'picked');
+  assert.equal(picked.path, '~/exports/accounts-export.json');
+  assert.equal(picked.scan?.totalFound, 4);
+  assert.equal(picked.scan?.newCount, 0);
+  assert.equal(pickerCalls[0].file, 'osascript');
 });
