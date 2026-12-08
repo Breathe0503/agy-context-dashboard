@@ -34,6 +34,11 @@ const _initialInspectParam = (() => {
     return raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : null;
   } catch { return null; }
 })();
+const hostNavEnabled = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get('hostNav') === '1' && Boolean(window.parent && window.parent !== window);
+  } catch { return false; }
+})();
 let inspectedConversationId=_initialInspectParam,lastContextDetailAt=0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
 let insightsEpoch=0,queuedInsights=false,queuedInsightsForce=false;
@@ -2515,11 +2520,17 @@ function renderPanelLiveSessions() {
     item.setAttribute('role', 'button');
     item.tabIndex = 0;
     if (isCur) { item.dataset.current = 'true'; item.setAttribute('aria-current', 'true'); }
+    if (hostNavEnabled) item.title = t('liveSessionsJumpTip');
     const top = document.createElement('div'); top.className = 'panel-live-top';
     const dot = document.createElement('span'); dot.className = s.waitingBlocker ? 'panel-live-dot is-blocker' : 'panel-live-dot'; dot.setAttribute('aria-hidden', 'true');
     const name = Object.assign(document.createElement('span'), { className: 'panel-live-name', textContent: s.title });
     top.append(dot, name);
     if (isCur) top.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
+    if (hostNavEnabled) {
+      const jumpHint = Object.assign(document.createElement('span'), { className: 'panel-live-jump-hint', textContent: `${t('liveSessionsJump')} ↗` });
+      jumpHint.setAttribute('aria-hidden', 'true');
+      top.append(jumpHint);
+    }
     const durText = formatPanelLiveDuration(s.durationSec);
     if (durText) top.append(Object.assign(document.createElement('span'), { className: 'panel-live-dur', textContent: durText }));
     item.append(top);
@@ -2552,13 +2563,16 @@ function renderPanelLiveSessions() {
       const mf = document.createElement('i'); mf.style.width = `${Math.max(4, Math.min(100, s.contextPercent))}%`;
       mc.append(mf); metrics.append(mc);
     }
-    const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›` });
+    const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›`, title: t('liveSessionsDetailTip') });
     const openDetail = () => { setInspectedConversation(s.id); showCard('context'); showPanelView('session'); };
+    const cardAction = hostNavEnabled
+      ? () => { try { window.parent.postMessage({ type: 'ag-pulse-navigate-conversation', conversationId: s.id }, '*'); } catch {} }
+      : openDetail;
     detBtn.addEventListener('click', e => { e.stopPropagation(); openDetail(); });
     foot.append(metrics, detBtn);
     item.append(foot);
-    item.addEventListener('click', openDetail);
-    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(); } });
+    item.addEventListener('click', cardAction);
+    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cardAction(); } });
     return item;
   }));
 }

@@ -29,6 +29,7 @@ module.exports = function createHostSettings({
   handoffSkill,
   accountSwitcher = null,
   accounts = null,
+  onNavigateConversation = null,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -70,6 +71,7 @@ module.exports = function createHostSettings({
   let sidebarClickHandler = null;
   let windowPopstateHandler = null;
   let windowKeydownHandler = null;
+  let windowMessageHandler = null;
   let observer = null;
   let scanFrame = null;
   let lastSig = '';
@@ -566,18 +568,24 @@ module.exports = function createHostSettings({
     if (!base) return '';
     const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f-]{8,})/i);
     const cid = pendingInspectCid || (match ? match[1] : '');
+    const withHostNav = typeof onNavigateConversation === 'function';
     try {
       const parsed = new URL(base, win?.location?.origin || 'https://127.0.0.1');
       if (cid) parsed.searchParams.set('conversationId', cid);
       else parsed.searchParams.delete('conversationId');
       if (pendingInspectCid) parsed.searchParams.set('inspect', pendingInspectCid);
       else parsed.searchParams.delete('inspect');
+      if (withHostNav) parsed.searchParams.set('hostNav', '1');
+      else parsed.searchParams.delete('hostNav');
       return parsed.toString();
     } catch {
-      if (!cid) return base;
+      const params = [];
+      if (cid) params.push(`conversationId=${encodeURIComponent(cid)}`);
+      if (pendingInspectCid) params.push(`inspect=${encodeURIComponent(pendingInspectCid)}`);
+      if (withHostNav) params.push('hostNav=1');
+      if (!params.length) return base;
       const sep = base.includes('?') ? '&' : '?';
-      const extra = pendingInspectCid ? `&inspect=${encodeURIComponent(pendingInspectCid)}` : '';
-      return `${base}${sep}conversationId=${encodeURIComponent(cid)}${extra}`;
+      return `${base}${sep}${params.join('&')}`;
     }
   }
 
@@ -2491,10 +2499,12 @@ module.exports = function createHostSettings({
     if (typeof win?.removeEventListener === 'function') {
       if (windowPopstateHandler) win.removeEventListener('popstate', windowPopstateHandler);
       if (windowKeydownHandler) win.removeEventListener('keydown', windowKeydownHandler);
+      if (windowMessageHandler) win.removeEventListener('message', windowMessageHandler);
     }
     sidebarClickHandler = null;
     windowPopstateHandler = null;
     windowKeydownHandler = null;
+    windowMessageHandler = null;
     deactivate();
     if (panelThemeController) {
       panelThemeController.dispose?.();
@@ -2676,8 +2686,19 @@ module.exports = function createHostSettings({
         if (accountState.data?.activeLogin) return;
         deactivate();
       };
+      windowMessageHandler = event => {
+        if (disposed || !dashFrameEl || event?.source !== dashFrameEl.contentWindow) return;
+        const payload = event?.data;
+        if (!payload || typeof payload !== 'object' || payload.type !== 'ag-pulse-navigate-conversation') return;
+        const rawCid = typeof payload.conversationId === 'string' ? payload.conversationId.trim().toLowerCase() : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawCid)) return;
+        if (typeof onNavigateConversation === 'function') {
+          onNavigateConversation(rawCid);
+        }
+      };
       win.addEventListener('popstate', windowPopstateHandler);
       win.addEventListener('keydown', windowKeydownHandler);
+      win.addEventListener('message', windowMessageHandler);
     }
   }
 
@@ -2702,6 +2723,12 @@ module.exports = function createHostSettings({
   scan();
 
   return {
+    isActive() {
+      return active;
+    },
+    deactivate() {
+      deactivate();
+    },
     openDashboardForConversation(cid) {
       if (disposed || !cid || !canShowDashboard()) return false;
       pendingInspectCid = String(cid).trim().toLowerCase();

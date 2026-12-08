@@ -145,6 +145,15 @@ test('runtime bridge passes includeLiveSessions explicitly and inline widget exp
   assert.ok(i18nSrc.includes("liveSessionsHere:'Current'"));
   assert.ok(i18nSrc.includes("liveSessionsHere:'本会话'"));
   assert.ok(i18nSrc.includes("liveSessionsHere:'本工作階段'"));
+  assert.ok(i18nSrc.includes("liveSessionsJump:'Open chat'") && i18nSrc.includes("liveSessionsJump:'跳转对话'") && i18nSrc.includes("liveSessionsJump:'跳轉對話'"));
+
+  const navFnMatch = widgetSrc.match(/function navigateToConversation\(cid\)\{[\s\S]*?\n  \}\n  function openSessionDetail\(cid\)\{[\s\S]*?\n  \}/);
+  assert.ok(navFnMatch, 'navigateToConversation and openSessionDetail must exist');
+  const [navBlock, detailBlock] = navFnMatch[0].split('function openSessionDetail(cid){');
+  assert.equal(navBlock.includes('openDashboardForConversation'), false, 'navigateToConversation must never silently fall back to Dashboard token detail');
+  assert.ok(detailBlock.includes('openDashboardForConversation'), 'openSessionDetail must still open Dashboard token detail');
+  assert.ok(panelApp.includes("searchParams(window.location.search).get('hostNav') === '1'") || panelApp.includes("new URLSearchParams(window.location.search).get('hostNav') === '1'"));
+  assert.ok(panelApp.includes("type: 'ag-pulse-navigate-conversation'"));
 });
 
 test('PreferencesStore persists liveSessions and quotaForecast boolean toggles independently', async t => {

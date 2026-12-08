@@ -232,6 +232,7 @@ module.exports = function installAgPulseInlineWidget() {
   hostSettings=typeof window.__agPulseHostSettingsFactory==='function'?window.__agPulseHostSettingsFactory({
     language,theme,preferences,barPrefs,barColorsPref,themeModePref,panelThemePref,panelWallpaperPref,cacheHitTone,cacheHitTiers,inlineCacheHit,cacheChipMode,quotaDisplay,speedStyle,hostUiLocalization,stripMode,barPlacement,barVisualStyle,barGithub,turnFooter,sidebarDashboard,quotaFetch,liveSessions,quotaForecast,handoff,handoffSkill,accountSwitcher,
     accounts:typeof window.agPulseHost?.accounts==='function'?input=>window.agPulseHost.accounts(input):null,
+    onNavigateConversation:cid=>navigateConversationById(cid),
     panelUrl:typeof window.__agPulsePanelUrl==='string'?window.__agPulsePanelUrl:'',
     version:typeof window.__agPulseVersion==='string'?window.__agPulseVersion:'',
     allowNested:window.__agPulseAllowNested===true,
@@ -376,6 +377,57 @@ module.exports = function installAgPulseInlineWidget() {
     }
     return null;
   };
+  function currentPathConversationId(){
+    const id=location.pathname.match(/\/c\/([0-9a-f-]{36})/i)?.[1];
+    return GUID.test(id||'')?id.toLowerCase():null;
+  }
+  function findConversationLink(cid){
+    if(!cid)return null;
+    const lower=String(cid).trim().toLowerCase();
+    if(!GUID.test(lower))return null;
+    const directLink=document.querySelector(`a[href*="/c/${lower}"],a[href*="/c/${cid}"]`);
+    if(directLink&&typeof directLink.click==='function')return directLink;
+    for(const row of document.querySelectorAll('[data-testid="conversation-row-sidebar"]')){
+      const attrId=row.getAttribute('data-cascade-id');
+      const found=attrId&&GUID.test(attrId)?attrId.toLowerCase():fiberCascadeId(row,null);
+      if(found&&found.toLowerCase()===lower){
+        const innerLink=row.querySelector('a[href],button');
+        if(innerLink&&typeof innerLink.click==='function')return innerLink;
+        if(row.matches('a[href],button,[role="link"]')&&typeof row.click==='function')return row;
+      }
+    }
+    return null;
+  }
+  function desktopConversationRoute(lower){
+    if(surface)return null;
+    const path=String(location.pathname||'');
+    if(/\/c\/[0-9a-f-]{36}/i.test(path))return path.replace(/\/c\/[0-9a-f-]{36}/i,`/c/${lower}`)+(location.search||'');
+    if(path==='/'||path===''||/^\/(?:customizations|automations|settings|inbox|projects|workspaces)(?:\/|$)/i.test(path))return `/c/${lower}`+(location.search||'');
+    return null;
+  }
+  function navigateConversationById(cid){
+    if(!cid)return 'unreachable';
+    const lower=String(cid).trim().toLowerCase();
+    if(!GUID.test(lower))return 'unreachable';
+    const overlayActive=Boolean(hostSettings?.isActive?.());
+    if(overlayActive&&currentPathConversationId()===lower){
+      hostSettings.deactivate?.();
+      return 'current';
+    }
+    const link=findConversationLink(lower);
+    if(link){
+      if(overlayActive)hostSettings.deactivate?.();
+      link.click();
+      return 'link';
+    }
+    const route=desktopConversationRoute(lower);
+    if(route){
+      if(overlayActive)hostSettings.deactivate?.();
+      location.assign(route);
+      return 'route';
+    }
+    return 'unreachable';
+  }
   function findComposers(){
     if(surface&&!surface.useSharedComposer)return surface.findComposers?surface.findComposers():[surface.findComposer(instances[0]?.composer)].filter(Boolean);
     const visible=visibleHostElement;
@@ -1199,7 +1251,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   let cardSide=null;
   let ignoreLeaveUntil=0,ignoreHoverUntil=0;
-  let livePinned=false;
+  let livePinned=false,liveNavNotice=null;
   const liveExpandedSubs=new Set();
   function hasComposerStopButton(){
     const scope=composer?.box||composer?.row;
@@ -1227,31 +1279,31 @@ module.exports = function installAgPulseInlineWidget() {
     return `${m}m`;
   };
   const liveActivityLabel=kind=>t(kind==='waiting'?'liveActWaiting':kind==='command'?'liveActCommand':kind==='thinking'?'liveActThinking':kind==='status'?'liveActStatus':kind==='tool'?'liveActTool':'liveActRunning');
-  function findConversationAnchor(cid){
-    if(!cid)return null;
-    const lower=String(cid).toLowerCase();
-    const directLink=document.querySelector(`a[href*="/c/${lower}"],a[href*="/c/${cid}"]`);
-    if(directLink&&typeof directLink.click==='function')return directLink;
-    for(const row of document.querySelectorAll('[data-testid="conversation-row-sidebar"]')){
-      const attrId=row.getAttribute('data-cascade-id');
-      const found=attrId&&GUID.test(attrId)?attrId.toLowerCase():fiberCascadeId(row,null);
-      if(found&&found.toLowerCase()===lower){
-        const innerLink=row.querySelector('a[href]');
-        if(innerLink&&typeof innerLink.click==='function')return innerLink;
-        if(typeof row.click==='function')return row;
-      }
-    }
-    return null;
-  }
   function navigateToConversation(cid){
     if(!cid)return false;
-    const lower=String(cid).toLowerCase();
-    const anchor=findConversationAnchor(cid);
-    if(anchor){anchor.click();return true;}
-    return Boolean(hostSettings?.openDashboardForConversation?.(lower));
+    const lower=String(cid).trim().toLowerCase();
+    const curCid=(conversationId()||lastConversation||'').toLowerCase();
+    if(curCid&&curCid===lower&&!hostSettings?.isActive?.()){
+      liveNavNotice=null;
+      if(!livePinned)hide({force:true});
+      return true;
+    }
+    const outcome=navigateConversationById(lower);
+    if(outcome!=='unreachable'){
+      liveNavNotice=null;
+      if(!livePinned)hide({force:true});
+      return true;
+    }
+    void copyTextHelper(`conversation://${lower}`).then(copied=>{
+      if(disposed||instDisposed)return;
+      liveNavNotice={cid:lower,copied};
+      renderLiveSessions();
+    });
+    return false;
   }
   function openSessionDetail(cid){
     if(!cid)return false;
+    liveNavNotice=null;
     if(!livePinned)hide({force:true});
     return Boolean(hostSettings?.openDashboardForConversation?.(String(cid).toLowerCase()));
   }
@@ -1259,6 +1311,7 @@ module.exports = function installAgPulseInlineWidget() {
   const cardIdFor=name=>`${name}-card`;
   function hide({keepWarm=false,force=false}={}){
     if(!force&&cardName==='live'&&livePinned)return;
+    if(cardName==='live')liveNavNotice=null;
     if(force)hideTurnPopover();
     if(force)closeHandoffPopover();
     hideCompDrilldownPopover();
@@ -1805,7 +1858,7 @@ module.exports = function installAgPulseInlineWidget() {
       .live-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;margin-bottom:6px;border-bottom:1px solid var(--pulse-separator)}.live-card-title{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--pulse-foreground)}.live-card-title svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.live-head-right{display:inline-flex;align-items:center;gap:8px;flex:none}.live-pin-btn,.live-settings-btn{border:1px solid var(--pulse-border);background:var(--pulse-control);color:var(--pulse-muted);font:inherit;font-size:10.5px;line-height:14px;padding:2px 7px;border-radius:6px;cursor:pointer;transition:all 120ms ease}.live-settings-btn{color:var(--pulse-label)}.live-pin-btn:hover,.live-settings-btn:hover{color:var(--pulse-accent);background:color-mix(in srgb,var(--pulse-accent) 12%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 45%,var(--pulse-border))}.live-pin-btn[aria-pressed=true]{background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);border-color:color-mix(in srgb,var(--pulse-accent) 42%,transparent);font-weight:500}.live-card-count{font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
       .pill-style-tip{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding:3px 7px;border-radius:7px;background:color-mix(in srgb,var(--pulse-accent) 10%,var(--pulse-background));border:1px solid color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-separator));font-size:10.5px;line-height:14px}.pill-style-tip[hidden]{display:none}.pill-style-tip-btn{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--pulse-accent);font:inherit;font-weight:500;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill-style-tip-btn:hover{text-decoration:underline}.pill-style-tip-close{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:4px;background:none;color:var(--pulse-muted);font:inherit;font-size:13px;line-height:1;display:grid;place-items:center;cursor:pointer}.pill-style-tip-close:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}
       .live-list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent}.live-empty{padding:14px 4px;text-align:center;color:var(--pulse-muted);font-size:11.5px}
-      .live-item{position:relative;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;cursor:pointer;border:1px solid transparent;transition:background-color 120ms ease,border-color 120ms ease}.live-item:hover{background:var(--pulse-hover);border-color:var(--pulse-border)}.live-item.is-current{background:color-mix(in srgb,var(--pulse-accent) 11%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 36%,var(--pulse-border));padding-left:13px}.live-item.is-current::before{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:3px;border-radius:999px;background:var(--pulse-accent)}.live-item.is-current:hover{background:color-mix(in srgb,var(--pulse-accent) 15%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 48%,var(--pulse-border))}.live-item.is-current.is-blocker{background:color-mix(in srgb,var(--pulse-warning) 10%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-warning) 36%,var(--pulse-border))}.live-item.is-current.is-blocker::before{background:var(--pulse-warning)}.live-item.is-current.is-blocker:hover{background:color-mix(in srgb,var(--pulse-warning) 14%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-warning) 48%,var(--pulse-border))}.live-item-top{display:flex;align-items:center;gap:7px;min-width:0}.live-item-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-accent) 18%,transparent);flex:none}.live-item-dot.is-blocker{background:var(--pulse-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-warning) 24%,transparent)}.live-item-name{font-size:12.5px;font-weight:600;color:var(--pulse-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.live-item:not(.is-current):hover .live-item-name{color:var(--pulse-foreground)}.live-here-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);flex:none;white-space:nowrap}.live-item.is-current .live-here-tag{background:color-mix(in srgb,var(--pulse-accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--pulse-accent) 38%,transparent)}.live-item-dur{margin-left:auto;font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}
+      .live-item{position:relative;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;cursor:pointer;border:1px solid transparent;transition:background-color 120ms ease,border-color 120ms ease}.live-item:hover{background:var(--pulse-hover);border-color:var(--pulse-border)}.live-item.is-current{cursor:default;background:color-mix(in srgb,var(--pulse-accent) 11%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 36%,var(--pulse-border));padding-left:13px}.live-item.is-current::before{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:3px;border-radius:999px;background:var(--pulse-accent)}.live-item.is-current:hover{background:color-mix(in srgb,var(--pulse-accent) 15%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-accent) 48%,var(--pulse-border))}.live-item.is-current.is-blocker{background:color-mix(in srgb,var(--pulse-warning) 10%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-warning) 36%,var(--pulse-border))}.live-item.is-current.is-blocker::before{background:var(--pulse-warning)}.live-item.is-current.is-blocker:hover{background:color-mix(in srgb,var(--pulse-warning) 14%,var(--pulse-control));border-color:color-mix(in srgb,var(--pulse-warning) 48%,var(--pulse-border))}.live-item-top{display:flex;align-items:center;gap:7px;min-width:0}.live-item-dot{width:6px;height:6px;border-radius:50%;background:var(--pulse-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-accent) 18%,transparent);flex:none}.live-item-dot.is-blocker{background:var(--pulse-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--pulse-warning) 24%,transparent)}.live-item-name{font-size:12.5px;font-weight:600;color:var(--pulse-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.live-item:not(.is-current):hover .live-item-name{color:var(--pulse-foreground)}.live-here-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);flex:none;white-space:nowrap}.live-item.is-current .live-here-tag{background:color-mix(in srgb,var(--pulse-accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--pulse-accent) 38%,transparent)}.live-jump-hint{margin-left:auto;margin-right:-7px;max-width:0;overflow:hidden;opacity:0;font-size:10.5px;font-weight:550;color:var(--pulse-accent);white-space:nowrap;flex:none;pointer-events:none;transition:max-width 140ms ease,opacity 120ms ease,margin-right 140ms ease}.live-item:not(.is-current):hover:not(:has(.live-detail-btn:hover,.live-sub-btn:hover)) .live-jump-hint{max-width:96px;opacity:1;margin-right:0}.live-item-dur{margin-left:auto;font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}.live-jump-hint+.live-item-dur{margin-left:0}.live-nav-notice{margin-left:13px;padding:4px 7px;border-radius:6px;background:color-mix(in srgb,var(--pulse-warning) 12%,var(--pulse-control));border:1px solid color-mix(in srgb,var(--pulse-warning) 32%,transparent);font-size:10.5px;line-height:1.35;color:var(--pulse-label)}
       .live-act-row{padding-left:13px;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--pulse-muted);min-width:0}.live-act-verb{color:var(--pulse-label);font-weight:500;flex:none;white-space:nowrap}.live-sub-btn{border:0;background:color-mix(in srgb,var(--pulse-accent) 18%,transparent);color:var(--pulse-accent);font:inherit;font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;cursor:pointer;flex:none;font-variant-numeric:tabular-nums}.live-sub-btn:hover{filter:brightness(1.15)}.live-act-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
       .live-blocker-row{margin-left:13px;display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:color-mix(in srgb,var(--pulse-warning) 14%,var(--pulse-control));border:1px solid color-mix(in srgb,var(--pulse-warning) 35%,transparent);font-size:11px;color:var(--pulse-foreground);min-width:0}.live-blocker-tag{font-size:10px;font-weight:600;color:var(--pulse-warning);flex:none;white-space:nowrap}.live-blocker-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:var(--pulse-label)}
       .live-bg-row{margin-left:13px;display:flex;flex-wrap:wrap;gap:4px;min-width:0}.live-bg-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 6px;border-radius:5px;background:var(--pulse-control);border:1px solid var(--pulse-separator);font-size:10px;color:var(--pulse-muted)}.live-bg-kind{font-weight:600;color:var(--pulse-label);flex:none}.live-bg-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
@@ -2438,7 +2491,7 @@ module.exports = function installAgPulseInlineWidget() {
     }
     if(!listEl)return;
     const curCid=(conversationId()||lastConversation||'').toLowerCase();
-    const sig=JSON.stringify([list,curCid,language.language,[...liveExpandedSubs]]);
+    const sig=JSON.stringify([list,curCid,language.language,[...liveExpandedSubs],liveNavNotice]);
     if(listEl.dataset.signature===sig)return;
     listEl.dataset.signature=sig;
     if(!hasLive){
@@ -2446,17 +2499,21 @@ module.exports = function installAgPulseInlineWidget() {
       listEl.replaceChildren(empty);return;
     }
     listEl.replaceChildren(...list.map(s=>{
-      const isCur=Boolean(curCid&&String(s.id||'').toLowerCase()===curCid);
+      const sidLower=String(s.id||'').toLowerCase();
+      const isCur=Boolean(curCid&&sidLower===curCid);
       const item=document.createElement('div');
       item.className=`live-item${isCur?' is-current':''}${s.waitingBlocker?' is-blocker':''}`;
       item.dataset.liveSessionId=s.id;
       if(isCur){item.dataset.current='true';item.setAttribute('aria-current','true');}
+      else item.title=t('liveSessionsJumpTip');
       const top=document.createElement('div');top.className='live-item-top';
       const dot=document.createElement('span');dot.className=s.waitingBlocker?'live-item-dot is-blocker':'live-item-dot';dot.setAttribute('aria-hidden','true');
       const name=document.createElement('span');name.className='live-item-name';name.textContent=s.title;
       top.append(dot,name);
       if(isCur){
         const here=document.createElement('span');here.className='live-here-tag';here.textContent=t('liveSessionsHere');top.append(here);
+      }else{
+        const jumpHint=document.createElement('span');jumpHint.className='live-jump-hint';jumpHint.setAttribute('aria-hidden','true');jumpHint.textContent=`${t('liveSessionsJump')} ↗`;top.append(jumpHint);
       }
       const durText=formatLiveDuration(s.durationSec);
       if(durText){const dur=document.createElement('span');dur.className='live-item-dur';dur.textContent=durText;top.append(dur);}
@@ -2522,10 +2579,16 @@ module.exports = function installAgPulseInlineWidget() {
         const mf=document.createElement('i');mf.style.width=`${Math.max(4,Math.min(100,s.contextPercent))}%`;
         mc.append(mf);metrics.append(mc);
       }
-      const detBtn=document.createElement('button');detBtn.type='button';detBtn.className='live-detail-btn';detBtn.textContent=`${t('liveSessionsDetail')} ›`;
+      const detBtn=document.createElement('button');detBtn.type='button';detBtn.className='live-detail-btn';detBtn.textContent=`${t('liveSessionsDetail')} ›`;detBtn.title=t('liveSessionsDetailTip');
       detBtn.addEventListener('click',e=>{e.stopPropagation();openSessionDetail(s.id);});
       foot.append(metrics,detBtn);item.append(foot);
-      item.addEventListener('click',()=>{if(!livePinned)hide({force:true});navigateToConversation(s.id);});
+      if(liveNavNotice&&liveNavNotice.cid===sidLower){
+        const notice=document.createElement('div');notice.className='live-nav-notice';notice.setAttribute('role','status');
+        notice.textContent=t(liveNavNotice.copied?'liveSessionsJumpCopied':'liveSessionsJumpUnavailable');
+        notice.addEventListener('click',e=>e.stopPropagation());
+        item.append(notice);
+      }
+      item.addEventListener('click',()=>{navigateToConversation(s.id);});
       return item;
     }));
   }
@@ -4169,19 +4232,7 @@ module.exports = function installAgPulseInlineWidget() {
     const lower=String(cid).toLowerCase();
     closeHandoffPopover();
     hide({force:true});
-    const anchor=findConversationAnchor(cid);
-    if(anchor){
-      anchor.click();
-      return;
-    }
-    if(/\/c\/[0-9a-f-]{36}/i.test(location.pathname)){
-      location.assign(location.pathname.replace(/\/c\/[0-9a-f-]{36}/i,`/c/${lower}`)+(location.search||''));
-      return;
-    }
-    if(location.pathname==='/'||location.pathname===''){
-      location.assign(`/c/${lower}`+(location.search||''));
-      return;
-    }
+    if(navigateConversationById(lower)!=='unreachable')return;
     void copyTextHelper(`conversation://${cid}`);
   }
   async function copySpawnedHandoffLink(){

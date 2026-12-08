@@ -938,6 +938,81 @@ test('host-settings preserves scrollTop across settings re-renders without carry
   assert.equal(remountedScroll.scrollTop, 310, 'remounted settingsScrollEl must preserve scrollTop across pane swap');
 });
 
+test('host-settings enables hostNav bridge on embedded dashboard iframe and validates postMessage source & UUID', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const winListeners = new Map();
+  win.top = win;
+  win.location = {
+    pathname: '/c/11111111-2222-3333-4444-555555555555',
+    origin: 'https://127.0.0.1:50872',
+  };
+  win.addEventListener = (type, fn) => {
+    if (!winListeners.has(type)) winListeners.set(type, new Set());
+    winListeners.get(type).add(fn);
+  };
+  win.removeEventListener = (type, fn) => {
+    winListeners.get(type)?.delete(fn);
+  };
+  win.dispatchEvent = ev => {
+    for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+  };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navCustomizations.textContent = 'Customizations';
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const navigated = [];
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+    version: '1.0.24',
+    onNavigateConversation: cid => navigated.push(cid),
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  assert.equal(hs.isActive(), false);
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  assert.equal(hs.isActive(), true);
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame.getAttribute('src').includes('hostNav=1'), 'iframe URL must opt into hostNav when callback is provided');
+
+  const frameWin = { postMessage() {} };
+  frame.contentWindow = frameWin;
+  const targetCid = '22222222-2222-4222-8222-222222222222';
+
+  // Spoofed source and malformed UUID must be ignored
+  win.dispatchEvent({ type: 'message', source: {}, data: { type: 'ag-pulse-navigate-conversation', conversationId: targetCid } });
+  win.dispatchEvent({ type: 'message', source: frameWin, data: { type: 'ag-pulse-navigate-conversation', conversationId: 'not-a-uuid' } });
+  assert.deepEqual(navigated, []);
+
+  // Legitimate message from embedded dashboard iframe routes to onNavigateConversation
+  win.dispatchEvent({ type: 'message', source: frameWin, data: { type: 'ag-pulse-navigate-conversation', conversationId: targetCid.toUpperCase() } });
+  assert.deepEqual(navigated, [targetCid]);
+
+  hs.deactivate();
+  assert.equal(hs.isActive(), false);
+  hs.dispose();
+  assert.equal(winListeners.get('message')?.size || 0, 0, 'dispose must remove window message listener');
+});
+
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');
