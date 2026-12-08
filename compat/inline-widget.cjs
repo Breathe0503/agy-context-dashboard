@@ -244,7 +244,7 @@ module.exports = function installAgPulseInlineWidget() {
       if(disposed||!patch||typeof patch!=='object'||!Object.keys(patch).length)return;
       const optimistic={...(latestHostPrefs||{}),...patch,revision:Math.max(Date.now(),(latestHostPrefs?.revision||0)+1)};
       syncGuide(optimistic);
-      if(['en','zh-CN','zh-TW'].includes(patch.language))preferences.sync(optimistic);
+      if(['en','zh-CN','zh-TW','tr'].includes(patch.language))preferences.sync(optimistic);
       void writeHostPreferences(patch).then(saved=>{
         if(!disposed&&saved&&!saved.error){syncGuide(saved);preferences.sync(saved);}
       }).catch(()=>{});
@@ -745,9 +745,9 @@ module.exports = function installAgPulseInlineWidget() {
     const hpInput=$('handoff-goal-input');if(hpInput){attribute(hpInput,'placeholder',t('handoffGoalPlaceholder'));attribute(hpInput,'aria-label',t('handoffGoalPlaceholder'));}
     const hpClose=$('handoff-pop-close');if(hpClose){attribute(hpClose,'aria-label',t('handoffCloseLabel'));attribute(hpClose,'title',t('handoffCloseLabel'));}
     if(handoffModelMenuOpen){renderHandoffModelMenuRows();const subHead=$('handoff-model-submenu')?.querySelector('.handoff-model-menu-head');if(subHead&&handoffSubmenuGroup)subHead.textContent=handoffSubmenuGroup.isEffortGroup?t('handoffThinkingEffort'):t('handoffModelVariant');}
-    const zh=language.language==='zh-CN',tw=language.language==='zh-TW';
-    text('usage-today-label',tw?'今日用量':(zh?'今日用量':'Today'));text('usage-month-label',tw?'本月用量':(zh?'本月用量':'This month'));
-    text('usage-open-label',tw?'檢視用量統計':(zh?'查看用量统计':'View token usage'));updateMenu?.localize();
+    const zh=language.language==='zh-CN',tw=language.language==='zh-TW',tr=language.language==='tr';
+    text('usage-today-label',tw?'今日用量':(zh?'今日用量':(tr?'Bugün':'Today')));text('usage-month-label',tw?'本月用量':(zh?'本月用量':(tr?'Bu ay':'This month')));
+    text('usage-open-label',tw?'檢視用量統計':(zh?'查看用量统计':(tr?'Kullanımı görüntüle':'View token usage')));updateMenu?.localize();
     const liveHideBtn=$('live-settings-btn');if(liveHideBtn)attribute(liveHideBtn,'title',t('liveSessionsHideTip'));
     const pillTipClose=$('pill-style-tip-close');if(pillTipClose)attribute(pillTipClose,'title',t('barStyleTipDismiss'));
     updateGuide();
@@ -1979,7 +1979,7 @@ module.exports = function installAgPulseInlineWidget() {
     remoteSessionNote=document.createElement('p');remoteSessionNote.className='bar-migrate-note';remoteSessionNote.id='remote-session-note';remoteSessionNote.hidden=true;
     $('quota-card').append(remoteSessionNote);
     languageRow=document.createElement('div');languageRow.className='card-language';
-    setMarkup(languageRow,'<div class="language-options" role="group" data-i18n-aria="language"><button type="button" class="language-button" id="card-language-en" data-language-choice="en" aria-label="English">EN</button><button type="button" class="language-button" id="card-language-zh" data-language-choice="zh-CN" aria-label="简体中文">简</button><button type="button" class="language-button" id="card-language-zh-tw" data-language-choice="zh-TW" aria-label="繁體中文">繁</button></div><div class="card-footer-actions"></div>');
+    setMarkup(languageRow,'<div class="language-options" role="group" data-i18n-aria="language"><button type="button" class="language-button" id="card-language-en" data-language-choice="en" aria-label="English">EN</button><button type="button" class="language-button" id="card-language-tr" data-language-choice="tr" aria-label="Türkçe">TR</button><button type="button" class="language-button" id="card-language-zh" data-language-choice="zh-CN" aria-label="简体中文">简</button><button type="button" class="language-button" id="card-language-zh-tw" data-language-choice="zh-TW" aria-label="繁體中文">繁</button></div><div class="card-footer-actions"></div>');
     const footerActions=languageRow.querySelector('.card-footer-actions');
     const stripModeGroup=document.createElement('div');stripModeGroup.className='strip-mode-options';stripModeGroup.setAttribute('role','group');stripModeGroup.dataset.i18nAria='stripMode';
     setMarkup(stripModeGroup,'<button type="button" class="strip-mode-button" id="strip-mode-full" data-strip-mode-choice="full"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5h2.2M4.8 5h2.2"/><circle cx="11" cy="5" r="1.9"/></svg></button><button type="button" class="strip-mode-button" id="strip-mode-minimal" data-strip-mode-choice="minimal"><svg viewBox="0 0 14 10" aria-hidden="true"><circle cx="4.5" cy="5" r="2.1"/><path d="M8.6 5h3.8"/></svg></button>');

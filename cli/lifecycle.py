@@ -95,8 +95,8 @@ def locked(base):
 def command(node, script, language=None, platform=None, hide_claude=False, show_model=False):
     platform = platform or os.sys.platform
     values = [str(node), str(script)]
-    if language and language not in ('en', 'zh-CN', 'zh-TW'):
-        raise RuntimeError('Language must be en, zh-CN or zh-TW.')
+    if language and language not in ('en', 'zh-CN', 'zh-TW', 'tr'):
+        raise RuntimeError('Language must be en, zh-CN, zh-TW or tr.')
     flags = []
     if language:
         flags.extend(['--language', language])

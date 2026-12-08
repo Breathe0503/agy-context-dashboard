@@ -112,7 +112,7 @@ module.exports = function createHostSettings({
     relaunchState: '',
   };
 
-  const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
+  const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : language?.language === 'tr' ? 'agy paneli' : 'agy dashboard');
   const readLocationPath = () => (typeof win?.location?.pathname === 'string' ? win.location.pathname : '');
 
   function ensureGlobalStyle() {
@@ -590,7 +590,7 @@ module.exports = function createHostSettings({
   function extractBridgeablePreferences(raw, { includeDefaultHostI18n = false } = {}) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const out = {};
-    if (['en', 'zh-CN', 'zh-TW'].includes(raw.language)) out.language = raw.language;
+    if (['en', 'zh-CN', 'zh-TW', 'tr'].includes(raw.language)) out.language = raw.language;
     if (['minimal', 'bolt'].includes(raw.speedStyle)) out.speedStyle = raw.speedStyle;
     if (['both', 'auto', 'compact', 'weekly'].includes(raw.quotaDisplay)) out.quotaDisplay = raw.quotaDisplay;
     if (typeof raw.hostUiLocalization === 'boolean') out.hostUiLocalization = raw.hostUiLocalization;
@@ -1137,6 +1137,10 @@ module.exports = function createHostSettings({
     if (language?.language === 'zh-CN' || language?.language === 'zh-TW') {
       return t('accountsAddedDate', { date: `${d.getMonth() + 1}月${d.getDate()}日` });
     }
+    if (language?.language === 'tr') {
+      const trMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+      return t('accountsAddedDate', { date: `${d.getDate()} ${trMonths[d.getMonth()]}` });
+    }
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return t('accountsAddedDate', { date: `${months[d.getMonth()]} ${d.getDate()}` });
   }
@@ -1148,13 +1152,16 @@ module.exports = function createHostSettings({
     if (diffSec < 60) return t('accountsQuotaJustNow');
     const mins = Math.floor(diffSec / 60);
     if (mins < 60) {
+      if (language?.language === 'tr') return `${mins} dk önce`;
       return language?.language === 'en' ? `${mins}m ago` : `${mins} 分钟前`.replace('分', language?.language === 'zh-TW' ? '分' : '分').replace('钟', language?.language === 'zh-TW' ? '鐘' : '钟');
     }
     const hrs = Math.floor(mins / 60);
     if (hrs < 24) {
+      if (language?.language === 'tr') return `${hrs} sa önce`;
       return language?.language === 'en' ? `${hrs}h ago` : (language?.language === 'zh-TW' ? `${hrs} 小時前` : `${hrs} 小时前`);
     }
     const days = Math.floor(hrs / 24);
+    if (language?.language === 'tr') return `${days} gün önce`;
     return language?.language === 'en' ? `${days}d ago` : `${days} 天前`;
   }
 
@@ -1969,6 +1976,13 @@ module.exports = function createHostSettings({
           active: language?.language === 'en',
           failed: Boolean(preferences?.error),
           onClick: () => void preferences?.choose?.('en'),
+        },
+        {
+          label: 'TR',
+          attrs: { 'data-language-choice': 'tr' },
+          active: language?.language === 'tr',
+          failed: Boolean(preferences?.error),
+          onClick: () => void preferences?.choose?.('tr'),
         },
         {
           label: '简',

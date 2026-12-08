@@ -581,7 +581,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       sourceConversationId: data?.conversationId || null,
       goal: typeof data?.goal === 'string' ? data.goal : '',
       model: typeof data?.model === 'string' ? data.model : '',
-      locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+      locale: ['en', 'zh-CN', 'zh-TW', 'tr'].includes(data?.locale) ? data.locale : 'en',
       useSkill,
     });
   }, 'POST');
@@ -667,7 +667,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
             sourceConversationId: data?.conversationId || null,
             goal: typeof data?.goal === 'string' ? data.goal : '',
             model: typeof data?.model === 'string' ? data.model : '',
-            locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+            locale: ['en', 'zh-CN', 'zh-TW', 'tr'].includes(data?.locale) ? data.locale : 'en',
             useSkill,
           });
           res.end(JSON.stringify(result));

@@ -66,7 +66,7 @@ const BRIDGE_BAR_COLOR_KEYS=['speed','token','quota','context','cacheHit','cache
 const extractBridgeablePreferences=(raw)=>{
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
   const out={};
-  if(['en','zh-CN','zh-TW'].includes(raw.language))out.language=raw.language;
+  if(['en','zh-CN','zh-TW','tr'].includes(raw.language))out.language=raw.language;
   if(['minimal','bolt'].includes(raw.speedStyle))out.speedStyle=raw.speedStyle;
   if(['both','auto','compact','weekly'].includes(raw.quotaDisplay))out.quotaDisplay=raw.quotaDisplay;
   if(typeof raw.hostUiLocalization==='boolean')out.hostUiLocalization=raw.hostUiLocalization;
@@ -3073,7 +3073,7 @@ function render() {
   text('speed-times', speed ? `${language.elapsed(speed.modelSeconds)} / ${language.elapsed(speed.toolSeconds)}` : '—');
   if ($('speed-times')?.parentElement) $('speed-times').parentElement.title = speed ? `${t('modelTime')}: ${language.elapsed(speed.modelSeconds)} · ${t('toolTime')}: ${language.elapsed(speed.toolSeconds)}` : '';
   const ttftP50 = speed?.ttftMedianSeconds ?? speed?.ttftSeconds, ttftLast = speed?.latestTtftSeconds;
-  const ttftUnit = language.language === 'en' ? 's' : ' 秒';
+  const ttftUnit = language.language === 'en' ? 's' : language.language === 'tr' ? ' sn' : ' 秒';
   const ttftLastText = isFiniteRate(ttftLast) ? (ttftLast < 60 ? `${ttftLast >= 10 ? ttftLast.toFixed(1) : ttftLast.toFixed(2)}${ttftUnit}` : language.elapsed(ttftLast)) : '';
   $('ttft').textContent = language.elapsed(ttftP50);
   text('ttft-latest', ttftLastText ? ` / ${ttftLastText}` : '');

@@ -7,7 +7,7 @@ test('all locales have matching translation keys and interpolation parameters',(
   const dictionaries=Function('return ('+create.toString().replace('let language=', 'return dictionary; let language=')+')')()();
   const keys=Object.keys(dictionaries.en).sort();
   const parameters=text=>[...text.matchAll(/\{(\w+)\}/g)].map(x=>x[1]).sort();
-  for(const locale of ['zh-CN','zh-TW']){
+  for(const locale of ['zh-CN','zh-TW','tr']){
     assert.deepEqual(Object.keys(dictionaries[locale]).sort(),keys);
     for(const key of keys)assert.deepEqual(parameters(dictionaries[locale][key]),parameters(dictionaries.en[key]),locale+':'+key);
   }
@@ -129,4 +129,16 @@ test('status messages normalize legacy AG Pulse and Antigrative Dashboard names 
       assert.doesNotMatch(out,/AG Pulse|Antigrative/);
     }
   }
+});
+test('Turkish (tr) provides localized terminology, elapsed units and safe error fallback',()=>{
+  const language=create('tr'),now=Date.parse('2026-10-06T08:00:00Z');
+  assert.equal(language.language,'tr');
+  assert.equal(language.t('cache'),'Önbellek isabeti');
+  assert.equal(language.t('panelSpeed'),'Hız');
+  assert.equal(language.t('panelQuota'),'Kota');
+  assert.equal(language.t('context'),'Bağlam penceresi');
+  assert.equal(language.countdown('2026-10-08T10:00:00Z',now),'2d 2h 0m');
+  assert.equal(language.elapsed(90),'1 dk 30 sn');
+  assert.equal(language.errorMessage('请先打开 Antigravity'),'Bağlanmak için Antigravity\'yi açın.');
+  assert.equal(language.errorMessage('未知错误'),language.t('panelUnavailable'));
 });

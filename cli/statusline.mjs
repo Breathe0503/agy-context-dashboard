@@ -8,7 +8,7 @@ const help = `Antigravity Dashboard for Antigravity CLI (Node.js 20+)
 Reads the official statusLine JSON from stdin. No network or transcript access.
   --preview           Render synthetic data; does not write statistics
   --preview-argon     Render synthetic Gemini, Argon weekly and Claude quotas
-  --language en|zh-CN|zh-TW  Override shared desktop language preference
+  --language en|zh-CN|zh-TW|tr  Override shared desktop language preference
   --width 1..500       Override terminal columns
   --details           Include capacity and current request token counts
   --hide-claude       Hide Claude (3p) quota row
@@ -25,7 +25,7 @@ function options(args) {
     if (['--preview', '--preview-argon', '--details', '--json', '--help', '--no-color', '--hide-claude', '--show-model'].includes(arg)) result[arg.slice(2)] = true;
     else if (arg === '--language') {
       const value = args[++i];
-      if (!['en', 'zh-CN', 'zh-TW'].includes(value)) throw new Error('Invalid option');
+      if (!['en', 'zh-CN', 'zh-TW', 'tr'].includes(value)) throw new Error('Invalid option');
       result.language = value;
     } else if (arg === '--width') {
       const value = Number(args[++i]);

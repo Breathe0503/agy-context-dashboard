@@ -177,7 +177,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   // usage-model-tiers:end
   let dialog=null,backdrop=null,surface=null,shell=document.createElement('div');
   if(!embedded){
-    dialog=document.createElement('dialog');dialog.id='usage-dashboard';dialog.setAttribute('popover','manual');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',language.language==='zh-TW'?'用量統計':language.language==='zh-CN'?'用量统计':'Token usage');
+    dialog=document.createElement('dialog');dialog.id='usage-dashboard';dialog.setAttribute('popover','manual');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',language.language==='zh-TW'?'用量統計':language.language==='zh-CN'?'用量统计':language.language==='tr'?'Token kullanımı':'Token usage');
     dialog.style.cssText='width:min(1040px,calc(100vw - 40px));max-width:none;height:min(840px,calc(100dvh - 40px));max-height:none;box-sizing:border-box;overflow:hidden;visibility:visible;pointer-events:auto;padding:0;border:1px solid var(--pulse-border);border-radius:14px;background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 16px 60px var(--pulse-shadow);';
     shell.style.height='100%';dialog.append(shell);root.append(dialog);
     backdrop=document.createElement('style');backdrop.textContent='#usage-dashboard{position:fixed;inset:0;margin:auto}#usage-dashboard::backdrop{background:rgba(0,0,0,.48);pointer-events:auto}:host([data-pulse-theme="light"]) #usage-dashboard::backdrop{background:rgba(15,23,42,.2)}';root.append(backdrop);
@@ -327,19 +327,19 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       scopeAnimations.push(el.animate([{opacity:.45,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(0.23,1,0.32,1)'}));
     }
   }
-  const zh=()=>language.language==='zh-CN'||language.language==='zh-TW',tw=()=>language.language==='zh-TW',w=(cn,en,twText)=>(tw()&&twText!==undefined)?twText:(zh()?cn:en);
+  const zh=()=>language.language==='zh-CN'||language.language==='zh-TW',tw=()=>language.language==='zh-TW',tr=()=>language.language==='tr',w=(cn,en,twText,trText)=>(tr()&&trText!==undefined)?trText:(tw()&&twText!==undefined)?twText:(zh()?cn:en);
   let guideSaving=false,guideError=false,guideSignature=null;
   const replayGuide=window.__agPulseUsageGuidePreview===true;
   function renderGuide(){
     const signature=language.language+'|'+themeSignature();
     if(replayGuide&&signature!==guideSignature){guideDismissed=false;guideError=false;}
     guideSignature=signature;intro.hidden=guideDismissed;
-    text('usage-intro-title',w('先了解你的用量统计','About your token usage','先了解您的用量統計'));
-    text('usage-intro-history',w('自动汇总本机 Antigravity 可读取的本地历史对话，再持续记录新请求（默认统计本机全部流经流量，也可切换查看当前账号）；已删除或缺失的历史可能无法补齐。','Available local conversations are imported automatically and new requests are recorded continuously (defaulting to all local Antigravity traffic, with an option to filter by the current account). Deleted or missing history may leave gaps.','自動彙總本機 Antigravity 可讀取的本機歷史對話，並持續記錄新請求（預設統計本機全部流經流量，亦可切換檢視目前帳號）；已刪除或缺失的記錄可能無法補齊。'));
-    text('usage-intro-scope',w('统计仅代表本机已记录的 Token 用量，不是账户账单；天、周、月均按 UTC+8 划分。','Totals cover usage recorded on this device, not account billing. Days, weeks and months use UTC+8.','統計僅代表本機已記錄的 Token 用量，非帳號帳單；日、週、月均按 UTC+8 劃分。'));
-    text('usage-intro-storage',w('只在本地保存时间、模型和用量，不保存对话正文。删除对话不会扣除已记录的用量。','Only times, models and usage counters are saved locally, never conversation text. Deleting a chat does not subtract usage already recorded.','僅於本機儲存時間、模型與用量，不儲存對話內文。刪除對話不會扣減已記錄的用量。'));
-    text('usage-intro-done',guideSaving?w('保存中…','Saving…','儲存中…'):w('知道了','Got it','我知道了'));
-    text('usage-intro-error',guideError?w('未能保存，请再试一次。','Could not save. Please try again.','未能儲存，請再試一次。'):'' );
+    text('usage-intro-title',w('先了解你的用量统计','About your token usage','先了解您的用量統計','Token kullanımınız hakkında'));
+    text('usage-intro-history',w('自动汇总本机 Antigravity 可读取的本地历史对话，再持续记录新请求（默认统计本机全部流经流量，也可切换查看当前账号）；已删除或缺失的历史可能无法补齐。','Available local conversations are imported automatically and new requests are recorded continuously (defaulting to all local Antigravity traffic, with an option to filter by the current account). Deleted or missing history may leave gaps.','自動彙總本機 Antigravity 可讀取的本機歷史對話，並持續記錄新請求（預設統計本機全部流經流量，亦可切換檢視目前帳號）；已刪除或缺失的記錄可能無法補齊。','Mevcut yerel sohbetler otomatik olarak içe aktarılır ve yeni istekler sürekli kaydedilir (varsayılan olarak tüm yerel Antigravity trafiği sayılır, mevcut hesaba göre filtrelenebilir). Silinen veya eksik geçmişte boşluklar olabilir.'));
+    text('usage-intro-scope',w('统计仅代表本机已记录的 Token 用量，不是账户账单；天、周、月均按 UTC+8 划分。','Totals cover usage recorded on this device, not account billing. Days, weeks and months use UTC+8.','統計僅代表本機已記錄的 Token 用量，非帳號帳單；日、週、月均按 UTC+8 劃分。','Toplamlar yalnızca bu cihazda kaydedilen token kullanımını kapsar, hesap faturasını değil. Gün, hafta ve aylar UTC+8 kullanır.'));
+    text('usage-intro-storage',w('只在本地保存时间、模型和用量，不保存对话正文。删除对话不会扣除已记录的用量。','Only times, models and usage counters are saved locally, never conversation text. Deleting a chat does not subtract usage already recorded.','僅於本機儲存時間、模型與用量，不儲存對話內文。刪除對話不會扣減已記錄的用量。','Yerel olarak yalnızca zamanlar, modeller ve kullanım sayaçları saklanır; sohbet metni asla saklanmaz. Bir sohbeti silmek kaydedilmiş kullanımı düşürmez.'));
+    text('usage-intro-done',guideSaving?w('保存中…','Saving…','儲存中…','Kaydediliyor…'):w('知道了','Got it','我知道了','Anladım'));
+    text('usage-intro-error',guideError?w('未能保存，请再试一次。','Could not save. Please try again.','未能儲存，請再試一次。','Kaydedilemedi. Lütfen tekrar deneyin.'):'' );
     $('usage-intro-done').disabled=guideSaving;$('usage-intro-done').setAttribute('aria-busy',String(guideSaving));
   }
   function dismissGuide(){
@@ -558,12 +558,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     clearTimeout(tipHideTimer);tipHideTimer=null;
     if(!$('tip').hidden&&tipTarget===target&&tipModel===activeModel)return;tipTarget=target;tipModel=activeModel;
     highlightModel(activeModel);
-    const tip=$('tip');tip.replaceChildren(node('div','tip-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to),node('strong','',full(bucket.total)+' Token'),node('div','muted',w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`)));
+    const tip=$('tip');tip.replaceChildren(node('div','tip-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to),node('strong','',full(bucket.total)+' Token'),node('div','muted',w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`,`${bucket.requests} istek`)));
     const sorted=Object.entries(bucket.models).sort((a,b)=>b[1].total-a[1].total);
     const {visible,restCount,restTotal}=usageChartHelpers.summarizeTooltipModels(sorted,activeModel,6);
     for(const [model,r]of visible){
       const row=node('div','tip-model'+(activeModel?(activeModel===model?' active':' dimmed'):'')),label=node('span',''),dot=node('i','dot'),amount=node('span','',compact(r.total));dot.style.setProperty('--model-color',color(model));label.append(dot,document.createTextNode(modelName(model)));amount.append(node('span','model-share',bucket.total?(r.total/bucket.total*100).toFixed(1)+'%':'0%'));row.append(label,amount);tip.append(row);
-      const tiers=tierEntries(r,w('标准','Standard','標準'));
+      const tiers=tierEntries(r,w('标准','Standard','標準','Standart'));
       if(tiers.length>1&&(activeModel?activeModel===model:sorted.length<=3)){
         const tierLine=tiers.map(([tier,tr])=>`${tier} ${compact(tr.total)}`).join(' · ');
         tip.append(node('div','tip-tiers',tierLine));
@@ -572,7 +572,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(restCount>0){
       const other=node('div','tip-other'),otherAmount=node('span','',compact(restTotal));
       otherAmount.append(node('span','model-share',bucket.total?(restTotal/bucket.total*100).toFixed(1)+'%':'0%'));
-      other.append(node('span','',w(`其余 ${restCount} 个模型`,`Other ${restCount} models`,`其餘 ${restCount} 個模型`)),otherAmount);
+      other.append(node('span','',w(`其余 ${restCount} 个模型`,`Other ${restCount} models`,`其餘 ${restCount} 個模型`,`Diğer ${restCount} model`)),otherAmount);
       tip.append(other);
     }
     const rect=target.getBoundingClientRect(),bounds=visibleBounds();
@@ -620,7 +620,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     accountKey=d?.accountKey||null;
     return todayStr;
   };
-  function showSelection(){const tStr=safeToday(value),bucket=selected||totals(tStr,tStr);text('selection-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to);text('selection-value',full(bucket.total)+' Token · '+w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`));}
+  function showSelection(){const tStr=safeToday(value),bucket=selected||totals(tStr,tStr);text('selection-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to);text('selection-value',full(bucket.total)+' Token · '+w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`,`${bucket.requests} istek`));}
   let renderedHeatCols=0;
   const embeddedHeatWindow=()=>{
     const wrap=view.querySelector('.heat-wrap'),wrapW=wrap?.clientWidth||0,baseW=wrapW>=80?wrapW-24:Math.max(180,(surface.clientWidth||380)-50);
@@ -679,8 +679,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       }
       for(let i=0;i<7;i++)$('weekdays').append(node('span','',i%2===0?(zh()?['一','','三','','五','','日'][i]:['M','','W','','F','','S'][i]):''));
     }
-    text('heat-sub',heatMode==='day'?(embedded?w(`每格代表一天 · 近 ${weeks} 周`,`Each square is one day · last ${weeks}w`,`每格代表一天 · 近 ${weeks} 週`):w('每格代表一天','Each square is one day','每格代表一天')):(embedded?w(`每格代表一周 · 近 ${weeks} 周`,`Each square is one week · last ${weeks}w`,`每格代表一週 · 近 ${weeks} 週`):w('每格代表一周 · 周一开始','Each square is one week · starts Monday','每格代表一週 · 週一開始')));
-    const annual=totals(yearStart,end);text('heat-summary',w(`${year} 年 · ${full(annual.total)} Token`,`${year} · ${full(annual.total)} tokens`,`${year} 年 · ${full(annual.total)} Token`));
+    text('heat-sub',heatMode==='day'?(embedded?w(`每格代表一天 · 近 ${weeks} 周`,`Each square is one day · last ${weeks}w`,`每格代表一天 · 近 ${weeks} 週`,`Her kare bir gün · son ${weeks} hf`):w('每格代表一天','Each square is one day','每格代表一天','Her kare bir gün')):(embedded?w(`每格代表一周 · 近 ${weeks} 周`,`Each square is one week · last ${weeks}w`,`每格代表一週 · 近 ${weeks} 週`,`Her kare bir hafta · son ${weeks} hf`):w('每格代表一周 · 周一开始','Each square is one week · starts Monday','每格代表一週 · 週一開始','Her kare bir hafta · Pazartesi başlar')));
+    const annual=totals(yearStart,end);text('heat-summary',w(`${year} 年 · ${full(annual.total)} Token`,`${year} · ${full(annual.total)} tokens`,`${year} 年 · ${full(annual.total)} Token`,`${year} · ${full(annual.total)} token`));
     for(const b of view.querySelectorAll('[data-heat]'))b.setAttribute('aria-pressed',String(b.dataset.heat===heatMode));showSelection();
     if(pendingScrollHeat){pendingScrollHeat=false;const wrap=view.querySelector('.heat-wrap');const align=()=>{if(!disposed&&wrap&&wrap.scrollWidth>wrap.clientWidth)wrap.scrollLeft=Math.max(0,wrap.scrollWidth-wrap.clientWidth);};align();requestAnimationFrame(align);}
   }
@@ -709,7 +709,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     rangePreset=next;customAnchor=null;closeRange();renderChart();
   };
   const syncRangePicker=()=>{
-    const options=[['default',w('默认窗口','Default window','預設視窗')],['7d',w('近 7 天','Last 7 days','近 7 天')],['30d',w('近 30 天','Last 30 days','近 30 天')],['90d',w('近 90 天','Last 90 days','近 90 天')],['thisMonth',w('本月','This month','本月')],['lastMonth',w('上月','Last month','上月')],['custom',w('自定义','Custom','自訂')]];
+    const options=[['default',w('默认窗口','Default window','預設視窗','Varsayılan pencere')],['7d',w('近 7 天','Last 7 days','近 7 天','Son 7 gün')],['30d',w('近 30 天','Last 30 days','近 30 天','Son 30 gün')],['90d',w('近 90 天','Last 90 days','近 90 天','Son 90 gün')],['thisMonth',w('本月','This month','本月','Bu ay')],['lastMonth',w('上月','Last month','上月','Geçen ay')],['custom',w('自定义','Custom','自訂','Özel')]];
     const trigger=$('range-preset'),menu=$('range-menu');
     if(menu.children.length!==options.length){
       menu.replaceChildren(...options.map(([v,l])=>{
@@ -730,19 +730,19 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     });
     text('range-preset-label',activeLabel);
     if(trigger.dataset.value!==rangePreset)trigger.dataset.value=rangePreset;
-    trigger.setAttribute('aria-label',w('时间范围','Date range','時間範圍')+' · '+activeLabel);
-    menu.setAttribute('aria-label',w('时间范围','Date range','時間範圍'));
-    $('range-from').setAttribute('aria-label',w('开始日期','Start date','開始日期'));
-    $('range-to').setAttribute('aria-label',w('结束日期','End date','結束日期'));
+    trigger.setAttribute('aria-label',w('时间范围','Date range','時間範圍','Tarih aralığı')+' · '+activeLabel);
+    menu.setAttribute('aria-label',w('时间范围','Date range','時間範圍','Tarih aralığı'));
+    $('range-from').setAttribute('aria-label',w('开始日期','Start date','開始日期','Başlangıç tarihi'));
+    $('range-to').setAttribute('aria-label',w('结束日期','End date','結束日期','Bitiş tarihi'));
     $('range-from').hidden=rangePreset!=='custom';$('range-to').hidden=rangePreset!=='custom';
     if($('range-from').value!==customFrom)$('range-from').value=customFrom;
     if($('range-to').value!==customTo)$('range-to').value=customTo;
     const tierBtn=$('tier-merge-toggle');
     if(tierBtn){
-      const lbl=w('合并档位','Merge tiers','合併檔位');
+      const lbl=w('合并档位','Merge tiers','合併檔位','Kademeleri birleştir');
       if(tierBtn.textContent!==lbl)tierBtn.textContent=lbl;
       tierBtn.setAttribute('aria-pressed',String(mergeTiers));
-      tierBtn.title=mergeTiers?w('当前按基础模型合并思考档位，点击展开各档位','Thinking tiers are merged by base model; click to split by tier','目前依基礎模型合併思考檔位，點擊展開各檔位'):w('当前按思考档位分别统计，点击合并同模型档位','Showing each thinking tier separately; click to merge by base model','目前依思考檔位分別統計，點擊合併同模型檔位');
+      tierBtn.title=mergeTiers?w('当前按基础模型合并思考档位，点击展开各档位','Thinking tiers are merged by base model; click to split by tier','目前依基礎模型合併思考檔位，點擊展開各檔位','Düşünme kademeleri temel modele göre birleştirildi; ayırmak için tıklayın'):w('当前按思考档位分别统计，点击合并同模型档位','Showing each thinking tier separately; click to merge by base model','目前依思考檔位分別統計，點擊合併同模型檔位','Her düşünme kademesi ayrı gösteriliyor; birleştirmek için tıklayın');
     }
   };
   function renderChart(){
@@ -768,7 +768,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(!buckets.length){
       lastRenderedRange=null;
       $('legend').replaceChildren();
-      $('axis').replaceChildren();$('plot').replaceChildren();$('plot').append(node('div','chart-empty',w('所选区间无效或暂无用量','Invalid or empty date range','所選區間無效或無用量')));
+      $('axis').replaceChildren();$('plot').replaceChildren();$('plot').append(node('div','chart-empty',w('所选区间无效或暂无用量','Invalid or empty date range','所選區間無效或無用量','Geçersiz veya boş tarih aralığı')));
       if($('legend-toggle'))$('legend-toggle').hidden=true;
       if($('curve-heat-hint'))$('curve-heat-hint').hidden=true;
       if($('ratio-strip'))$('ratio-strip').hidden=true;
@@ -783,7 +783,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(heatHint){
       const showHint=chartMode==='curve'&&spanDays>90;
       heatHint.hidden=!showHint;
-      if(showHint)patchText(heatHint,w('跨度 >90 天 · 切日历热力图','>90d span · Calendar heatmap','跨度 >90 天 · 切日曆熱力圖'));
+      if(showHint)patchText(heatHint,w('跨度 >90 天 · 切日历热力图','>90d span · Calendar heatmap','跨度 >90 天 · 切日曆熱力圖','>90g aralık · Takvim ısı haritası'));
     }
     const periodAll=totals(buckets[0].from,buckets.at(-1).to,false);
     const periodModels=value.models.filter(m=>(periodAll.models[m]?.total||0)>0||disabledModels.has(m)).sort((a,b)=>(periodAll.models[b]?.total||0)-(periodAll.models[a]?.total||0)||modelName(a).localeCompare(modelName(b)));
@@ -809,7 +809,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     }else overflowCount=Math.max(0,periodModels.length-(embedded?6:8));
     const canFoldLegend=overflowCount>0;
     $('legend').classList.toggle('is-folded',canFoldLegend&&!legendExpanded);
-    if(toggleBtn){if(canFoldLegend){toggleBtn.hidden=false;toggleBtn.setAttribute('aria-expanded',String(legendExpanded));toggleBtn.textContent=legendExpanded?w('收起图例','Show less','收起圖例'):w(`展开全部 (+${overflowCount})`,`+${overflowCount} more`,`展開全部 (+${overflowCount})`);}else toggleBtn.hidden=true;}
+    if(toggleBtn){if(canFoldLegend){toggleBtn.hidden=false;toggleBtn.setAttribute('aria-expanded',String(legendExpanded));toggleBtn.textContent=legendExpanded?w('收起图例','Show less','收起圖例','Daha az göster'):w(`展开全部 (+${overflowCount})`,`+${overflowCount} more`,`展開全部 (+${overflowCount})`,`+${overflowCount} daha`);}else toggleBtn.hidden=true;}
     const max=Math.max(1,...buckets.map(b=>b.total)),ceiling=max>1?Math.ceil(max/(10**Math.floor(Math.log10(max))))*10**Math.floor(Math.log10(max)):1;
     patchKeyed($('axis'),[0,1,2,3,4],i=>i,()=>node('span',''),(label,i)=>{
       patchText(label,compact(ceiling*i/4));
@@ -883,8 +883,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       bindBucket(button,bucket);$('plot').append(button);
     }
     }
-    if(!buckets.some(b=>b.total))$('plot').append(node('div','chart-empty',w('所选时段暂无用量记录','No usage recorded in this period','所選時段尚無用量記錄')));
-    const headLabels=[w('模型','Model','模型'),w('总 Token','Total tokens','總 Token'),w('未缓存输入','Uncached input','未快取輸入'),w('缓存读取','Cache read','快取讀取'),w('缓存命中率','Cache hit','快取命中率'),w('缓存写入','Cache write','快取寫入'),w('输出','Output','輸出')];
+    if(!buckets.some(b=>b.total))$('plot').append(node('div','chart-empty',w('所选时段暂无用量记录','No usage recorded in this period','所選時段尚無用量記錄','Bu dönemde kayıtlı kullanım yok')));
+    const headLabels=[w('模型','Model','模型','Model'),w('总 Token','Total tokens','總 Token','Toplam token'),w('未缓存输入','Uncached input','未快取輸入','Önbelleksiz giriş'),w('缓存读取','Cache read','快取讀取','Önbellek okuma'),w('缓存命中率','Cache hit','快取命中率','Önbellek isabeti'),w('缓存写入','Cache write','快取寫入','Önbellek yazma'),w('输出','Output','輸出','Çıkış')];
     patchKeyed($('table-head'),headLabels,(_,i)=>i,()=>node('th',''),(th,label)=>patchText(th,label));
     const rangeTotals=totals(buckets[0].from,buckets.at(-1).to,true);
     const rangeUncached=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.uncached||0),0);
@@ -892,12 +892,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const rangeWrite=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.cacheWrite||0),0);
     const rangeOutput=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.output||0),0);
     const rangeInput=rangeUncached+rangeRead+rangeWrite;
-    const rangeHit=rangeInput>0?` · ${w('缓存命中','Cache hit','快取命中')} ${(rangeRead/rangeInput*100).toFixed(1)}%`:'';
+    const rangeHit=rangeInput>0?` · ${w('缓存命中','Cache hit','快取命中','Önbellek isabeti')} ${(rangeRead/rangeInput*100).toFixed(1)}%`:'';
     if(!chartSummary.firstChild||chartSummary.childNodes.length!==2){
       chartSummary.replaceChildren(node('strong',''),document.createTextNode(''));
     }
     patchText(chartSummary.firstChild,compact(rangeTotals.total)+' Token');
-    patchText(chartSummary.lastChild,' · '+w(`${full(rangeTotals.requests)} 次请求`,`${full(rangeTotals.requests)} requests`,`${full(rangeTotals.requests)} 次請求`)+rangeHit);
+    patchText(chartSummary.lastChild,' · '+w(`${full(rangeTotals.requests)} 次请求`,`${full(rangeTotals.requests)} requests`,`${full(rangeTotals.requests)} 次請求`,`${full(rangeTotals.requests)} istek`)+rangeHit);
     const ratioStrip=$('ratio-strip');
     if(ratioStrip){
       const ratioTotal=rangeUncached+rangeRead+rangeOutput;
@@ -907,9 +907,9 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
         $('ratio-seg-cache').style.width=`${(rangeRead/ratioTotal*100).toFixed(2)}%`;
         $('ratio-seg-output').style.width=`${(rangeOutput/ratioTotal*100).toFixed(2)}%`;
         const ratioItems=[
-          ['uncached','ratio-seg-uncached',w('新输入','New input','新輸入'),rangeUncached],
-          ['cache','ratio-seg-cache',w('缓存读取','Cache read','快取讀取'),rangeRead],
-          ['output','ratio-seg-output',w('输出','Output','輸出'),rangeOutput],
+          ['uncached','ratio-seg-uncached',w('新输入','New input','新輸入','Yeni giriş'),rangeUncached],
+          ['cache','ratio-seg-cache',w('缓存读取','Cache read','快取讀取','Önbellek okuma'),rangeRead],
+          ['output','ratio-seg-output',w('输出','Output','輸出','Çıkış'),rangeOutput],
         ];
         patchKeyed($('ratio-meta'),ratioItems,it=>it[0],it=>{
           const wrap=node('span','ratio-item'),dot=node('i','ratio-dot '+it[1]),lbl=document.createElement('span'),val=document.createElement('strong');
@@ -943,8 +943,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const tableToolbar=$('table-toolbar');
     if(tableToolbar){
       tableToolbar.hidden=modelEntries.length<2;
-      patchText($('table-sort-label'),w('排序','Sort by','排序'));
-      const sortLabels={total:w('总 Token','Tokens','總 Token'),hit:w('缓存命中','Cache hit','快取命中'),output:w('输出','Output','輸出'),requests:w('请求数','Calls','請求數')};
+      patchText($('table-sort-label'),w('排序','Sort by','排序','Sırala'));
+      const sortLabels={total:w('总 Token','Tokens','總 Token','Token'),hit:w('缓存命中','Cache hit','快取命中','Önbellek isabeti'),output:w('输出','Output','輸出','Çıkış'),requests:w('请求数','Calls','請求數','Çağrılar')};
       for(const b of $('table-sort-seg').querySelectorAll('button')){
         patchText(b,sortLabels[b.dataset.tableSort]||'');
         patchAttr(b,'aria-pressed',String(b.dataset.tableSort===tableSort));
@@ -984,7 +984,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     });
     for(const b of view.querySelectorAll('[data-period]'))b.setAttribute('aria-pressed',String(b.dataset.period===period));
     for(const b of view.querySelectorAll('[data-chart-mode]')){
-      patchText(b,b.dataset.chartMode==='bars'?w('柱状','Bars','柱狀'):w('曲线','Curve','曲線'));
+      patchText(b,b.dataset.chartMode==='bars'?w('柱状','Bars','柱狀','Çubuk'):w('曲线','Curve','曲線','Eğri'));
       patchAttr(b,'aria-pressed',String(b.dataset.chartMode===chartMode));
     }
     syncTableOverflow();
@@ -995,18 +995,18 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(!value){
       closeYear(false);closeRange(false);hideTip();$('overview').hidden=true;$('details').hidden=true;$('usage-waiting').hidden=false;
       const sc=$('scope-controls');if(sc)sc.hidden=typeof onScope!=='function';
-    text('usage-waiting',w('正在重新连接统计…','Reconnecting usage…','正在重新連線統計資料…'));text('subtitle',w('正在重新连接本机统计','Reconnecting local usage','正在重新連線本機統計'));text('coverage','');text('timezone','');$('alert').hidden=true;
+    text('usage-waiting',w('正在重新连接统计…','Reconnecting usage…','正在重新連線統計資料…','Kullanım verileri yeniden bağlanıyor…'));text('subtitle',w('正在重新连接本机统计','Reconnecting local usage','正在重新連線本機統計','Yerel kullanım yeniden bağlanıyor'));text('coverage','');text('timezone','');$('alert').hidden=true;
       for(const metric of $('totals').children){metric.title='';metric.querySelector('.value')?.replaceChildren(node('span','','—'));}
       return;
     }
     $('usage-waiting').hidden=true;
     syncPalette();
     const activeScope=pendingScope||(value.scope==='local'?'local':'account');
-    text('title',w('用量统计','Token usage','用量統計'));dialog?.setAttribute('aria-label',w('用量统计','Token usage','用量統計'));text('subtitle',activeScope==='local'?w(`本机 ${hostLabel} · 全部流经统计`,`Local ${hostLabel} · all local`,`本機 ${hostLabel} · 本機全部`):w(`本机 ${hostLabel} · 当前账号`,`Local ${hostLabel} · current account`,`本機 ${hostLabel} · 目前帳號`));
+    text('title',w('用量统计','Token usage','用量統計','Token kullanımı'));dialog?.setAttribute('aria-label',w('用量统计','Token usage','用量統計','Token kullanımı'));text('subtitle',activeScope==='local'?w(`本机 ${hostLabel} · 全部流经统计`,`Local ${hostLabel} · all local`,`本機 ${hostLabel} · 本機全部`,`Yerel ${hostLabel} · tüm yerel`):w(`本机 ${hostLabel} · 当前账号`,`Local ${hostLabel} · current account`,`本機 ${hostLabel} · 目前帳號`,`Yerel ${hostLabel} · mevcut hesap`));
     const scopeControls=$('scope-controls');if(scopeControls){
       const hideControls=typeof onScope!=='function';
       if(scopeControls.hidden!==hideControls)scopeControls.hidden=hideControls;
-      const scopeLabel=w('统计范围','Usage scope','統計範圍');
+      const scopeLabel=w('统计范围','Usage scope','統計範圍','Kullanım kapsamı');
       if(scopeControls.getAttribute('aria-label')!==scopeLabel)scopeControls.setAttribute('aria-label',scopeLabel);
       if(scopeControls.dataset.activeScope!==activeScope)scopeControls.dataset.activeScope=activeScope;
       for(const b of scopeControls.querySelectorAll('button')){
@@ -1016,23 +1016,23 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       }
     }
     if(value.scope==='account'&&value.accountAvailable===false&&!scopeLoading){
-      text('overview-tab',w('概览','Overview','概覽'));text('details-tab',w('详情','Details','詳細資料'));
+      text('overview-tab',w('概览','Overview','概覽','Genel bakış'));text('details-tab',w('详情','Details','詳細資料','Ayrıntılar'));
       closeYear(false);closeRange(false);hideTip();$('overview').hidden=true;$('details').hidden=true;$('usage-waiting').hidden=false;
-      text('usage-waiting',w('当前未检测到登录账号，可切换到「本机全部」查看统计，或在 Antigravity 登录后重试。','No signed-in account detected. Switch to All local or sign in to view account usage.','目前未偵測到登入帳號，可切換至「本機全部」檢視統計，或於 Antigravity 登入後重試。'));
-      languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量')],['close',w('关闭','Close','關閉')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}
+      text('usage-waiting',w('当前未检测到登录账号，可切换到「本机全部」查看统计，或在 Antigravity 登录后重试。','No signed-in account detected. Switch to All local or sign in to view account usage.','目前未偵測到登入帳號，可切換至「本機全部」檢視統計，或於 Antigravity 登入後重試。','Oturum açılmış hesap algılanmadı. Hesap kullanımını görmek için Tüm yerel\'e geçin veya oturum açın.'));
+      languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量','Kullanımı yenile')],['close',w('关闭','Close','關閉','Kapat')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}
       for(const metric of $('totals').children){metric.title='';metric.querySelector('.value')?.replaceChildren(node('span','','—'));}
       text('coverage','');text('timezone','');$('alert').hidden=true;return;
     }
-    text('overview-tab',w('活动概览','Activity','活動總覽'));text('details-tab',w('用量详情','Usage details','用量詳細資料'));text('activity-title',w('Token 活动','Token activity','Token 活動'));text('detail-title',w('按模型统计','Usage by model','依模型統計'));
-    languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量')],['close',w('关闭','Close','關閉')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}text('less',w('少','Less','少'));text('more',w('多','More','多'));text('selection-details',w('查看明细','View breakdown','檢視明細'));
-    for(const b of view.querySelectorAll('[data-heat]'))b.textContent=b.dataset.heat==='day'?w('每天','Daily','每日'):w('每周','Weekly','每週');
-    for(const b of view.querySelectorAll('[data-period]'))b.textContent=({day:w('天','Day','日'),week:w('周','Week','週'),month:w('月','Month','月')})[b.dataset.period];
+    text('overview-tab',w('活动概览','Activity','活動總覽','Etkinlik'));text('details-tab',w('用量详情','Usage details','用量詳細資料','Kullanım ayrıntıları'));text('activity-title',w('Token 活动','Token activity','Token 活動','Token etkinliği'));text('detail-title',w('按模型统计','Usage by model','依模型統計','Modele göre kullanım'));
+    languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量','Kullanımı yenile')],['close',w('关闭','Close','關閉','Kapat')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}text('less',w('少','Less','少','Az'));text('more',w('多','More','多','Çok'));text('selection-details',w('查看明细','View breakdown','檢視明細','Dağılımı gör'));
+    for(const b of view.querySelectorAll('[data-heat]'))b.textContent=b.dataset.heat==='day'?w('每天','Daily','每日','Günlük'):w('每周','Weekly','每週','Haftalık');
+    for(const b of view.querySelectorAll('[data-period]'))b.textContent=({day:w('天','Day','日','Gün'),week:w('周','Week','週','Hafta'),month:w('月','Month','月','Ay')})[b.dataset.period];
     $('overview-tab').setAttribute('aria-selected',String(tab==='overview'));$('details-tab').setAttribute('aria-selected',String(tab==='details'));$('overview').hidden=tab!=='overview';$('details').hidden=tab!=='details';
     patchKeyed($('totals'),[
-      ['today',w('今日用量','Today','今日用量'),value.todayTokens],
-      ['week',w('本周用量','This week','本週用量'),value.weekTokens],
-      ['month',w('本月用量','This month','本月用量'),value.monthTokens],
-      ['all',w('累计用量','All time','累積用量'),value.totalTokens],
+      ['today',w('今日用量','Today','今日用量','Bugün'),value.todayTokens],
+      ['week',w('本周用量','This week','本週用量','Bu hafta'),value.weekTokens],
+      ['month',w('本月用量','This month','本月用量','Bu ay'),value.monthTokens],
+      ['all',w('累计用量','All time','累積用量','Tüm zamanlar'),value.totalTokens],
     ],it=>it[0],()=>{
       const metric=node('div','metric'),lbl=node('label',''),val=node('div','value'),num=document.createElement('span'),unit=node('span','unit','Token');
       val.append(num,unit);metric.append(lbl,val);return metric;
@@ -1053,12 +1053,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
         option.addEventListener('click',()=>{year=String(y);pendingScrollHeat=embedded;syncYear();closeYear();renderHeat();});return option;}));$('year').dataset.years=years.join(',');
     }
     syncYear();
-    text('coverage',w(`已记录 ${full(value.requests)} 次请求${value.firstDate?' · 始于 '+value.firstDate:''}`,`${full(value.requests)} requests recorded${value.firstDate?' · since '+value.firstDate:''}`,`已記錄 ${full(value.requests)} 次請求${value.firstDate?' · 起始於 '+value.firstDate:''}`));
-    text('timezone',value.timeZone+' · '+(value.syncing||value.retryingConversations>0?w('正在同步历史…','Syncing history…','正在同步歷程記錄…'):w('本地统计','Local usage','本機統計')));
-    const alerts=[];if(value.unknownRequests)alerts.push(w(`${value.unknownRequests} 次请求日期未知，共 ${compact(value.unknownTokens)} Token`,`${value.unknownRequests} undated requests · ${compact(value.unknownTokens)} tokens`,`${value.unknownRequests} 次請求日期未知，共 ${compact(value.unknownTokens)} Token`));
+    text('coverage',w(`已记录 ${full(value.requests)} 次请求${value.firstDate?' · 始于 '+value.firstDate:''}`,`${full(value.requests)} requests recorded${value.firstDate?' · since '+value.firstDate:''}`,`已記錄 ${full(value.requests)} 次請求${value.firstDate?' · 起始於 '+value.firstDate:''}`,`${full(value.requests)} istek kaydedildi${value.firstDate?' · başlangıç '+value.firstDate:''}`));
+    text('timezone',value.timeZone+' · '+(value.syncing||value.retryingConversations>0?w('正在同步历史…','Syncing history…','正在同步歷程記錄…','Geçmiş eşitleniyor…'):w('本地统计','Local usage','本機統計','Yerel kullanım')));
+    const alerts=[];if(value.unknownRequests)alerts.push(w(`${value.unknownRequests} 次请求日期未知，共 ${compact(value.unknownTokens)} Token`,`${value.unknownRequests} undated requests · ${compact(value.unknownTokens)} tokens`,`${value.unknownRequests} 次請求日期未知，共 ${compact(value.unknownTokens)} Token`,`${value.unknownRequests} tarihsiz istek · ${compact(value.unknownTokens)} token`));
     const confirmedMissing=value.confirmedMissingConversations??(value.syncing?0:value.missingConversations);
-    if(value.unreadableFiles||confirmedMissing>0&&!value.syncing||value.persistenceError)alerts.push(w('部分记录暂不可读取，用量可能不完整','Some records are unavailable; usage may be incomplete','部分記錄暫無法讀取，用量可能不完整'));
-    if(value.partialRequests>0)alerts.push(w(`${full(value.partialRequests)} 次请求缺少部分 Token 字段`,`${full(value.partialRequests)} requests missing a token field`,`${full(value.partialRequests)} 次請求缺少部分 Token 欄位`));
+    if(value.unreadableFiles||confirmedMissing>0&&!value.syncing||value.persistenceError)alerts.push(w('部分记录暂不可读取，用量可能不完整','Some records are unavailable; usage may be incomplete','部分記錄暫無法讀取，用量可能不完整','Bazı kayıtlar kullanılamıyor; kullanım eksik olabilir'));
+    if(value.partialRequests>0)alerts.push(w(`${full(value.partialRequests)} 次请求缺少部分 Token 字段`,`${full(value.partialRequests)} requests missing a token field`,`${full(value.partialRequests)} 次請求缺少部分 Token 欄位`,`${full(value.partialRequests)} istekte bir token alanı eksik`));
     $('alert').hidden=!alerts.length;text('alert',alerts.join(' · '));
     if(tab==='overview')renderHeat();else renderChart();
   }

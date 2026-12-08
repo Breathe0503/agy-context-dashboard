@@ -384,7 +384,7 @@ export class RuntimeUi {
         const cid = typeof payload.conversationId === 'string' && GUID.test(payload.conversationId) ? payload.conversationId : null;
         const goal = typeof payload.goal === 'string' ? payload.goal.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 320) : '';
         const model = typeof payload.model === 'string' ? payload.model.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 120) : '';
-        const locale = ['en', 'zh-CN', 'zh-TW'].includes(payload.locale) ? payload.locale : 'en';
+        const locale = ['en', 'zh-CN', 'zh-TW', 'tr'].includes(payload.locale) ? payload.locale : 'en';
         let ideHubPort;
         if (connection.ideWebview && connection.origin) {
           try { const hp = Number(new URL(connection.origin).port); if (Number.isInteger(hp) && hp >= 1 && hp <= 65535) ideHubPort = hp; } catch {}

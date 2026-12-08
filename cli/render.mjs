@@ -34,6 +34,9 @@ const labels = {
   'zh-TW': { context: '上下文', shortContext: '上下文', cache: '快取', read: '讀取', capacity: '容量', created: '快取寫入', input: '輸入', output: '輸出',
     left: '剩餘', reset: '重設', quota: '配額', week: '週', disabled: '無法使用', unknown: '未知', idle: '就緒', thinking: '思考中',
     working: '生成中', tool_use: '工具', initializing: '啟動中', subagents: '子代理' },
+  tr: { context: 'Bağlam', shortContext: 'Bğl', cache: 'Önbellek', read: 'okunan', capacity: 'Kapasite', created: 'Önbellek yazma', input: 'Giriş', output: 'Çıkış',
+    left: 'kalan', reset: 'sıfırlama', quota: 'Kota', week: 'hafta', disabled: 'Kullanılamıyor', unknown: 'Bilinmiyor', idle: 'Hazır', thinking: 'Düşünüyor',
+    working: 'Üretiyor', tool_use: 'Araç', initializing: 'Başlatılıyor', subagents: 'Alt ajanlar' },
 };
 
 export function render(metrics, { language = 'en', width = metrics.width, color = true, details = false, lightBackground = false, now = Date.now(), hideClaude = false, showModel = false } = {}) {
