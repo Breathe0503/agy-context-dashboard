@@ -89,6 +89,7 @@ module.exports = function createHostSettings({
     importScan: null,
     pickingFile: false,
     lastHandledPickId: '',
+    lastHandledLoginFlowId: '',
     pasteDraft: '',
     copiedLink: false,
     relaunchState: '',
@@ -702,8 +703,14 @@ module.exports = function createHostSettings({
     if (!status) return false;
     accountState.data = status;
     accountState.loaded = true;
-    if (status.lastLoginOutcome?.status === 'error' && status.lastLoginOutcome.error) {
-      accountState.error = status.lastLoginOutcome.error;
+    if (
+      status.lastLoginOutcome?.flowId &&
+      status.lastLoginOutcome.flowId !== accountState.lastHandledLoginFlowId
+    ) {
+      accountState.lastHandledLoginFlowId = status.lastLoginOutcome.flowId;
+      if (status.lastLoginOutcome.status === 'error' && status.lastLoginOutcome.error) {
+        accountState.error = status.lastLoginOutcome.error;
+      }
     }
     if (!status.activeLogin && accountState.pasteDraft) {
       accountState.pasteDraft = '';
@@ -1141,9 +1148,6 @@ module.exports = function createHostSettings({
       pasteInput.value = accountState.pasteDraft;
       pasteInput.setAttribute('data-account-login-input', 'true');
       pasteInput.disabled = accountState.busy || data.activeLogin.status === 'completing';
-      pasteInput.addEventListener('input', () => {
-        accountState.pasteDraft = pasteInput.value;
-      });
       const submitBtn = el(
         'button',
         'hs-btn hs-btn-primary',
@@ -1152,7 +1156,7 @@ module.exports = function createHostSettings({
       submitBtn.type = 'button';
       submitBtn.setAttribute('data-account-login-submit', 'true');
       submitBtn.disabled = accountState.busy || data.activeLogin.status === 'completing';
-      submitBtn.addEventListener('click', () => {
+      const submitLoginPaste = () => {
         const value = pasteInput.value || accountState.pasteDraft;
         void runAccountAction({
           action: 'login-paste',
@@ -1163,7 +1167,17 @@ module.exports = function createHostSettings({
             if (res?.ok && res.completed) accountState.pasteDraft = '';
           },
         });
+      };
+      pasteInput.addEventListener('input', () => {
+        accountState.pasteDraft = pasteInput.value;
       });
+      pasteInput.addEventListener('keydown', e => {
+        if (e?.key === 'Enter' && !submitBtn.disabled) {
+          e.preventDefault?.();
+          submitLoginPaste();
+        }
+      });
+      submitBtn.addEventListener('click', submitLoginPaste);
       inputRow.appendChild(pasteInput);
       inputRow.appendChild(submitBtn);
       loginBox.appendChild(inputRow);
@@ -2113,11 +2127,26 @@ module.exports = function createHostSettings({
       secBar,
       footnote,
     ];
+    const activeInputEl = panelShadow?.activeElement || doc?.activeElement || null;
+    const focusedAccountInputAttr = activeInputEl?.getAttribute?.('data-account-login-input') === 'true'
+      ? 'data-account-login-input'
+      : (activeInputEl?.getAttribute?.('data-account-import-path') === 'true' ? 'data-account-import-path' : '');
+    const selStart = focusedAccountInputAttr && typeof activeInputEl?.selectionStart === 'number' ? activeInputEl.selectionStart : null;
+    const selEnd = focusedAccountInputAttr && typeof activeInputEl?.selectionEnd === 'number' ? activeInputEl.selectionEnd : null;
     if (typeof panelRootEl.replaceChildren === 'function') {
       panelRootEl.replaceChildren(...sections);
     } else {
       while (panelRootEl.firstChild) panelRootEl.removeChild(panelRootEl.firstChild);
       for (const child of sections) panelRootEl.appendChild(child);
+    }
+    if (focusedAccountInputAttr) {
+      const nextInput = panelRootEl.querySelector?.(`[${focusedAccountInputAttr}="true"]`);
+      if (nextInput && !nextInput.disabled) {
+        try {
+          nextInput.focus?.();
+          if (selStart !== null && selEnd !== null) nextInput.setSelectionRange?.(selStart, selEnd);
+        } catch {}
+      }
     }
   }
 
@@ -2326,7 +2355,30 @@ module.exports = function createHostSettings({
         if (active) deactivate();
       };
       windowKeydownHandler = event => {
-        if (active && event?.key === 'Escape') deactivate();
+        if (!active || event?.key !== 'Escape') return;
+        const shadowActive = panelShadow?.activeElement || null;
+        const activeTag = String(shadowActive?.tagName || '').toUpperCase();
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+          shadowActive.blur?.();
+          return;
+        }
+        if (accountState.confirmRemoveId) {
+          accountState.confirmRemoveId = '';
+          renderPanel();
+          return;
+        }
+        if (accountState.showImportPanel) {
+          accountState.showImportPanel = false;
+          renderPanel();
+          return;
+        }
+        if (accountState.showFallbackGuide) {
+          accountState.showFallbackGuide = false;
+          renderPanel();
+          return;
+        }
+        if (accountState.data?.activeLogin) return;
+        deactivate();
       };
       win.addEventListener('popstate', windowPopstateHandler);
       win.addEventListener('keydown', windowKeydownHandler);

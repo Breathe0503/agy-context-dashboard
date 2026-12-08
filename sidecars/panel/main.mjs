@@ -562,7 +562,9 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
     if (url.pathname === '/api/accounts') {
       const sameOrigin = req.headers.origin === `http://${host}`;
       if (req.headers.origin && !sameOrigin) { res.writeHead(403); res.end(); return; }
-      res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
       if (req.method === 'GET') {
         try { res.end(JSON.stringify(await handleAccountRequest({ action: 'status' }))); }
         catch { res.writeHead(500); res.end(JSON.stringify({ ok: false, error: 'Account service unavailable' })); }
@@ -571,7 +573,10 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       if (req.method === 'POST' && sameOrigin && String(req.headers['content-type']).startsWith('application/json')) {
         let body = '';
         try {
-          for await (const chunk of req) { body += chunk; if (body.length > 4096) throw new Error('Payload too large'); }
+          for await (const chunk of req) {
+            body += chunk;
+            if (Buffer.byteLength(body, 'utf8') > 8192) throw new Error('Payload too large');
+          }
           res.end(JSON.stringify(await handleAccountRequest(JSON.parse(body || '{}'))));
         } catch { res.writeHead(400); res.end(JSON.stringify({ ok: false, error: 'Invalid account request' })); }
         return;

@@ -8,7 +8,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { existsSync } from 'node:fs';
 import { chmod, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import {
   createOsKeychainAdapter,
   encodeWindowsCredential,
@@ -420,7 +420,7 @@ function formatDisplayPath(absPath, home = homedir()) {
   const normHome = resolve(home);
   if (absPath === normHome) return '~';
   if (absPath.startsWith(normHome + '/') || absPath.startsWith(normHome + '\\')) {
-    return '~' + absPath.slice(normHome.length);
+    return '~/' + absPath.slice(normHome.length + 1).replace(/\\/g, '/');
   }
   return absPath;
 }
@@ -539,7 +539,8 @@ export function resolveAgyCli({
     if (existsSyncImpl(explicit)) return explicit;
   }
   const names = platform === 'win32' ? ['agy.exe', 'agy.cmd'] : ['agy'];
-  const pathDirs = String(env?.PATH || env?.Path || '').split(delimiter).filter(Boolean);
+  const pathDelim = platform === 'win32' ? ';' : ':';
+  const pathDirs = String(env?.PATH || env?.Path || '').split(pathDelim).filter(Boolean);
   const extraDirs = platform === 'win32'
     ? [
         join(env?.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'Programs', 'antigravity', 'resources', 'bin'),
@@ -630,15 +631,15 @@ async function prepareLoginSpawnEnv({ env = process.env, platform = process.plat
           throw err;
         }
       }
-      const existingPath = String(clean.PATH || '').split(delimiter).filter(Boolean);
-      clean.PATH = [shimDir, ...existingPath].join(delimiter);
+      const existingPath = String(clean.PATH || '').split(':').filter(Boolean);
+      clean.PATH = [shimDir, ...existingPath].join(':');
       return clean;
     } catch {}
   }
   const filtered = String(clean.PATH || '')
-    .split(delimiter)
+    .split(':')
     .filter(dir => dir && !existsSync(join(dir, opener)));
-  clean.PATH = filtered.join(delimiter);
+  clean.PATH = filtered.join(':');
   return clean;
 }
 

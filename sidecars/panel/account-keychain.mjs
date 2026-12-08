@@ -305,6 +305,12 @@ function isLinuxNotFound(err) {
   return err?.code === 1 && !String(err?.stderr || '').trim();
 }
 
+function isLinuxKeychainUnavailable(err) {
+  if (err?.code === 'ENOENT') return true;
+  const detail = `${err?.stderr || ''} ${err?.message || ''}`;
+  return /Cannot autolaunch D-Bus|DBus\.Error|Cannot connect to bus|No such interface|secret service.*unavailable/i.test(detail);
+}
+
 export function createOsKeychainAdapter({
   platform = process.platform,
   home = homedir(),
@@ -342,7 +348,7 @@ export function createOsKeychainAdapter({
         const value = stdout.replace(/\r?\n$/, '');
         return value || null;
       } catch (err) {
-        if (err?.code === 'ENOENT') throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'secret-tool is not installed');
+        if (isLinuxKeychainUnavailable(err)) throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'Linux Secret Service is unavailable');
         if (isLinuxNotFound(err)) return null;
         throw err;
       }
@@ -408,7 +414,7 @@ export function createOsKeychainAdapter({
         );
         return;
       } catch (err) {
-        if (err?.code === 'ENOENT') throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'secret-tool is not installed');
+        if (isLinuxKeychainUnavailable(err)) throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'Linux Secret Service is unavailable');
         throw err;
       }
     }
@@ -448,7 +454,7 @@ export function createOsKeychainAdapter({
           'clear', 'service', service, 'username', account,
         ], { env });
       } catch (err) {
-        if (err?.code === 'ENOENT') throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'secret-tool is not installed');
+        if (isLinuxKeychainUnavailable(err)) throw makeCodedError('KEYCHAIN_UNAVAILABLE', 'Linux Secret Service is unavailable');
         if (!isLinuxNotFound(err)) throw err;
       }
       return;

@@ -269,6 +269,18 @@ test('OS keychain adapters keep secrets out of argv on macOS, Linux, and Windows
   });
   await assert.rejects(() => linuxMissing.readAntigravityCredential(), err => err.code === 'KEYCHAIN_UNAVAILABLE');
 
+  const linuxHeadlessDbus = createOsKeychainAdapter({
+    platform: 'linux',
+    execFileImpl: async () => {
+      const e = new Error('secret-tool exited with code 1');
+      e.code = 1;
+      e.stderr = 'secret-tool: Cannot autolaunch D-Bus without X11 $DISPLAY';
+      throw e;
+    },
+    spawnImpl: fakeSpawn,
+  });
+  await assert.rejects(() => linuxHeadlessDbus.readAntigravityCredential(), err => err.code === 'KEYCHAIN_UNAVAILABLE');
+
   // Windows: write via powershell stdin + env, rejects oversized payloads before spawn
   const win = createOsKeychainAdapter({ platform: 'win32', execFileImpl: fakeExec, spawnImpl: fakeSpawn });
   assert.equal(await win.readAntigravityCredential(), null);
@@ -711,7 +723,11 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
 
   const language = createDashboardI18n('zh-CN');
   const write = async input => ({ ...input, revision: 1 });
-  const win = {};
+  const winListeners = {};
+  const win = {
+    addEventListener(type, fn) { winListeners[type] = fn; },
+    removeEventListener(type) { delete winListeners[type]; },
+  };
   win.top = win;
   const hs = createHostSettings({
     language,
@@ -777,6 +793,32 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   assert.ok(pane.querySelector('[data-account-refresh-quota="bbbbbbbbbbbbbbbb"]'));
   assert.ok(pane.querySelector('[data-account-plan="Ultra"]'));
   assert.ok(pane.querySelector('[data-account-quota-empty="true"]'));
+
+  // Escape while import drawer is open closes only the import drawer, keeping Settings open
+  assert.ok(pane.querySelector('[data-account-import-box="true"]'));
+  winListeners.keydown?.({ key: 'Escape' });
+  assert.equal(pane.querySelector('[data-account-import-box="true"]'), null, 'Escape closes import drawer first');
+  assert.equal(pane.getAttribute('data-ag-pulse-settings-active'), 'true', 'Settings page stays open');
+
+  // Stale lastLoginOutcome.error is surfaced once per flowId and never re-injected on subsequent Refresh
+  state = {
+    ...state,
+    lastLoginOutcome: { flowId: 'flow-err-1', status: 'error', error: 'One-time login error' },
+  };
+  pane.querySelector('[data-account-action="refresh"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.equal(
+    pane.querySelector('[data-accounts-section="true"]').children.some(c => c.textContent === 'One-time login error'),
+    true,
+  );
+  // Second refresh with same lastLoginOutcome.flowId must clear transient error instead of sticking forever
+  pane.querySelector('[data-account-action="refresh"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.equal(
+    pane.querySelector('[data-accounts-section="true"]').children.some(c => c.textContent === 'One-time login error'),
+    false,
+    'already-handled lastLoginOutcome must not stick across subsequent actions',
+  );
 
   hs.dispose();
 });
@@ -1044,14 +1086,19 @@ test('auth hardening: state-checked paste validation, browser shim isolation, ac
   assert.equal(validateAcpLoginPaste('accidental@gmail.com', validAuth), null);
   assert.equal(validateAcpLoginPaste('random clipboard words', validAuth), null);
 
-  // 2. Windows resolveAgyCli prefers native agy.exe over earlier PATH agy.cmd stub
+  // 2. Windows resolveAgyCli splits ';'-delimited PATH on any host and prefers native agy.exe over earlier PATH agy.cmd stub
+  const winStubCalls = [];
   const winChosen = resolveAgyCli({
     platform: 'win32',
     home: 'C:\\Users\\dev',
     env: { PATH: 'C:\\OldStub;C:\\Other', LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' },
-    existsSyncImpl: p => p.endsWith('OldStub\\agy.cmd') || p.endsWith('OldStub/agy.cmd') || p.includes('resources') && p.endsWith('agy.exe'),
+    existsSyncImpl: p => {
+      winStubCalls.push(p);
+      return p.endsWith('OldStub\\agy.cmd') || p.endsWith('OldStub/agy.cmd') || (p.includes('resources') && p.endsWith('agy.exe'));
+    },
   });
   assert.ok(winChosen && winChosen.endsWith('agy.exe'), `expected agy.exe priority, got ${winChosen}`);
+  assert.equal(winStubCalls.some(p => p.startsWith('C:\\OldStub')), true, 'Windows PATH must split on semicolon even on Unix hosts');
 
   // 3. Invalid paste keeps stdin open & awaiting_paste; env strips file-token/API-key/gateway vars and injects no-browser shim
   const credStaleLegacy = JSON.stringify({
