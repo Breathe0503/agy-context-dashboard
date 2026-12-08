@@ -924,6 +924,18 @@ test('host-settings preserves scrollTop across settings re-renders without carry
   settingsScroll.scrollTop = 260;
   panelHost.querySelector('[data-workspace-tab="settings"]').click();
   assert.equal(settingsScroll.scrollTop, 0, 'tab switch into Settings should not restore hidden scrollTop');
+
+  // If the host swaps the content pane while Settings is open, recreated settingsScrollEl must preserve scrollTop.
+  settingsScroll.scrollTop = 310;
+  const nextPane = new El('div');
+  nextPane.className = 'workspace-content';
+  splitRoot.removeChild(mainPane);
+  splitRoot.appendChild(nextPane);
+  await new Promise(r => setTimeout(r, 10));
+  const remountedHost = nextPane.querySelector('[data-ag-pulse-settings-panel="true"]');
+  const remountedScroll = remountedHost?.children.find(el => el.className === 'hs-settings-scroll');
+  assert.ok(remountedScroll, 'panel should remount into replaced content pane');
+  assert.equal(remountedScroll.scrollTop, 310, 'remounted settingsScrollEl must preserve scrollTop across pane swap');
 });
 
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {

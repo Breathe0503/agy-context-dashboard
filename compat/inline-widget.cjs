@@ -1475,6 +1475,7 @@ module.exports = function installAgPulseInlineWidget() {
       return;
     }
     if(node){
+      const prevSettingsScrollTop=settingsOpen?Number($('pulse-settings-body')?.scrollTop)||0:0;
       stopDensityMotion();densityFrame=null;densityProbe=null;hide();
       if(targetPlacement==='topbar'){
         if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
@@ -1488,7 +1489,9 @@ module.exports = function installAgPulseInlineWidget() {
       themeController.setBarColors?.(barColorsPref.colors);
       attribute(node,'data-cache-hit-tone',cacheHitTone.value);
       usageDashboard?.restoreModal?.();
+      if(settingsOpen&&settingsDialog&&!settingsDialog.hidden)cardVisibility(settingsDialog,true);
       fit();position();
+      if(prevSettingsScrollTop>0){const body=$('pulse-settings-body');if(body)body.scrollTop=prevSettingsScrollTop;}
       return;
     }
     resizeObserver?.disconnect();modelObserver?.disconnect();node=document.createElement('div');

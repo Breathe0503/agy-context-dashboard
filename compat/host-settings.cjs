@@ -2271,10 +2271,15 @@ module.exports = function createHostSettings({
     if (!active) return;
     const pane = findContentPane(sidebar);
     if (pane && pane !== mountedContentPane) {
+      const preserveScroll = Boolean(settingsScrollEl && !settingsScrollEl.hidden);
+      const prevScrollTop = preserveScroll ? Number(settingsScrollEl.scrollTop) || 0 : 0;
       mountedContentPane = pane;
       ensurePanelHost();
       pane.setAttribute('data-ag-pulse-settings-active', 'true');
       renderPanel(true);
+      if (preserveScroll && settingsScrollEl && !settingsScrollEl.hidden && prevScrollTop > 0) {
+        settingsScrollEl.scrollTop = prevScrollTop;
+      }
     }
   }
 
