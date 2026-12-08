@@ -861,6 +861,71 @@ test('host-settings coexists with agy-powertools management and running-group si
   );
 });
 
+test('host-settings preserves scrollTop across settings re-renders without carrying over on tab switches', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  win.top = win;
+  win.location = { pathname: '/c/chat-scroll' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const splitRoot = new El('div');
+  splitRoot.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('div');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const custLink = new El('a');
+  custLink.setAttribute('href', '/customizations');
+  navItems.appendChild(custLink);
+  sidebar.appendChild(navItems);
+  const mainPane = new El('div');
+  mainPane.className = 'workspace-content';
+  splitRoot.appendChild(sidebar);
+  splitRoot.appendChild(mainPane);
+  doc.body.appendChild(splitRoot);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'http://127.0.0.1:43123',
+    version: '1.0.22',
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  const navBtn = navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
+  navBtn.click();
+  const panelHost = mainPane.querySelector('[data-ag-pulse-settings-panel="true"]');
+  const settingsTab = panelHost.querySelector('[data-workspace-tab="settings"]');
+  settingsTab.click();
+
+  const settingsScroll = panelHost.children.find(el => el.className === 'hs-settings-scroll');
+  const panelRoot = settingsScroll.children.find(el => el.className === 'hs-root');
+  assert.ok(settingsScroll && panelRoot);
+
+  // Simulate browser resetting scrollTop to 0 when replaceChildren rebuilds the DOM subtree.
+  const origReplace = panelRoot.replaceChildren.bind(panelRoot);
+  panelRoot.replaceChildren = (...nodes) => {
+    settingsScroll.scrollTop = 0;
+    mainPane.scrollTop = 0;
+    return origReplace(...nodes);
+  };
+
+  settingsScroll.scrollTop = 340;
+  mainPane.scrollTop = 90;
+  panelHost.querySelector('[data-theme-mode-choice="dark"]').click();
+  hs.sync();
+  assert.equal(settingsScroll.scrollTop, 340, 'settingsScrollEl.scrollTop must be preserved after changing a setting');
+  assert.equal(mainPane.scrollTop, 90, 'mountedContentPane.scrollTop must be preserved after changing a setting');
+
+  // Switching away to Dashboard and back to Settings must not carry over stale scrollTop.
+  panelHost.querySelector('[data-workspace-tab="dashboard"]').click();
+  settingsScroll.scrollTop = 260;
+  panelHost.querySelector('[data-workspace-tab="settings"]').click();
+  assert.equal(settingsScroll.scrollTop, 0, 'tab switch into Settings should not restore hidden scrollTop');
+});
+
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');

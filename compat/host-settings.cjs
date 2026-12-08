@@ -623,6 +623,10 @@ module.exports = function createHostSettings({
     ]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
+    const wasSettingsVisible = Boolean(settingsScrollEl && !settingsScrollEl.hidden);
+    const preserveScroll = wasSettingsVisible && effectiveTab === 'settings';
+    const prevScrollTop = preserveScroll ? Number(settingsScrollEl.scrollTop) || 0 : 0;
+    const prevPaneScrollTop = preserveScroll && mountedContentPane ? Number(mountedContentPane.scrollTop) || 0 : 0;
     panelHost?.setAttribute?.('lang', language?.language || 'en');
     renderWorkspaceShell(effectiveTab, showTabs);
 
@@ -1209,6 +1213,10 @@ module.exports = function createHostSettings({
     } else {
       while (panelRootEl.firstChild) panelRootEl.removeChild(panelRootEl.firstChild);
       for (const child of [head, secCore, secTheme, secBar, footnote]) panelRootEl.appendChild(child);
+    }
+    if (preserveScroll) {
+      if (settingsScrollEl && prevScrollTop > 0) settingsScrollEl.scrollTop = prevScrollTop;
+      if (mountedContentPane && prevPaneScrollTop > 0) mountedContentPane.scrollTop = prevPaneScrollTop;
     }
   }
 
