@@ -529,3 +529,71 @@ test('accounts binding routes sanitized actions and enforces plugin enabled guar
   assert.ok(disEval.params.expression.includes('"code":"PLUGIN_DISABLED"'));
   await ui.stop();
 });
+
+test('accounts binding enforces accountSwitcher preference gate at CDP boundary and fires onPreferencesSaved immediately', async () => {
+  const received = [];
+  const savedHooks = [];
+  let prefs = { language: 'zh-CN', accountSwitcher: false, revision: 1 };
+  const connections = [];
+  const ui = new RuntimeUi({
+    snapshot: async () => ({ connection: 'live', groups: [], speed: null }),
+    preferences: {
+      get: async () => prefs,
+      set: async patch => {
+        prefs = { ...prefs, ...patch, revision: prefs.revision + 1 };
+        return prefs;
+      },
+    },
+    onPreferencesSaved: saved => { savedHooks.push(saved.accountSwitcher); },
+    accounts: async payload => {
+      received.push(payload);
+      return { ok: true, enabled: true, supported: true, accounts: [], echo: payload.action };
+    },
+    source: 'safe-widget',
+    discover: async () => [target()],
+    enabled: () => true,
+    connect: (_, options) => { const c = new FakeConnection(options); connections.push(c); return c; },
+  });
+  await ui.tick();
+  const c = connections[0];
+
+  // 1. Default Off: neither status nor scan-local reaches this.accounts
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 51, type: 'accounts', input: { action: 'status' } }) },
+  });
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 52, type: 'accounts', input: { action: 'scan-local' } }) },
+  });
+  assert.equal(received.length, 0, 'accounts handler must never be invoked while accountSwitcher is false');
+  const offStatusEval = c.calls.findLast(x => x.method === 'Runtime.evaluate' && x.params.expression.includes('resolve(51,'));
+  const offScanEval = c.calls.findLast(x => x.method === 'Runtime.evaluate' && x.params.expression.includes('resolve(52,'));
+  assert.ok(offStatusEval.params.expression.includes('"enabled":false'));
+  assert.ok(offScanEval.params.expression.includes('"code":"ACCOUNT_SWITCHER_DISABLED"'));
+
+  // 2. Enable via preferences binding -> onPreferencesSaved fires -> accounts handler now reachable
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 53, type: 'preferences', input: { accountSwitcher: true } }) },
+  });
+  assert.deepEqual(savedHooks, [true]);
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 54, type: 'accounts', input: { action: 'status' } }) },
+  });
+  assert.equal(received.length, 1);
+
+  // 3. Disable via preferences binding -> onPreferencesSaved fires immediately with false -> blocked again
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 55, type: 'preferences', input: { accountSwitcher: false } }) },
+  });
+  assert.deepEqual(savedHooks, [true, false]);
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 56, type: 'accounts', input: { action: 'import-local' } }) },
+  });
+  assert.equal(received.length, 1, 'blocked again immediately after toggling accountSwitcher back to false');
+  await ui.stop();
+});

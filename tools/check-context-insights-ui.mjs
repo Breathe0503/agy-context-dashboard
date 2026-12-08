@@ -367,6 +367,11 @@ let tokenBaseOverride = null;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname === '/') { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(html); return; }
+  if (url.pathname === '/host-nav-embed') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(`<!doctype html><html><body style="margin:0"><iframe id="dash-frame" src="/?hostNav=1&conversationId=${cidA}" style="width:900px;height:720px;border:0"></iframe><script>window.__hostNavEvents=[];window.addEventListener("message",e=>{if(e?.data?.type==="ag-pulse-navigate-conversation")window.__hostNavEvents.push(e.data.conversationId);});</script></body></html>`);
+    return;
+  }
   if (url.pathname === '/inline-host') { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(inlineHostHtml); return; }
   if (url.pathname === '/inline-bundle.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(inlineBundle); return; }
   if (url.pathname === '/styles.css') { res.setHeader('Content-Type', 'text/css'); res.end(stylesCss); return; }
@@ -427,8 +432,15 @@ const server = createServer(async (req, res) => {
       groups: [{ id: 'gemini', name: 'Gemini', windows }],
       accountCredits: insightsPayload.accountCredits,
       preferences: prefs,
+      conversationTitle: cid === cidB ? 'Background worker session' : 'Current active session',
       speed,
       usage: usagePayload,
+      ...(url.searchParams.get('includeLiveSessions') === '1' ? {
+        runningSessions: [
+          { id: cidA, title: 'Current active session', durationSec: 180, stepCount: 5, tps: 88.2, contextPercent: 24, activity: { kind: 'thinking', detail: 'Active turn' } },
+          { id: cidB, title: 'Background worker session', durationSec: 95, stepCount: 3, tps: 71.4, contextPercent: 18, activity: { kind: 'command', detail: 'npm test' } },
+        ],
+      } : {}),
     }));
     return;
   }
@@ -1388,6 +1400,99 @@ try {
   assert.match(await reqPage.locator('.requests-table thead').textContent(), /模型[\s\S]*预估成本/);
   assert.equal(await reqPage.locator('#requests-view').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, '280px zh-CN Requests view must fit without horizontal overflow');
   await reqPage.close();
+
+  // Issue #244 real embedded panel (?hostNav=1) + IDE unreachable inline-notice E2E verification
+  const embedPage = await browser.newPage({ viewport: { width: 960, height: 760 } });
+  embedPage.on('pageerror', e => errors.push(`embed:${e.message}`));
+  await embedPage.goto(`${base}/host-nav-embed`, { waitUntil: 'networkidle' });
+  const embedFrame = embedPage.frameLocator('#dash-frame');
+  await embedFrame.locator('#view-sessions-tab').click();
+  await embedFrame.locator('#panel-live-sessions').waitFor({ state: 'visible' });
+  const panelLiveCardB = embedFrame.locator(`#panel-live-list [data-live-session-id="${cidB}"]`);
+  await panelLiveCardB.waitFor({ state: 'visible' });
+  assert.equal(await panelLiveCardB.locator('.panel-live-jump-hint').count(), 1, 'embedded hostNav panel live card must render jump hint');
+  const panelCidChip = panelLiveCardB.locator('.panel-live-top .panel-cid-chip');
+  assert.equal(await panelCidChip.textContent(), `会话 ID：${cidB.slice(0, 8)}`);
+  assert.ok((await panelCidChip.getAttribute('title') || '').includes(cidB));
+  assert.equal((await panelLiveCardB.locator('.panel-live-foot').textContent() || '').includes('steps'), false, 'panel live footer must omit fallback step count');
+  await panelCidChip.click();
+  assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 0, 'clicking Conversation ID chip must not trigger host jump');
+  await panelLiveCardB.locator('.panel-live-name').click();
+  await embedPage.waitForFunction((expected) => Array.isArray(window.__hostNavEvents) && window.__hostNavEvents.length === 1 && window.__hostNavEvents[0] === expected, cidB);
+  assert.equal(await embedFrame.locator('#panel-live-sessions').isVisible(), true, 'card jump must postMessage host without hijacking panel into session detail');
+  await panelLiveCardB.locator('.panel-live-detail-btn').click();
+  await embedFrame.locator('#cache-card').waitFor({ state: 'visible' });
+  await embedFrame.locator('#context-model').filter({ hasText: 'Claude Sonnet 4.6 (Thinking)' }).waitFor();
+  assert.equal(await embedFrame.locator('#cache-tab').getAttribute('aria-selected'), 'true', 'Details entry must highlight session Token/Cache card');
+  assert.equal(await embedFrame.locator('#view-session-tab').textContent(), '已选会话', 'Tab 1 must rename to 已选会话 when inspecting another session in zh-CN');
+  assert.equal(await embedFrame.locator('#session-usage-overview').isVisible(), false, 'global usage overview must auto-hide while inspecting another session');
+  await embedFrame.locator('#session-context-bar.is-inspected').waitFor({ state: 'visible' });
+  assert.equal(await embedFrame.locator('#session-context-title').textContent(), 'Background worker session');
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), `会话 ID：${cidB.slice(0, 8)}`);
+  assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), true);
+  assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), true);
+  assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 1, 'Details button must stay in panel and not emit host navigate postMessage');
+
+  // Jump button in inspected identity bar emits host navigate postMessage for cidB
+  await embedFrame.locator('#session-context-jump').click();
+  await embedPage.waitForFunction((expected) => Array.isArray(window.__hostNavEvents) && window.__hostNavEvents.length === 2 && window.__hostNavEvents[1] === expected, cidB);
+
+  // Back to active button restores Session tab label, shows global usage again, and displays active cidA
+  await embedFrame.locator('#session-context-reset').click();
+  await embedFrame.locator('#view-session-tab').filter({ hasText: '当前会话' }).waitFor();
+  await embedFrame.locator('#session-usage-overview').waitFor({ state: 'visible' });
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), `会话 ID：${cidA.slice(0, 8)}`);
+  assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), false);
+  assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), false);
+
+  // postMessage inspect from host updates banner without iframe reload and resets cleanly on null
+  await embedPage.evaluate(([idB, idA]) => {
+    document.getElementById('dash-frame').contentWindow.postMessage({
+      type: 'ag-pulse-inspect-conversation',
+      conversationId: idB,
+      hostConversationId: idA,
+      title: 'Worker Via Msg',
+      focusCard: 'cache',
+    }, '*');
+  }, [cidB, cidA]);
+  await embedFrame.locator('#session-context-title').filter({ hasText: 'Worker Via Msg' }).waitFor();
+  assert.equal(await embedFrame.locator('#session-usage-overview').isVisible(), false);
+  await embedPage.evaluate((idA) => {
+    document.getElementById('dash-frame').contentWindow.postMessage({
+      type: 'ag-pulse-inspect-conversation',
+      conversationId: null,
+      hostConversationId: idA,
+      title: '',
+      focusCard: null,
+    }, '*');
+  }, cidA);
+  await embedFrame.locator('#view-session-tab').filter({ hasText: '当前会话' }).waitFor();
+  await embedFrame.locator('#session-usage-overview').waitFor({ state: 'visible' });
+  await embedPage.close();
+
+  const ideUnreachPage = await browser.newPage({ viewport: { width: 720, height: 520 } });
+  ideUnreachPage.on('pageerror', e => errors.push(`ide-live:${e.message}`));
+  await ideUnreachPage.addInitScript(({ idA, idB }) => {
+    window.__inlineHostMetrics = {
+      connection: 'live',
+      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.8 }, weekly: { available: true, remaining: 0.9 } } }],
+      runningSessions: [
+        { id: idA, title: 'IDE Current Chat', durationSec: 120, stepCount: 4, activity: { kind: 'thinking', detail: 'Active' } },
+        { id: idB, title: 'IDE Other Chat', durationSec: 60, stepCount: 2, activity: { kind: 'tool', detail: 'read_file' } },
+      ],
+      speed: { conversationId: idA, rounds: 2, steps: 4, tps: 50, latestTps: 50, measuredRequests: 2, requests: 2, model: 'Gemini 4 Neon (High)', context: { usedTokens: 60000, maxTokens: 512000, usedFraction: 0.12, remainingFraction: 0.88, model: 'Gemini 4 Neon (High)' } },
+    };
+  }, { idA: cidA, idB: cidB });
+  await ideUnreachPage.goto(`${base}/inline-host`, { waitUntil: 'networkidle' });
+  const ideBar = ideUnreachPage.locator('#ag-pulse-status-bar');
+  await ideBar.locator('#live-sessions-chip').waitFor({ state: 'visible' });
+  await ideBar.locator('#live-sessions-chip').click();
+  const ideCardB = ideBar.locator(`#live-card [data-live-session-id="${cidB}"]`);
+  await ideCardB.waitFor({ state: 'visible' });
+  await ideCardB.locator('.live-item-name').click();
+  await ideCardB.locator('.live-nav-notice').waitFor({ state: 'visible' });
+  assert.equal(await ideBar.locator('#live-card').isVisible(), true, 'unreachable IDE jump must keep popover visible to show inline feedback');
+  await ideUnreachPage.close();
 
   assert.deepEqual(errors, [], 'Trusted Types CSP must produce zero page errors');
   console.log(JSON.stringify({ ok: true, auditCalls: calls.audit.length, insightsCalls: calls.insights.length, requestLogCalls: calls.requestLogs.length, pageErrors: errors }));

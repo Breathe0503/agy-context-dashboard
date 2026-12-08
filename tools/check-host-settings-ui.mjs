@@ -20,10 +20,13 @@ const sources = await Promise.all([
 const dict = JSON.parse(await readFile(join(repo, 'compat', 'host-i18n-dict.json'), 'utf8'));
 
 const cid = '11111111-1111-1111-1111-111111111111';
+const cidMounted = '22222222-2222-4222-8222-222222222222';
+const cidUnmounted = '33333333-3333-4333-8333-333333333333';
 let prefs = { language: 'zh-CN', languageGuideDismissed: true, revision: 1 };
 let accountApiCalls = 0;
 let scanLocalCount = 0;
 let refreshQuotaCount = 0;
+let mockPanelLoads = 0;
 let mockAccounts = {
   ok: true,
   supported: true,
@@ -55,6 +58,11 @@ const snapshot = () => ({
   quotaUpdatedAt: new Date().toISOString(),
   preferences: prefs,
   groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.74 }, weekly: { available: true, remaining: 0.89 } } }],
+  runningSessions: [
+    { id: cid, title: 'Current Running Session', durationSec: 240, stepCount: 6, activity: { kind: 'thinking', detail: 'Analyzing current session' } },
+    { id: cidMounted, title: 'Mounted Sidebar Session', durationSec: 180, stepCount: 4, activity: { kind: 'command', detail: 'npm test' } },
+    { id: cidUnmounted, title: 'Unmounted Folded Session', durationSec: 120, stepCount: 3, activity: { kind: 'thinking', detail: 'Planning pelican SVG' } },
+  ],
   speed: {
     conversationId: cid,
     rounds: 18,
@@ -105,7 +113,7 @@ body{margin:0;background:#ffffff;color:#202631;font:13px sans-serif;padding:24px
 </div>
 <div class="rounded-composer"><div class="editor" contenteditable="true" role="combobox" aria-label="Message input"></div><div class="actions"><div class="left"><button aria-label="Add context">＋</button><button data-testid="model-selector-trigger">Gemini 4 Hydrogen (High)</button></div><div class="right"><button aria-label="Record voice memo">♩</button><button aria-label="Send message">➜</button></div></div></div>
 <script>
-history.replaceState({}, '', '/c/${cid}');
+if (location.pathname === '/') history.replaceState({}, '', '/c/${cid}');
 window.agPulseHost = {
   getMetrics: async () => await (await fetch('/api/metrics')).json(),
   getPreferences: async () => await (await fetch('/api/preferences')).json(),
@@ -219,8 +227,9 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(mockAccounts)); return;
   }
   if (url.pathname === '/mock-panel') {
+    mockPanelLoads++;
     res.setHeader('Content-Type', 'text/html;charset=utf-8');
-    res.end('<!doctype html><html><body style="margin:0;padding:16px;font:13px sans-serif"><h3 id="mock-panel-title">Antigravity Dashboard Panel</h3><p id="mock-panel-cid">' + (url.searchParams.get('conversationId') || '') + '</p></body></html>');
+    res.end('<!doctype html><html><body style="margin:0;padding:16px;font:13px sans-serif"><h3 id="mock-panel-title">Antigravity Dashboard Panel</h3><p id="mock-panel-cid">' + (url.searchParams.get('conversationId') || '') + '</p><p id="mock-panel-hostnav">' + (url.searchParams.get('hostNav') || '') + '</p><pre id="mock-panel-inspect"></pre><button id="mock-jump-cur" type="button">Jump Current</button><button id="mock-jump-mounted" type="button">Jump Mounted</button><script>window.__inspectMsgs=[];window.addEventListener("message",e=>{if(e?.data?.type==="ag-pulse-inspect-conversation"){window.__inspectMsgs.push(e.data);document.getElementById("mock-panel-inspect").textContent=JSON.stringify(e.data);}});document.getElementById("mock-jump-cur").onclick=()=>window.parent.postMessage({type:"ag-pulse-navigate-conversation",conversationId:"' + cid + '"},"*");document.getElementById("mock-jump-mounted").onclick=()=>window.parent.postMessage({type:"ag-pulse-navigate-conversation",conversationId:"' + cidMounted + '"},"*");</script></body></html>');
     return;
   }
   res.setHeader('Content-Type', 'text/html;charset=utf-8');
@@ -450,8 +459,125 @@ try {
   });
   assert.deepEqual(nestedGeometry, { belowRow: true, sameLeft: true, fullWidth: true });
 
+  // Issue #244 regression: Live running sessions card body jumps to conversation (never silently opens
+  // Dashboard token detail), Details button opens Dashboard token detail, and embedded panel cards
+  // can postMessage back to jump to the conversation cleanly.
+  await bar.locator('#live-sessions-chip').click();
+  const liveCard = bar.locator('#live-card');
+  await liveCard.waitFor({ state: 'visible' });
+  await bar.locator('#live-pin-btn').click();
+
+  // Current session card has no jump hint, default cursor, and clicking it never opens Dashboard
+  const curCard = liveCard.locator(`[data-live-session-id="${cid}"]`);
+  assert.equal(await curCard.locator('.live-jump-hint').count(), 0);
+  assert.equal(await curCard.evaluate(el => getComputedStyle(el).cursor), 'default');
+  await curCard.click();
+  assert.equal(await panel.isVisible(), false, 'clicking current session card must never open Dashboard detail');
+
+  // Non-current card hover shows jump hint; hovering Details suppresses jump hint so click zones do not fight
+  const unmountedCard = liveCard.locator(`[data-live-session-id="${cidUnmounted}"]`);
+  const unmountedHint = unmountedCard.locator('.live-jump-hint');
+  await unmountedCard.locator('.live-item-name').hover();
+  await page.waitForFunction((id) => {
+    const sr = document.getElementById('ag-pulse-status-bar')?.shadowRoot;
+    const hint = sr?.querySelector(`[data-live-session-id="${id}"] .live-jump-hint`);
+    return hint && parseFloat(getComputedStyle(hint).opacity) > 0.9 && hint.getBoundingClientRect().width > 10;
+  }, cidUnmounted);
+  await unmountedCard.locator('.live-detail-btn').hover();
+  await page.waitForFunction((id) => {
+    const sr = document.getElementById('ag-pulse-status-bar')?.shadowRoot;
+    const hint = sr?.querySelector(`[data-live-session-id="${id}"] .live-jump-hint`);
+    return hint && parseFloat(getComputedStyle(hint).opacity) < 0.1;
+  }, cidUnmounted);
+
+  // Conversation ID chip sits beside session name with localized ID prefix, suppresses jump hint, and footer omits steps count
+  const cidChip = unmountedCard.locator('.live-item-top .live-cid-chip');
+  assert.equal(await cidChip.textContent(), `ID: ${cidUnmounted.slice(0, 8)}`);
+  assert.ok((await cidChip.getAttribute('title') || '').includes(cidUnmounted));
+  assert.equal((await unmountedCard.locator('.live-foot').textContent() || '').includes('steps'), false, 'footer must omit fallback step count');
+  await cidChip.hover();
+  await page.waitForFunction((id) => {
+    const sr = document.getElementById('ag-pulse-status-bar')?.shadowRoot;
+    const hint = sr?.querySelector(`[data-live-session-id="${id}"] .live-jump-hint`);
+    return hint && parseFloat(getComputedStyle(hint).opacity) < 0.1;
+  }, cidUnmounted);
+  await cidChip.click();
+  assert.equal(await panel.isVisible(), false, 'clicking Conversation ID chip must not open Dashboard or navigate');
+
+  // Clicking Details button opens Dashboard overlay reusing the already-loaded iframe via postMessage (zero reload)
+  const loadsBeforeDetail = mockPanelLoads;
+  const dashSrcBeforeDetail = await dashFrame.getAttribute('src') || '';
+  await unmountedCard.locator('.live-detail-btn').click();
+  await panel.waitFor({ state: 'visible' });
+  const dashSrcAfterDetail = await dashFrame.getAttribute('src') || '';
+  assert.equal(dashSrcAfterDetail, dashSrcBeforeDetail, 'Details click must reuse loaded iframe without mutating src');
+  assert.equal(mockPanelLoads, loadsBeforeDetail, 'Details click must not reload /mock-panel');
+  assert.ok(dashSrcAfterDetail.includes('hostNav=1'), `expected hostNav=1 in ${dashSrcAfterDetail}`);
+  const frameLoc = page.frameLocator('[data-ag-pulse-dashboard-frame="true"]');
+  await frameLoc.locator('#mock-panel-inspect').filter({ hasText: cidUnmounted }).waitFor();
+  const receivedInspect = JSON.parse(await frameLoc.locator('#mock-panel-inspect').textContent());
+  assert.deepEqual(receivedInspect, {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: cidUnmounted,
+    hostConversationId: cid,
+    title: 'Unmounted Folded Session',
+    focusCard: 'cache',
+  });
+
+  // Clicking Jump Current inside embedded Dashboard closes overlay without reloading page
+  await frameLoc.locator('#mock-jump-cur').click();
+  await panel.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#native-workspace-pane').isVisible(), true);
+  assert.equal(new URL(page.url()).pathname, `/c/${cid}`);
+
+  // Mount one real sidebar link (cidMounted) and one dead outer div with no inner <a> (cidUnmounted)
+  await page.evaluate(([mountedId, unmountedId]) => {
+    window.testLiveNavClicks = [];
+    const list = document.querySelector('.conversations-list');
+    const mountedRow = document.createElement('div');
+    mountedRow.setAttribute('data-testid', 'conversation-row-sidebar');
+    mountedRow.setAttribute('data-cascade-id', mountedId);
+    const link = document.createElement('a');
+    link.href = `/c/${mountedId}`;
+    link.textContent = 'Mounted Sidebar Session';
+    link.addEventListener('click', e => { e.preventDefault(); window.testLiveNavClicks.push(`mounted:${mountedId}`); });
+    mountedRow.append(link);
+
+    const deadRow = document.createElement('div');
+    deadRow.setAttribute('data-testid', 'conversation-row-sidebar');
+    deadRow.setAttribute('data-cascade-id', unmountedId);
+    deadRow.textContent = 'Dead Outer Row';
+    deadRow.addEventListener('click', () => window.testLiveNavClicks.push('dead-outer-div'));
+    list.append(mountedRow, deadRow);
+  }, [cidMounted, cidUnmounted]);
+
+  // Embedded Dashboard jumping to cidMounted closes overlay and clicks inner sidebar <a>
+  await navBtn.click();
+  await panel.waitFor({ state: 'visible' });
+  assert.equal(mockPanelLoads, loadsBeforeDetail, 'reopening Dashboard via sidebar must not reload iframe');
+  await frameLoc.locator('#mock-panel-inspect').filter({ hasText: '"conversationId":null' }).waitFor();
+  await frameLoc.locator('#mock-jump-mounted').click();
+  await panel.waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.testLiveNavClicks), [`mounted:${cidMounted}`]);
+
+  // Clicking mounted card body in popover clicks inner <a> and never opens Dashboard
+  await bar.locator('#live-sessions-chip').click();
+  await liveCard.waitFor({ state: 'visible' });
+  await liveCard.locator(`[data-live-session-id="${cidMounted}"] .live-item-name`).click();
+  assert.equal(await panel.isVisible(), false);
+  assert.deepEqual(await page.evaluate(() => window.testLiveNavClicks), [`mounted:${cidMounted}`, `mounted:${cidMounted}`]);
+
+  // Clicking unmounted/dead-div card body navigates via Desktop route /c/<cidUnmounted> instead of opening Dashboard
+  await bar.locator('#live-sessions-chip').click();
+  await liveCard.waitFor({ state: 'visible' });
+  await Promise.all([
+    page.waitForURL(`**/c/${cidUnmounted}`),
+    liveCard.locator(`[data-live-session-id="${cidUnmounted}"] .live-item-name`).click(),
+  ]);
+  assert.equal(new URL(page.url()).pathname, `/c/${cidUnmounted}`);
+
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ hostSettingsUi: true, accountsSectionUi: true, nested238Layout: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
+  console.log(JSON.stringify({ hostSettingsUi: true, liveSessionJumpUi: true, accountsSectionUi: true, nested238Layout: true, themeSync: true, colorSync: true, hostI18nSync: true, chipToggle: true, tabSwitchClean: true, pageErrors: [] }));
 } finally {
   await browser.close();
   server.closeAllConnections?.();
