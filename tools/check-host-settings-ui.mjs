@@ -21,6 +21,7 @@ const dict = JSON.parse(await readFile(join(repo, 'compat', 'host-i18n-dict.json
 
 const cid = '11111111-1111-1111-1111-111111111111';
 let prefs = { language: 'zh-CN', languageGuideDismissed: true, revision: 1 };
+let accountApiCalls = 0;
 let scanLocalCount = 0;
 let refreshQuotaCount = 0;
 let mockAccounts = {
@@ -131,8 +132,18 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(prefs)); return;
   }
   if (url.pathname === '/api/accounts') {
+    accountApiCalls++;
     let payload = { action: 'status' };
     if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; payload = JSON.parse(b || '{}'); }
+    if (prefs.accountSwitcher !== true) {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(
+        payload.action === 'status'
+          ? { ok: true, enabled: false, supported: true, accounts: [] }
+          : { ok: false, code: 'ACCOUNT_SWITCHER_DISABLED', error: 'Disabled' },
+      ));
+      return;
+    }
     if (payload.action === 'import-current') {
       mockAccounts = {
         ...mockAccounts,
@@ -267,10 +278,20 @@ try {
   assert.equal(await settingsTab.getAttribute('aria-selected'), 'true');
   assert.equal(await dashFrame.isVisible(), false);
 
-  // Accounts section (#229): collect active login, switch to second account, verify restart banner, two-click remove
+  // Accounts section (#229): default OFF with zero /api/accounts calls and official Chinese Google policy links; explicit On enables collect/switch/remove
   const accountsSec = panel.locator('[data-accounts-section="true"]');
   await accountsSec.waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-accounts-disabled-note="true"]').waitFor({ state: 'visible' });
+  assert.equal(accountApiCalls, 0, 'disabled-by-default account switcher must make zero /api/accounts requests');
+  assert.equal(await accountsSec.locator('[data-account-switcher-choice="false"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await accountsSec.locator('[data-account-switcher-choice="true"]').getAttribute('aria-pressed'), 'false');
+  assert.equal(await accountsSec.locator('[data-accounts-policy-google="true"]').getAttribute('href'), 'https://policies.google.com/terms?hl=zh-CN');
+  assert.equal(await accountsSec.locator('[data-accounts-policy-agy="true"]').getAttribute('href'), 'https://antigravity.google/terms/');
+
+  await accountsSec.locator('[data-account-switcher-choice="true"]').click();
   await accountsSec.locator('[data-account-uncollected-banner="true"]').waitFor({ state: 'visible' });
+  assert.equal(prefs.accountSwitcher, true);
+  assert.ok(accountApiCalls >= 1);
   await accountsSec.locator('[data-account-action="collect-banner"]').click();
   await accountsSec.locator('[data-account-row="aaaaaaaaaaaaaaaa"][data-account-active="true"]').waitFor({ state: 'visible' });
   await accountsSec.locator('[data-account-switch="bbbbbbbbbbbbbbbb"]').click();
@@ -356,7 +377,13 @@ try {
   assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard Settings');
   assert.equal(await accountsSec.locator('[data-accounts-experimental="true"]').textContent(), 'Experimental');
+  assert.equal(await accountsSec.locator('[data-accounts-policy-google="true"]').getAttribute('href'), 'https://policies.google.com/terms?hl=en');
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
+
+  // Turning account switcher back Off hides account list and shows disabled compliance notice
+  await accountsSec.locator('[data-account-switcher-choice="false"]').click();
+  await accountsSec.locator('[data-accounts-disabled-note="true"]').waitFor({ state: 'visible' });
+  assert.equal(prefs.accountSwitcher, false);
 
   // Toggle Handoff & bundled Handoff Skill independently from sidebar settings (#214)
   // and verify scrolling down before toggling does not jump back to the top

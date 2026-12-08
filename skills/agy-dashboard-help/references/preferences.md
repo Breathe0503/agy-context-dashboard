@@ -50,6 +50,7 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | `sidebarDashboard` | `true`, `false` | Sidebar dashboard entry |
 | `handoff` | `true`, `false` | Handoff to New Session (Beta) button |
 | `handoffSkill` | `true`, `false` | Bundled `agy-handoff` skill |
+| `accountSwitcher` | `true`, `false` | Opt-in local manual account switcher (Experimental, default `false`) |
 
 ## Bar layout and custom colors
 

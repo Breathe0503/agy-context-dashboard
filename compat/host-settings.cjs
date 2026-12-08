@@ -24,6 +24,7 @@ module.exports = function createHostSettings({
   quotaForecast,
   handoff,
   handoffSkill,
+  accountSwitcher = null,
   accounts = null,
   panelUrl = '',
   version = '',
@@ -356,6 +357,10 @@ module.exports = function createHostSettings({
       '.hs-btn-danger{border-color:var(--pulse-danger,#e99b9b);color:var(--pulse-danger,#e99b9b);background:transparent;}',
       '.hs-btn-danger:hover:not(:disabled){background:rgba(233,155,155,.12);}',
       '.hs-acc-note{margin:0;font-size:11px;line-height:1.45;color:var(--pulse-muted,#adb2ba);}',
+      '.hs-acc-policy-row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;}',
+      '.hs-acc-policy-links{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;}',
+      '.hs-acc-policy-link{font-size:11px;font-weight:500;color:var(--pulse-accent,#85a8ff);text-decoration:none;white-space:nowrap;}',
+      '.hs-acc-policy-link:hover{text-decoration:underline;}',
       '.hs-acc-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:8px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
       '.hs-acc-banner.is-warn{border-color:rgba(217,119,6,.55);background:rgba(217,119,6,.10);}',
       '.hs-acc-banner.is-info{border-color:rgba(49,95,196,.45);background:rgba(49,95,196,.10);}',
@@ -420,6 +425,7 @@ module.exports = function createHostSettings({
     if (quotaForecast?.error) return t('quotaForecastSaveFailed');
     if (handoff?.error) return t('handoffSaveFailed');
     if (handoffSkill?.error) return t('handoffSkillSaveFailed');
+    if (accountSwitcher?.error) return t('accountSwitcherSaveFailed');
     if (quotaDisplay?.error) return t('quotaDisplaySaveFailed');
     if (speedStyle?.error) return t('styleSaveFailed');
     return '';
@@ -476,6 +482,22 @@ module.exports = function createHostSettings({
     void quotaForecast?.choose?.(false);
     void handoff?.choose?.(true);
     void handoffSkill?.choose?.(false);
+    if (accountSwitcher?.choose) {
+      clearAccountPoll();
+      accountState.loaded = false;
+      accountState.loading = false;
+      accountState.data = null;
+      accountState.error = '';
+      accountState.info = '';
+      accountState.showImportPanel = false;
+      accountState.showFallbackGuide = false;
+      accountState.confirmRemoveId = '';
+      void accountSwitcher.choose(false);
+    }
+  }
+
+  function isAccountSwitcherEnabled() {
+    return accountSwitcher ? accountSwitcher.enabled === true : true;
   }
 
   function resolvePanelBaseUrl() {
@@ -962,6 +984,7 @@ module.exports = function createHostSettings({
     const sec = el('section', 'hs-section');
     sec.setAttribute('data-accounts-section', 'true');
 
+    const switcherEnabled = isAccountSwitcherEnabled();
     const secHead = el('div', 'hs-sec-head');
     const secTitleWrap = el('div', 'hs-sec-title-wrap');
     secTitleWrap.appendChild(el('span', '', t('settingsSectionAccounts')));
@@ -972,18 +995,68 @@ module.exports = function createHostSettings({
     secHead.appendChild(secTitleWrap);
     const headerActions = el('div', 'hs-acc-actions');
 
-    const refreshBtn = el('button', 'hs-btn', t('accountsRefresh'));
-    refreshBtn.type = 'button';
-    refreshBtn.setAttribute('data-account-action', 'refresh');
-    refreshBtn.disabled = accountState.loading || accountState.busy;
-    refreshBtn.addEventListener('click', () => {
-      accountState.showFallbackGuide = false;
-      void loadAccounts();
-    });
-    headerActions.appendChild(refreshBtn);
+    if (accountSwitcher) {
+      headerActions.appendChild(
+        segGroup(t('settingsSectionAccounts'), [
+          {
+            label: t('accountSwitcherOff'),
+            attrs: { 'data-account-switcher-choice': 'false' },
+            active: !switcherEnabled,
+            failed: Boolean(accountSwitcher.error && !switcherEnabled),
+            onClick: () => {
+              if (!switcherEnabled) return;
+              clearAccountPoll();
+              if (accountState.data?.activeLogin?.flowId && typeof accounts === 'function') {
+                void accounts({ action: 'login-cancel', flowId: accountState.data.activeLogin.flowId }).catch(() => {});
+              }
+              accountState.loaded = false;
+              accountState.loading = false;
+              accountState.data = null;
+              accountState.error = '';
+              accountState.info = '';
+              accountState.showImportPanel = false;
+              accountState.showFallbackGuide = false;
+              accountState.confirmRemoveId = '';
+              void accountSwitcher.choose(false);
+            },
+          },
+          {
+            label: t('accountSwitcherOn'),
+            attrs: { 'data-account-switcher-choice': 'true' },
+            active: switcherEnabled,
+            failed: Boolean(accountSwitcher.error && switcherEnabled),
+            onClick: () => {
+              if (switcherEnabled) return;
+              accountState.loaded = false;
+              accountState.loading = true;
+              accountState.error = '';
+              accountState.info = '';
+              void Promise.resolve(accountSwitcher.choose(true)).then(() => {
+                accountState.loading = false;
+                if (!disposed && isAccountSwitcherEnabled()) {
+                  void loadAccounts();
+                }
+              });
+            },
+          },
+        ]),
+      );
+    }
+
+    if (switcherEnabled) {
+      const refreshBtn = el('button', 'hs-btn', t('accountsRefresh'));
+      refreshBtn.type = 'button';
+      refreshBtn.setAttribute('data-account-action', 'refresh');
+      refreshBtn.disabled = accountState.loading || accountState.busy;
+      refreshBtn.addEventListener('click', () => {
+        accountState.showFallbackGuide = false;
+        void loadAccounts();
+      });
+      headerActions.appendChild(refreshBtn);
+    }
 
     const data = accountState.data;
-    if (data?.supported !== false) {
+    if (switcherEnabled && data?.supported !== false) {
       const importBtn = el('button', 'hs-btn', t('accountsImportBtn'));
       importBtn.type = 'button';
       importBtn.setAttribute('data-account-action', 'import-local-toggle');
@@ -1030,7 +1103,32 @@ module.exports = function createHostSettings({
 
     secHead.appendChild(headerActions);
     sec.appendChild(secHead);
-    sec.appendChild(el('p', 'hs-acc-note', t('accountsComplianceNote')));
+
+    const policyRow = el('div', 'hs-acc-policy-row');
+    policyRow.appendChild(el('p', 'hs-acc-note', t('accountsComplianceNote')));
+    const policyLinks = el('div', 'hs-acc-policy-links');
+    const googleTermsLink = el('a', 'hs-acc-policy-link', t('accountsPolicyGoogleLabel'));
+    googleTermsLink.href = t('accountsPolicyGoogleUrl');
+    googleTermsLink.target = '_blank';
+    googleTermsLink.rel = 'noopener noreferrer';
+    googleTermsLink.setAttribute('data-accounts-policy-google', 'true');
+    const agyTermsLink = el('a', 'hs-acc-policy-link', t('accountsPolicyAgyLabel'));
+    agyTermsLink.href = t('accountsPolicyAgyUrl');
+    agyTermsLink.target = '_blank';
+    agyTermsLink.rel = 'noopener noreferrer';
+    agyTermsLink.setAttribute('data-accounts-policy-agy', 'true');
+    policyLinks.appendChild(googleTermsLink);
+    policyLinks.appendChild(agyTermsLink);
+    policyRow.appendChild(policyLinks);
+    sec.appendChild(policyRow);
+
+    if (!switcherEnabled) {
+      const offBanner = el('div', 'hs-acc-banner');
+      offBanner.setAttribute('data-accounts-disabled-note', 'true');
+      offBanner.appendChild(el('span', 'hs-acc-banner-text', t('accountsDisabledNote')));
+      sec.appendChild(offBanner);
+      return sec;
+    }
 
     if (accountState.loading && !accountState.loaded) {
       sec.appendChild(el('p', 'hs-acc-msg', t('accountsLoading')));
@@ -1486,7 +1584,7 @@ module.exports = function createHostSettings({
     if (disposed || !panelRootEl) return;
     const showTabs = canShowDashboard();
     const effectiveTab = showTabs ? (activeTab === 'settings' ? 'settings' : 'dashboard') : 'settings';
-    if (effectiveTab === 'settings' && typeof accounts === 'function' && !accountState.loaded && !accountState.loading) {
+    if (effectiveTab === 'settings' && isAccountSwitcherEnabled() && typeof accounts === 'function' && !accountState.loaded && !accountState.loading) {
       void loadAccounts({ skipInitialRender: true });
     }
     const order = barPrefs?.order || ['speed', 'cache', 'quota', 'context'];
@@ -1541,6 +1639,8 @@ module.exports = function createHostSettings({
       quotaForecast?.enabled,
       handoff?.enabled,
       handoffSkill?.enabled,
+      accountSwitcher?.enabled,
+      accountSwitcher?.error,
       accountSig,
       err,
     ]);
@@ -2203,7 +2303,7 @@ module.exports = function createHostSettings({
     if (mountedContentPane.dataset) mountedContentPane.dataset.agPulseSettingsActive = 'true';
     mountedContentPane.setAttribute('data-ag-pulse-settings-active', 'true');
     if (panelHost) panelHost.hidden = false;
-    if (typeof accounts === 'function' && accountState.loaded && !accountState.busy && !accountState.data?.activeLogin) {
+    if (isAccountSwitcherEnabled() && typeof accounts === 'function' && accountState.loaded && !accountState.busy && !accountState.data?.activeLogin) {
       void loadAccounts({ silent: true });
     }
     renderPanel(true);

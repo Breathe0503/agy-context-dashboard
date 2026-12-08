@@ -729,7 +729,8 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     removeEventListener(type) { delete winListeners[type]; },
   };
   win.top = win;
-  const hs = createHostSettings({
+  const accountSwitcher = language.connectAccountSwitcher({ write, changed: () => hs?.sync() });
+  let hs = createHostSettings({
     language,
     preferences: language.connectPreferences({ read: async () => ({ language: 'zh-CN' }), write, cache: () => {} }),
     barPrefs: language.connectBarPreferences({ write }),
@@ -748,6 +749,7 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     turnFooter: language.connectTurnFooter({ write }),
     sidebarDashboard: language.connectSidebarDashboard({ write }),
     quotaFetch: language.connectQuotaFetch({ write }),
+    accountSwitcher,
     accounts: accountsBridge,
     document: doc,
     window: win,
@@ -757,9 +759,22 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   const navBtn = doc.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]');
   navBtn.click();
   await new Promise(r => setImmediate(r));
-  const sec = pane.querySelector('[data-accounts-section="true"]');
+  let sec = pane.querySelector('[data-accounts-section="true"]');
   assert.ok(sec, 'accounts section renders inside Settings');
   assert.equal(sec.querySelector('[data-accounts-experimental="true"]')?.textContent, '实验功能版');
+  // Default OFF: zero account status calls, disabled notice shown, official Google Chinese & Antigravity policy links present
+  assert.equal(calls.length, 0, 'must not query accounts/keychain while accountSwitcher is Off by default');
+  assert.ok(sec.querySelector('[data-accounts-disabled-note="true"]'));
+  assert.equal(sec.querySelector('[data-accounts-policy-google="true"]')?.href, 'https://policies.google.com/terms?hl=zh-CN');
+  assert.equal(sec.querySelector('[data-accounts-policy-agy="true"]')?.href, 'https://antigravity.google/terms/');
+  assert.equal(sec.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'), null);
+
+  // User explicitly clicks "开启" (On) -> loads accounts
+  sec.querySelector('[data-account-switcher-choice="true"]').click();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  sec = pane.querySelector('[data-accounts-section="true"]');
+  assert.equal(accountSwitcher.enabled, true);
   assert.ok(sec.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'));
   assert.ok(sec.querySelector('[data-account-switch="bbbbbbbbbbbbbbbb"]'));
 
@@ -778,11 +793,18 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   assert.ok(calls.some(c => c.action === 'remove' && c.accountId === 'aaaaaaaaaaaaaaaa'));
   assert.equal(pane.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'), null);
 
-  // Resetting display preferences must NOT invoke any account mutation
+  // Resetting display preferences turns accountSwitcher back Off without invoking any account mutation
   const countBeforeReset = calls.length;
   pane.querySelector('[id="host-settings-reset"]').click();
   await new Promise(r => setImmediate(r));
   assert.equal(calls.length, countBeforeReset, 'resetAll must not touch accounts');
+  assert.equal(accountSwitcher.enabled, false, 'resetAll returns experimental account switcher to Off');
+  assert.ok(pane.querySelector('[data-accounts-disabled-note="true"]'));
+
+  // Re-enable to verify manual-only import & active-only refresh guards
+  pane.querySelector('[data-account-switcher-choice="true"]').click();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
 
   // Strict manual-only import guard: opening Import panel must NOT fire scan-local or import-local automatically
   pane.querySelector('[data-account-action="import-local-toggle"]').click();

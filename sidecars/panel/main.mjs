@@ -84,6 +84,35 @@ const handleAccountRequest = async (input = {}) => {
     return { ok: false, code: 'NOT_OWNER', error: 'Sidecar ownership changed' };
   }
   runtimeSettings();
+  const readPrefs = typeof preferences.get === 'function' ? preferences.get() : preferences.snapshot();
+  const prefs = await Promise.resolve(readPrefs).catch(() => ({}));
+  if (prefs?.accountSwitcher !== true) {
+    if (accountManager.activeLogin) await accountManager.cancelAcpLogin().catch(() => {});
+    if (accountManager.activePick) accountManager.cleanupActivePick?.();
+    const action = typeof input?.action === 'string' ? input.action : 'status';
+    if (action === 'status') {
+      return {
+        ok: true,
+        enabled: false,
+        supported: true,
+        accounts: [],
+        currentAccountId: null,
+        restartRequired: false,
+        switchIncomplete: false,
+        uncollectedLogin: null,
+        stashedLogin: null,
+        activeLogin: null,
+        lastLoginOutcome: null,
+        activePick: null,
+        lastPickOutcome: null,
+      };
+    }
+    return {
+      ok: false,
+      code: 'ACCOUNT_SWITCHER_DISABLED',
+      error: 'Local manual account switcher is turned off in Settings.',
+    };
+  }
   return accountManager.request(input);
 };
 let liveComposerModel = null;

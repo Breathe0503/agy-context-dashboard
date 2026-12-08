@@ -64,6 +64,7 @@ Keep a minimal pill strip beside the input. Hover for full details, or open the 
 - **Context drilldown & Handoff**: 8-category host context breakdown (`Bar` / `List` / `Map` 100-cell grid), dual `20K` customization budgets, and an 80% waterline **Handoff (Beta)** trigger that launches a fresh session via native RPC.
 - **Subagents & Live Running Sessions**: Separate and rolled-up subagent/Swarm totals plus an auto-hiding Live Running Sessions chip with active steps and waiting blockers.
 - **Adaptive & unobtrusive**: Flexible `inline / footer / topbar` placement with borderless pill style, 4-icon narrow fallback, persistent 3-language UI, and live theme adaptation.
+- **Opt-in manual account switcher (Experimental)**: Disabled by default; when explicitly enabled, switches personal/work accounts locally via the OS keychain + `AES-256-GCM` encrypted vault with zero auto-rotation and zero outbound Google requests.
 - **Local-only & private**: Talks only to loopback endpoints and persists whitelisted numeric summaries only—never prompts, replies, emails, or credentials. [Full feature details & more screenshots →](docs/FEATURES.md)
 
 ## Install
@@ -140,6 +141,21 @@ Remote SSH windows read sanitized telemetry directly via the renderer's Connect-
 
 </details>
 
+### Local Manual Account Switcher (Experimental)
+
+For developers who separate a **personal account and a work account on the same machine**, **`agy dashboard → Settings`** includes an optional **Accounts (Local Manual Switch) `Experimental`** card at the top:
+
+1. **How to Use (Off by Default, Explicit Opt-In)**:
+   - **Turn on explicitly**: The switcher ships **Off by default** (while off, the plugin never reads the OS keychain or touches credentials). Review the linked official Google Terms on the card first, then toggle the top-right switch to **On** (you can switch it back to **Off** anytime with one click).
+   - **Collect / Add / Import accounts**: Click **Collect current** to enroll the active sign-in; click **+ Add account** to delegate sign-in to your local official `agy acp --login` CLI and paste the callback URL or code; or click **Import local** to manually preview and import a selected local credential JSON file into the encrypted vault (never auto-scans, never auto-imports, and never modifies source files or your active OS login).
+   - **Manual switch & quota display**: Click **Switch** on a saved account and then **Relaunch Antigravity** to apply. Only the **currently active account** reads live `Ultra / Pro / Free` tier badges and `5h / weekly` progress bars from the local Antigravity Language Server; inactive accounts display read-only local snapshots from their last active session (or *"Switch to this account to check quota"* until used). If an older backup is flagged `Old token` or opens the sign-in screen, click **Re-auth** once; **Remove** deletes only the plugin's local copy and never signs out your OS session.
+2. **Policy Alignment & Official Google Terms**:
+   - Official policy pages: [**Google Terms of Service**](https://policies.google.com/terms?hl=en) ([**中文条款**](https://policies.google.com/terms?hl=zh-CN)) · [**Google Antigravity Additional Terms of Service (Section 6)**](https://antigravity.google/terms/)
+   - Hard technical boundaries enforced in code: **(1) Off by default (Opt-in)**—the sidecar backend physically blocks all keychain access while disabled; **(2) Zero outbound Google requests**—no bundled OAuth client and zero requests to Google OAuth / Cloud Code endpoints (all sign-ins and token refreshes are performed natively by official `agy` / Antigravity Desktop); **(3) Manual single-active switching only**—zero auto-rotation on quota exhaustion or errors, and no multi-account pooling or sharing; **(4) Zero binary patching & local encryption**—never modifies `resources/app.asar`, storing backups locally with an OS-keychain-backed random key + `AES-256-GCM` (`0600`).
+3. **Experimental Risk & Disclaimer**:
+   - This module is **Experimental** and may stop working if future Antigravity updates change OS keychain layouts (click **Re-auth** or toggle the feature **Off** if affected).
+   - Users must comply with the [Google Terms of Service](https://policies.google.com/terms?hl=en) and [Google Antigravity Additional Terms of Service](https://antigravity.google/terms/) (account sharing, quota pooling, automated rotation, and unauthorized credential extraction are strictly prohibited). Enabling and using this experimental feature is entirely at your own discretion and risk; the authors and contributors assume no liability for any Antigravity access restrictions, sign-in invalidation, or compliance consequences resulting from misuse or Terms violations.
+
 ## Docs
 
 Only whitelisted numeric statistics and model/status summaries are stored (never prompts, replies, emails, or credentials):
@@ -176,7 +192,7 @@ Allowlist packaging writes ZIP and SHA256 outputs to `dist/` (excluding credenti
 
 ## License & Disclaimer
 
-Source code is licensed under [MIT](LICENSE); Antigravity binaries, SDKs, and backups are not distributed. This project is an independent, unofficial open-source extension unaffiliated with Google or Antigravity. While default installation never patches `resources/app.asar`, it interacts with the client through local loopback (`127.0.0.1`) debugging and read-only local telemetry; users assume all Terms of Service and compliance responsibilities, and may restrict usage to the native Side Panel view if preferred.
+Source code is licensed under [MIT](LICENSE); Antigravity binaries, SDKs, and backups are not distributed. This project is an independent, unofficial open-source extension unaffiliated with Google or Antigravity. While default installation never patches `resources/app.asar`, it interacts with the client through local loopback (`127.0.0.1`) debugging and read-only local telemetry, and the optional **Local Manual Account Switcher (Experimental)** is disabled by default and accesses the local OS keychain only when explicitly turned on by the user. Please review and comply with the [Google Terms of Service](https://policies.google.com/terms?hl=en) and [Google Antigravity Additional Terms of Service](https://antigravity.google/terms/); users assume all Terms of Service and compliance responsibilities (and may keep the account switcher turned off or restrict usage to the native Side Panel view).
 
 ## Star History
 
