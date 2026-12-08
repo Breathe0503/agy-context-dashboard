@@ -1411,9 +1411,10 @@ try {
   const panelLiveCardB = embedFrame.locator(`#panel-live-list [data-live-session-id="${cidB}"]`);
   await panelLiveCardB.waitFor({ state: 'visible' });
   assert.equal(await panelLiveCardB.locator('.panel-live-jump-hint').count(), 1, 'embedded hostNav panel live card must render jump hint');
-  const panelCidChip = panelLiveCardB.locator('.panel-cid-chip');
-  assert.equal(await panelCidChip.textContent(), cidB.slice(0, 8));
+  const panelCidChip = panelLiveCardB.locator('.panel-live-top .panel-cid-chip');
+  assert.equal(await panelCidChip.textContent(), `会话 ${cidB.slice(0, 8)}`);
   assert.ok((await panelCidChip.getAttribute('title') || '').includes(cidB));
+  assert.equal((await panelLiveCardB.locator('.panel-live-foot').textContent() || '').includes('steps'), false, 'panel live footer must omit fallback step count');
   await panelCidChip.click();
   assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 0, 'clicking Conversation ID chip must not trigger host jump');
   await panelLiveCardB.locator('.panel-live-name').click();
@@ -1427,7 +1428,7 @@ try {
   assert.equal(await embedFrame.locator('#session-usage-overview').isVisible(), false, 'global usage overview must auto-hide while inspecting another session');
   await embedFrame.locator('#session-context-bar.is-inspected').waitFor({ state: 'visible' });
   assert.equal(await embedFrame.locator('#session-context-title').textContent(), 'Background worker session');
-  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), cidB.slice(0, 8));
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), `会话 ${cidB.slice(0, 8)}`);
   assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), true);
   assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), true);
   assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 1, 'Details button must stay in panel and not emit host navigate postMessage');
@@ -1440,7 +1441,7 @@ try {
   await embedFrame.locator('#session-context-reset').click();
   await embedFrame.locator('#view-session-tab').filter({ hasText: '当前会话' }).waitFor();
   await embedFrame.locator('#session-usage-overview').waitFor({ state: 'visible' });
-  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), cidA.slice(0, 8));
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), `会话 ${cidA.slice(0, 8)}`);
   assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), false);
   assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), false);
 

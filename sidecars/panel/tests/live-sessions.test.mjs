@@ -154,7 +154,7 @@ test('runtime bridge passes includeLiveSessions explicitly and inline widget exp
   assert.ok(detailBlock.includes('openDashboardForConversation'), 'openSessionDetail must still open Dashboard token detail');
   assert.ok(widgetSrc.includes('live-cid-chip') && panelApp.includes('panel-cid-chip') && panelHtml.includes('id="session-context-bar"'));
   assert.ok(i18nSrc.includes("panelViewInspectedSession:'Selected session'") && i18nSrc.includes("panelViewInspectedSession:'已选会话'") && i18nSrc.includes("panelViewInspectedSession:'已選工作階段'"));
-  assert.ok(i18nSrc.includes("liveSessionsCopyIdTip:'Click to copy full Conversation ID'") && i18nSrc.includes("liveSessionsIdCopied:'Copied'"));
+  assert.ok(i18nSrc.includes("liveSessionsCopyIdTip:'Click to copy full Conversation ID'") && i18nSrc.includes("liveSessionsIdPrefix:'ID'") && i18nSrc.includes("liveSessionsIdPrefix:'会话'") && i18nSrc.includes("liveSessionsIdCopied:'Copied'"));
   assert.ok(panelApp.includes("_initialUrlParams?.get('hostNav') === '1'") || panelApp.includes("new URLSearchParams(window.location.search).get('hostNav') === '1'"));
   assert.ok(panelApp.includes("type: 'ag-pulse-navigate-conversation'"));
   const storeSrc = await readFile(new URL('../store.mjs', import.meta.url), 'utf8');

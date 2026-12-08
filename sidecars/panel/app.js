@@ -230,10 +230,10 @@ function renderSessionContextBar() {
   }
   const cidBtn = $('session-context-cid');
   if (cidBtn) {
-    const shortId = cid.slice(0, 8);
+    const cidLabel = `${t('liveSessionsIdPrefix')} ${cid.slice(0, 8)}`;
     cidBtn.hidden = false;
     cidBtn.dataset.cid = cid;
-    if (cidBtn.dataset.copied !== 'true' && cidBtn.textContent !== shortId) cidBtn.textContent = shortId;
+    if (cidBtn.dataset.copied !== 'true' && cidBtn.textContent !== cidLabel) cidBtn.textContent = cidLabel;
     cidBtn.title = `Conversation ID: ${cid} · ${t('liveSessionsCopyIdTip')}`;
   }
   const actions = $('session-context-actions');
@@ -2609,11 +2609,31 @@ function renderPanelLiveSessions() {
     item.tabIndex = 0;
     if (isCur) { item.dataset.current = 'true'; item.setAttribute('aria-current', 'true'); }
     if (hostNavEnabled) item.title = t('liveSessionsJumpTip');
+    const sidLower = String(s.id || '').toLowerCase();
     const top = document.createElement('div'); top.className = 'panel-live-top';
     const dot = document.createElement('span'); dot.className = s.waitingBlocker ? 'panel-live-dot is-blocker' : 'panel-live-dot'; dot.setAttribute('aria-hidden', 'true');
     const name = Object.assign(document.createElement('span'), { className: 'panel-live-name', textContent: s.title });
     top.append(dot, name);
     if (isCur) top.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
+    if (sidLower) {
+      const cidLabel = `${t('liveSessionsIdPrefix')} ${sidLower.slice(0, 8)}`;
+      const cidChip = Object.assign(document.createElement('button'), {
+        type: 'button',
+        className: 'panel-cid-chip',
+        textContent: cidLabel,
+        title: `Conversation ID: ${s.id} · ${t('liveSessionsCopyIdTip')}`,
+      });
+      cidChip.dataset.liveCid = s.id;
+      cidChip.addEventListener('click', e => {
+        e.stopPropagation();
+        void copyTextToClipboard(s.id).then(copied => {
+          if (!copied || !cidChip.isConnected) return;
+          cidChip.textContent = t('liveSessionsIdCopied');
+          setTimeout(() => { if (cidChip.isConnected) cidChip.textContent = cidLabel; }, 1400);
+        });
+      });
+      top.append(cidChip);
+    }
     if (hostNavEnabled) {
       const jumpHint = Object.assign(document.createElement('span'), { className: 'panel-live-jump-hint', textContent: `${t('liveSessionsJump')} ↗` });
       jumpHint.setAttribute('aria-hidden', 'true');
@@ -2642,30 +2662,10 @@ function renderPanelLiveSessions() {
     }
     const foot = document.createElement('div'); foot.className = 'panel-live-foot';
     const metrics = document.createElement('span'); metrics.className = 'panel-live-metrics';
-    const sidLower = String(s.id || '').toLowerCase();
-    if (sidLower) {
-      const shortId = sidLower.slice(0, 8);
-      const cidChip = Object.assign(document.createElement('button'), {
-        type: 'button',
-        className: 'panel-cid-chip',
-        textContent: shortId,
-        title: `Conversation ID: ${s.id} · ${t('liveSessionsCopyIdTip')}`,
-      });
-      cidChip.dataset.liveCid = s.id;
-      cidChip.addEventListener('click', e => {
-        e.stopPropagation();
-        void copyTextToClipboard(s.id).then(copied => {
-          if (!copied || !cidChip.isConnected) return;
-          cidChip.textContent = t('liveSessionsIdCopied');
-          setTimeout(() => { if (cidChip.isConnected) cidChip.textContent = shortId; }, 1400);
-        });
-      });
-      metrics.append(cidChip);
-    }
     const parts = [];
     if (typeof s.tps === 'number') parts.push(`${s.tps} t/s`);
     if (typeof s.contextPercent === 'number') parts.push(`${s.contextPercent}%`);
-    const metricText = parts.join(' · ') || (s.stepCount ? `${s.stepCount} steps` : '');
+    const metricText = parts.join(' · ');
     if (metricText) metrics.append(document.createTextNode(metricText));
     if (typeof s.contextPercent === 'number') {
       const mc = document.createElement('span'); mc.className = 'panel-live-ctx';
@@ -2729,7 +2729,7 @@ function renderSessionsList() {
         if (s.id) {
           leftMeta.append(Object.assign(document.createElement('span'), {
             className: 'session-row-cid',
-            textContent: String(s.id).slice(0, 8),
+            textContent: `${t('liveSessionsIdPrefix')} ${String(s.id).slice(0, 8)}`,
             title: `Conversation ID: ${s.id}`,
           }));
         }
@@ -3701,12 +3701,12 @@ $('session-context-cid')?.addEventListener('click',()=>{
   const btn=$('session-context-cid');
   const cid=btn?.dataset?.cid||'';
   if(!cid||!btn)return;
-  const shortId=cid.slice(0,8);
+  const cidLabel=`${t('liveSessionsIdPrefix')} ${cid.slice(0,8)}`;
   void copyTextToClipboard(cid).then(copied=>{
     if(!copied||!btn.isConnected)return;
     btn.dataset.copied='true';
     btn.textContent=t('liveSessionsIdCopied');
-    setTimeout(()=>{if(btn.isConnected){delete btn.dataset.copied;btn.textContent=shortId;}},1400);
+    setTimeout(()=>{if(btn.isConnected){delete btn.dataset.copied;btn.textContent=cidLabel;}},1400);
   });
 });
 for (const kind of ['scope', 'model', 'role']) {

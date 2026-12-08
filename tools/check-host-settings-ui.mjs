@@ -490,10 +490,11 @@ try {
     return hint && parseFloat(getComputedStyle(hint).opacity) < 0.1;
   }, cidUnmounted);
 
-  // Conversation ID chip renders 8-char prefix with full UUID tooltip, suppresses jump hint, and does not trigger jump/dashboard
-  const cidChip = unmountedCard.locator('.live-cid-chip');
-  assert.equal(await cidChip.textContent(), cidUnmounted.slice(0, 8));
+  // Conversation ID chip sits beside session name with localized ID prefix, suppresses jump hint, and footer omits steps count
+  const cidChip = unmountedCard.locator('.live-item-top .live-cid-chip');
+  assert.equal(await cidChip.textContent(), `ID ${cidUnmounted.slice(0, 8)}`);
   assert.ok((await cidChip.getAttribute('title') || '').includes(cidUnmounted));
+  assert.equal((await unmountedCard.locator('.live-foot').textContent() || '').includes('steps'), false, 'footer must omit fallback step count');
   await cidChip.hover();
   await page.waitForFunction((id) => {
     const sr = document.getElementById('ag-pulse-status-bar')?.shadowRoot;
