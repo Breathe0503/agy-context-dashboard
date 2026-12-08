@@ -499,21 +499,57 @@ module.exports = function createHostSettings({
     void handoff?.choose?.(false);
     void handoffSkill?.choose?.(false);
     if (accountSwitcher?.choose) {
-      clearAccountPoll();
-      accountState.loaded = false;
-      accountState.loading = false;
-      accountState.data = null;
-      accountState.error = '';
-      accountState.info = '';
-      accountState.showImportPanel = false;
-      accountState.showFallbackGuide = false;
-      accountState.confirmRemoveId = '';
+      resetAccountSwitcherUiState();
       void accountSwitcher.choose(false);
     }
   }
 
   function isAccountSwitcherEnabled() {
-    return accountSwitcher ? accountSwitcher.enabled === true : true;
+    return Boolean(accountSwitcher && accountSwitcher.enabled === true);
+  }
+
+  function hasAccountSwitcherUiState() {
+    return Boolean(
+      accountPollTimer !== null
+      || accountState.loaded
+      || accountState.loading
+      || accountState.busy
+      || accountState.data
+      || accountState.error
+      || accountState.info
+      || accountState.confirmRemoveId
+      || accountState.showFallbackGuide
+      || accountState.showImportPanel
+      || accountState.importScanning
+      || accountState.importPathDraft
+      || accountState.importActivePath
+      || accountState.importScan
+      || accountState.pickingFile
+      || accountState.pasteDraft,
+    );
+  }
+
+  function resetAccountSwitcherUiState() {
+    clearAccountPoll();
+    accountEpoch++;
+    accountState.loaded = false;
+    accountState.loading = false;
+    accountState.busy = false;
+    accountState.switchingId = '';
+    accountState.data = null;
+    accountState.error = '';
+    accountState.info = '';
+    accountState.confirmRemoveId = '';
+    accountState.showFallbackGuide = false;
+    accountState.showImportPanel = false;
+    accountState.importScanning = false;
+    accountState.importPathDraft = '';
+    accountState.importActivePath = null;
+    accountState.importScan = null;
+    accountState.pickingFile = false;
+    accountState.pasteDraft = '';
+    accountState.copiedLink = false;
+    accountState.relaunchState = '';
   }
 
   function resolvePanelBaseUrl() {
@@ -704,14 +740,14 @@ module.exports = function createHostSettings({
 
   function scheduleAccountPoll() {
     clearAccountPoll();
-    if (disposed || !active || typeof accounts !== 'function') return;
+    if (disposed || !active || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const needsPoll = accountState.data?.activeLogin?.status === 'completing'
       || accountState.pickingFile
       || Boolean(accountState.data?.activePick);
     if (!needsPoll) return;
     accountPollTimer = setTimeout(() => {
       accountPollTimer = null;
-      if (!disposed && active) void loadAccounts({ silent: true });
+      if (!disposed && active && isAccountSwitcherEnabled()) void loadAccounts({ silent: true });
     }, 1200);
   }
 
@@ -763,7 +799,7 @@ module.exports = function createHostSettings({
   }
 
   async function scanLocalCredentials(rawPath = null) {
-    if (disposed || typeof accounts !== 'function') return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const targetPath = typeof rawPath === 'string' && rawPath.trim() ? rawPath.trim() : null;
     accountState.importScanning = true;
     accountState.importActivePath = targetPath;
@@ -790,7 +826,7 @@ module.exports = function createHostSettings({
   }
 
   async function browseLocalImportFile() {
-    if (disposed || typeof accounts !== 'function' || accountState.busy || accountState.pickingFile) return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function' || accountState.busy || accountState.pickingFile) return;
     accountState.pickingFile = true;
     accountState.error = '';
     accountState.info = '';
@@ -816,6 +852,7 @@ module.exports = function createHostSettings({
   }
 
   async function runLocalImport({ path = null, accountIds = null } = {}) {
+    if (!isAccountSwitcherEnabled()) return;
     await runAccountAction(
       {
         action: 'import-local',
@@ -850,7 +887,7 @@ module.exports = function createHostSettings({
   }
 
   async function loadAccounts({ silent = false, skipInitialRender = false } = {}) {
-    if (disposed || typeof accounts !== 'function') return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const epoch = ++accountEpoch;
     if (!silent) {
       accountState.loading = true;
@@ -875,7 +912,7 @@ module.exports = function createHostSettings({
   }
 
   async function runAccountAction(payload, { switchingId = '', onDone = null } = {}) {
-    if (disposed || typeof accounts !== 'function' || accountState.busy) return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function' || accountState.busy) return;
     accountState.busy = true;
     accountState.switchingId = switchingId;
     accountState.error = '';
@@ -1021,18 +1058,11 @@ module.exports = function createHostSettings({
             failed: Boolean(accountSwitcher.error && !switcherEnabled),
             onClick: () => {
               if (!switcherEnabled) return;
-              clearAccountPoll();
-              if (accountState.data?.activeLogin?.flowId && typeof accounts === 'function') {
-                void accounts({ action: 'login-cancel', flowId: accountState.data.activeLogin.flowId }).catch(() => {});
+              const activeFlowId = accountState.data?.activeLogin?.flowId || '';
+              resetAccountSwitcherUiState();
+              if (activeFlowId && typeof accounts === 'function') {
+                void accounts({ action: 'login-cancel', flowId: activeFlowId }).catch(() => {});
               }
-              accountState.loaded = false;
-              accountState.loading = false;
-              accountState.data = null;
-              accountState.error = '';
-              accountState.info = '';
-              accountState.showImportPanel = false;
-              accountState.showFallbackGuide = false;
-              accountState.confirmRemoveId = '';
               void accountSwitcher.choose(false);
             },
           },
@@ -2660,6 +2690,9 @@ module.exports = function createHostSettings({
     },
     sync() {
       if (disposed) return;
+      if (!isAccountSwitcherEnabled() && hasAccountSwitcherUiState()) {
+        resetAccountSwitcherUiState();
+      }
       const nextNavLabel = navLabelText();
       if (navLabelEl && navLabelEl.textContent !== nextNavLabel) navLabelEl.textContent = nextNavLabel;
       panelThemeController?.setThemeMode?.(themeModePref?.value || 'auto');
