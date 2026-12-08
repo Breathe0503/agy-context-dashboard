@@ -312,6 +312,8 @@ module.exports = function createHostSettings({
       '.hs-reset:hover{background:var(--pulse-hover,#292b2e);}',
       '.hs-section{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:11px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-card,#2a2c2f);}',
       '.hs-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--pulse-label,#b8bdc5);}',
+      '.hs-sec-title-wrap{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;}',
+      '.hs-exp-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:600;line-height:1.4;letter-spacing:.02em;color:#f59e0b;background:rgba(217,119,6,.14);border:1px solid rgba(217,119,6,.32);flex:none;}',
       '.hs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;}',
       '.hs-row-label{display:flex;flex-direction:column;gap:2px;min-width:0;}',
       '.hs-row-title{font-size:13px;color:var(--pulse-foreground,#e1e3e7);}',
@@ -961,7 +963,13 @@ module.exports = function createHostSettings({
     sec.setAttribute('data-accounts-section', 'true');
 
     const secHead = el('div', 'hs-sec-head');
-    secHead.appendChild(el('span', '', t('settingsSectionAccounts')));
+    const secTitleWrap = el('div', 'hs-sec-title-wrap');
+    secTitleWrap.appendChild(el('span', '', t('settingsSectionAccounts')));
+    const expBadge = el('span', 'hs-exp-badge', t('accountsExperimentalBadge'));
+    expBadge.title = t('accountsExperimentalTip');
+    expBadge.setAttribute('data-accounts-experimental', 'true');
+    secTitleWrap.appendChild(expBadge);
+    secHead.appendChild(secTitleWrap);
     const headerActions = el('div', 'hs-acc-actions');
 
     const refreshBtn = el('button', 'hs-btn', t('accountsRefresh'));

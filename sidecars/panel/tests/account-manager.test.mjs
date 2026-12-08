@@ -759,6 +759,7 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   await new Promise(r => setImmediate(r));
   const sec = pane.querySelector('[data-accounts-section="true"]');
   assert.ok(sec, 'accounts section renders inside Settings');
+  assert.equal(sec.querySelector('[data-accounts-experimental="true"]')?.textContent, '实验功能版');
   assert.ok(sec.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'));
   assert.ok(sec.querySelector('[data-account-switch="bbbbbbbbbbbbbbbb"]'));
 

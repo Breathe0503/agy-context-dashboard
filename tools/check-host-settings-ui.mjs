@@ -348,12 +348,14 @@ try {
   assert.deepEqual(prefs.barHidden, ['speed']);
 
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard 设置');
+  assert.equal(await accountsSec.locator('[data-accounts-experimental="true"]').textContent(), '实验功能版');
   assert.equal(await panel.locator('.hs-row-title', { hasText: '仪表盘语言' }).count(), 1);
   await panel.locator('[data-language-choice="en"]').click();
   await page.waitForFunction(() => document.querySelector('[data-ag-pulse-settings-panel="true"]')?.getAttribute('lang') === 'en');
   assert.equal(prefs.language, 'en');
   assert.equal(await navBtn.locator('.ag-pulse-sidebar-nav-label').textContent(), 'agy dashboard');
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard Settings');
+  assert.equal(await accountsSec.locator('[data-accounts-experimental="true"]').textContent(), 'Experimental');
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
 
   // Toggle Handoff & bundled Handoff Skill independently from sidebar settings (#214)
