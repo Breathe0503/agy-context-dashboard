@@ -40,7 +40,7 @@ let mockAccounts = {
       planTag: 'Ultra',
       quotaLive: false,
       quotaUpdatedAt: '2026-12-07T10:00:00Z',
-      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.92, resetAt: '2026-12-08T04:00:00Z' }, weekly: { available: true, remaining: 0.96, resetAt: '2026-12-13T00:00:00Z' } } }],
+      groups: [{ id: 'gemini', name: 'Gemini Models', windows: { '5h': { available: true, remaining: 0.92, resetAt: '2026-12-08T04:00:00Z' }, weekly: { available: true, remaining: 0.96, resetAt: '2026-12-13T00:00:00Z' } } }],
     },
   ],
   uncollectedLogin: { id: 'aaaaaaaaaaaaaaaa', maskedLabel: 'a***@gmail.com', planTag: 'Pro' },
@@ -275,6 +275,30 @@ try {
   await accountsSec.locator('[data-account-row="aaaaaaaaaaaaaaaa"][data-account-active="true"]').waitFor({ state: 'visible' });
   await accountsSec.locator('[data-account-switch="bbbbbbbbbbbbbbbb"]').click();
   await accountsSec.locator('[data-account-row="bbbbbbbbbbbbbbbb"][data-account-active="true"]').waitFor({ state: 'visible' });
+  const quotaBarGeometry = await page.evaluate(() => {
+    const sr = document.querySelector('[data-ag-pulse-settings-panel="true"]')?.shadowRoot;
+    const rows = [...(sr?.querySelectorAll('[data-account-row="bbbbbbbbbbbbbbbb"] .hs-acc-qrow') || [])];
+    return rows.map(row => {
+      const name = row.querySelector('.hs-acc-qname');
+      const track = row.querySelector('.hs-acc-track');
+      const val = row.querySelector('.hs-acc-qval');
+      const nr = name.getBoundingClientRect();
+      const tr = track.getBoundingClientRect();
+      const vr = val.getBoundingClientRect();
+      return {
+        label: name.textContent,
+        noNameTrackOverlap: nr.right <= tr.left + 0.5,
+        noTrackValOverlap: tr.right <= vr.left + 0.5,
+        noNameOverflow: name.scrollWidth <= name.clientWidth + 1,
+        trackLeft: Math.round(tr.left),
+      };
+    });
+  });
+  assert.equal(quotaBarGeometry.length, 2);
+  assert.equal(quotaBarGeometry[0].label, 'Gemini 5 小时');
+  assert.equal(quotaBarGeometry[1].label, 'Gemini 每周');
+  assert.ok(quotaBarGeometry.every(g => g.noNameTrackOverlap && g.noTrackValOverlap && g.noNameOverflow), JSON.stringify(quotaBarGeometry));
+  assert.ok(Math.abs(quotaBarGeometry[0].trackLeft - quotaBarGeometry[1].trackLeft) <= 1, '5h and weekly progress tracks must align vertically');
   await accountsSec.locator('[data-account-restart-banner="true"]').waitFor({ state: 'visible' });
   await accountsSec.locator('[data-account-remove="aaaaaaaaaaaaaaaa"]').click();
   await accountsSec.locator('[data-account-remove-confirm="aaaaaaaaaaaaaaaa"]').click();

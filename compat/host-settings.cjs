@@ -360,7 +360,7 @@ module.exports = function createHostSettings({
       '.hs-acc-list{display:flex;flex-direction:column;gap:8px;}',
       '.hs-acc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:9px;border:1px solid var(--pulse-separator,rgba(255,255,255,.08));background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
       '.hs-acc-card.is-active{border-color:var(--pulse-accent,#85a8ff);}',
-      '.hs-acc-id{display:flex;align-items:center;gap:10px;min-width:190px;flex:1 1 210px;}',
+      '.hs-acc-id{display:flex;align-items:center;gap:10px;min-width:175px;flex:1 1 185px;}',
       '.hs-acc-avatar{width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none;background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);text-transform:uppercase;}',
       '.hs-acc-avatar.is-active{background:rgba(49,95,196,.20);color:var(--pulse-accent,#85a8ff);}',
       '.hs-acc-meta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}',
@@ -372,15 +372,15 @@ module.exports = function createHostSettings({
       '.hs-acc-badge.is-pro{background:rgba(2,132,199,.18);color:#38bdf8;}',
       '.hs-acc-badge.is-free{background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);}',
       '.hs-acc-sub{font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
-      '.hs-acc-quota{display:flex;flex-direction:column;gap:5px;min-width:210px;flex:1.2 1 240px;}',
-      '.hs-acc-qrow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
-      '.hs-acc-qname{min-width:68px;white-space:nowrap;}',
-      '.hs-acc-track{flex:1;min-width:64px;max-width:110px;height:5px;border-radius:999px;background:var(--pulse-control,#383b3f);overflow:hidden;}',
+      '.hs-acc-quota{display:flex;flex-direction:column;gap:5px;min-width:240px;flex:1.4 1 260px;}',
+      '.hs-acc-qrow{display:grid;grid-template-columns:76px minmax(56px,1fr) 56px minmax(46px,auto);align-items:center;gap:8px;font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
+      '.hs-acc-qname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.hs-acc-track{width:100%;height:5px;border-radius:999px;background:var(--pulse-control,#383b3f);overflow:hidden;}',
       '.hs-acc-fill{height:100%;border-radius:999px;background:var(--pulse-bar-quota,var(--pulse-accent,#0284c7));transition:width .2s ease;}',
       '.hs-acc-fill.is-warn{background:#d97706;}',
       '.hs-acc-fill.is-low{background:#dc2626;}',
-      '.hs-acc-qval{color:var(--pulse-foreground,#e1e3e7);font-weight:500;white-space:nowrap;}',
-      '.hs-acc-qcd{opacity:.78;white-space:nowrap;}',
+      '.hs-acc-qval{color:var(--pulse-foreground,#e1e3e7);font-weight:500;white-space:nowrap;text-align:right;}',
+      '.hs-acc-qcd{opacity:.78;white-space:nowrap;text-align:right;}',
       '.hs-acc-qempty{font-size:11px;color:var(--pulse-muted,#adb2ba);opacity:.82;}',
       '.hs-acc-qmeta{font-size:10px;color:var(--pulse-muted,#adb2ba);opacity:.78;}',
       '.hs-acc-login{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border-radius:9px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-background,#1c1d1f);}',
@@ -890,9 +890,16 @@ module.exports = function createHostSettings({
     return 'hs-acc-badge is-free';
   }
 
+  function shortQuotaGroupName(name) {
+    const cleaned = String(name || 'Gemini').trim().replace(/\s+models?$/i, '').trim();
+    return cleaned || 'Gemini';
+  }
+
   function buildQuotaBarRow(label, win) {
     const row = el('div', 'hs-acc-qrow');
-    row.appendChild(el('span', 'hs-acc-qname', label));
+    const nameEl = el('span', 'hs-acc-qname', label);
+    nameEl.title = label;
+    row.appendChild(nameEl);
     const rem = win?.available && typeof win.remaining === 'number' && Number.isFinite(win.remaining)
       ? Math.max(0, Math.min(1, win.remaining))
       : null;
@@ -903,10 +910,8 @@ module.exports = function createHostSettings({
     track.appendChild(fill);
     row.appendChild(track);
     row.appendChild(el('span', 'hs-acc-qval', pctNum !== null ? t('accountsQuotaRemaining', { pct: `${pctNum}%` }) : '—'));
-    if (win?.resetAt && typeof language?.countdown === 'function') {
-      const cd = language.countdown(win.resetAt);
-      if (cd && cd !== '—') row.appendChild(el('span', 'hs-acc-qcd', cd));
-    }
+    const cdText = win?.resetAt && typeof language?.countdown === 'function' ? language.countdown(win.resetAt) : '';
+    row.appendChild(el('span', 'hs-acc-qcd', cdText && cdText !== '—' ? cdText : ''));
     return row;
   }
 
@@ -920,7 +925,7 @@ module.exports = function createHostSettings({
       col.appendChild(empty);
       return col;
     }
-    const groupName = primary.name || 'Gemini';
+    const groupName = shortQuotaGroupName(primary.name);
     if (primary.windows?.['5h']?.available) {
       col.appendChild(buildQuotaBarRow(t('accountsQuota5hLabel', { group: groupName }), primary.windows['5h']));
     }
