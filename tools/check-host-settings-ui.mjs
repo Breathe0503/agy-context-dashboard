@@ -357,8 +357,16 @@ try {
   assert.equal(await panel.locator('.hs-row-title', { hasText: 'Dashboard language' }).count(), 1);
 
   // Toggle Handoff & bundled Handoff Skill independently from sidebar settings (#214)
+  // and verify scrolling down before toggling does not jump back to the top
+  const beforeScrollTop = await panel.locator('.hs-settings-scroll').evaluate(el => {
+    el.scrollTop = 260;
+    return el.scrollTop;
+  });
+  assert.ok(beforeScrollTop > 100, `expected settings scroll container to scroll (${beforeScrollTop})`);
   await panel.locator('[data-handoff-choice="false"]').click();
   assert.equal(prefs.handoff, false);
+  const afterScrollTop = await panel.locator('.hs-settings-scroll').evaluate(el => el.scrollTop);
+  assert.ok(afterScrollTop > 100, `expected settings scrollTop to stay near ${beforeScrollTop}, got ${afterScrollTop}`);
   await panel.locator('[data-handoff-skill-choice="false"]').click();
   assert.equal(prefs.handoffSkill, false);
   await panel.locator('[data-handoff-choice="true"]').click();

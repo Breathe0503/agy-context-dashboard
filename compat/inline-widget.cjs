@@ -2146,6 +2146,7 @@ module.exports = function installAgPulseInlineWidget() {
     const sig=JSON.stringify([language.language,order,barPrefs.hidden,ctxMode,barPrefs.error,themeModePref.value,themeModePref.error,activeScheme,colors,barColorsPref.error,cacheHitTone.value,cacheHitTone.error,cacheHitTiers.enabled,cacheHitTiers.error,inlineCacheHit.enabled,inlineCacheHit.error,cacheChipMode.value,cacheChipMode.error,quotaDisplay.value,quotaDisplay.error,quotaFetch.enabled,quotaFetch.error,liveSessions.enabled,liveSessions.error,quotaForecast.enabled,quotaForecast.error,handoff.enabled,handoff.error,handoffSkill.enabled,handoffSkill.error,speedStyle.style,speedStyle.error,hostUiLocalization.enabled,hostUiLocalization.error,barPlacement.placement,barPlacement.error,barVisualStyle.style,barVisualStyle.error,turnFooter.enabled,turnFooter.error,preferences.error]);
     if(lastSettingsSig===sig)return;
     lastSettingsSig=sig;
+    const prevScrollTop=Number(body.scrollTop)||0;
     const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
     const segGroup=(ariaKey,items)=>{
       const g=mk('div','language-options');g.setAttribute('role','group');g.setAttribute('aria-label',t(ariaKey));
@@ -2329,6 +2330,7 @@ module.exports = function installAgPulseInlineWidget() {
 
     const note=mk('p','footnote');note.id='settings-save-note';
     body.replaceChildren(secTheme,cols,note);
+    if(prevScrollTop>0)body.scrollTop=prevScrollTop;
   }
   function renderLiveSessions(){
     const chip=$('live-sessions-chip'),listEl=$('live-sessions-list'),countEl=$('live-card-count'),pinBtn=$('live-pin-btn');

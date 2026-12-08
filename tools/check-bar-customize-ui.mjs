@@ -194,9 +194,18 @@ try {
   assert.equal(s.locator('[data-cache-hit-tone-choice]').count ? await s.locator('[data-cache-hit-tone-choice]').count() : 0, 0);
 
   // Switch Context ring secondary label: rounds -> label -> compact -> rounds
+  // and verify scrolling the inline settings modal does not jump back to the top on change
+  const modalScrollBefore = await s.locator('#pulse-settings-body').evaluate(el => {
+    el.scrollTop = 180;
+    return el.scrollTop;
+  });
   await s.locator('[data-ctx-chip-mode=label]').click();
   await s.locator('[data-card=context] .context-label').waitFor({ state: 'visible' });
   assert.equal(await s.locator('#context-rounds').isVisible(), false);
+  if (modalScrollBefore > 50) {
+    const modalScrollAfter = await s.locator('#pulse-settings-body').evaluate(el => el.scrollTop);
+    assert.ok(modalScrollAfter > 50, `expected inline settings scrollTop to stay near ${modalScrollBefore}, got ${modalScrollAfter}`);
+  }
 
   await s.locator('[data-ctx-chip-mode=compact]').click();
   assert.equal(await s.locator('[data-card=context] .context-label').isVisible(), false);
