@@ -128,6 +128,10 @@ function createMinimalDom() {
       const idx = list.indexOf(fn);
       if (idx >= 0) list.splice(idx, 1);
     }
+    dispatchEvent(event) {
+      const ev = typeof event === 'string' ? { type: event, target: this } : { target: this, ...event };
+      for (const fn of [...(this.listeners.get(`${ev.type}:false`) || [])]) fn(ev);
+    }
     click() {
       const path = [];
       for (let cur = this; cur; cur = cur.parentElement) path.unshift(cur);
@@ -1011,6 +1015,95 @@ test('host-settings enables hostNav bridge on embedded dashboard iframe and vali
   assert.equal(hs.isActive(), false);
   hs.dispose();
   assert.equal(winListeners.get('message')?.size || 0, 0, 'dispose must remove window message listener');
+});
+
+test('host-settings reuses loaded dashboard iframe via postMessage without reloading src and flushes queued inspect on load (#244)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const hostCid = '11111111-2222-3333-4444-555555555555';
+  const cidB = '22222222-2222-4222-8222-222222222222';
+  const cidC = '33333333-3333-4333-8333-333333333333';
+  win.top = win;
+  win.location = { pathname: `/c/${hostCid}`, origin: 'https://127.0.0.1:50872' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+    version: '1.0.24',
+    onNavigateConversation: () => {},
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  assert.equal(hs.openDashboardForConversation(cidB, { title: 'Worker B', focusCard: 'cache' }), true);
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame);
+  const initialSrc = frame.getAttribute('src') || '';
+  assert.ok(initialSrc.includes(`inspect=${cidB}`) && initialSrc.includes('hostNav=1'));
+  let srcSetCount = 0;
+  const origSetAttribute = frame.setAttribute.bind(frame);
+  frame.setAttribute = (name, val) => {
+    if (name === 'src') srcSetCount++;
+    return origSetAttribute(name, val);
+  };
+  const posted = [];
+  frame.contentWindow = { postMessage: msg => posted.push(msg) };
+
+  // Before iframe load completes, message stays queued rather than dropped
+  assert.equal(posted.length, 0);
+  frame.dispatchEvent('load');
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: cidB,
+    hostConversationId: hostCid,
+    title: 'Worker B',
+    focusCard: 'cache',
+  });
+
+  // Switching to another session reuses the live iframe without mutating src
+  assert.equal(hs.openDashboardForConversation(cidC, { title: 'Worker C', focusCard: 'cache' }), true);
+  assert.equal(srcSetCount, 0, 'switching inspected session must not reload iframe src');
+  assert.equal(frame.getAttribute('src'), initialSrc);
+  assert.equal(posted.length, 2);
+  assert.deepEqual(posted[1], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: cidC,
+    hostConversationId: hostCid,
+    title: 'Worker C',
+    focusCard: 'cache',
+  });
+
+  // Clicking sidebar Dashboard resets inspected session via postMessage without reload
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  assert.equal(srcSetCount, 0, 'direct sidebar click must reuse loaded iframe');
+  assert.equal(posted.length, 3);
+  assert.deepEqual(posted[2], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: null,
+    hostConversationId: hostCid,
+    title: '',
+    focusCard: null,
+  });
 });
 
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {

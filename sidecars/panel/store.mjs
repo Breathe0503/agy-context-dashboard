@@ -614,11 +614,14 @@ export class MetricsStore {
     const runningSessions = includeLiveSessions
       ? buildRunningSessions({ summaries: this.summaries, sessions: this.sessions, tailCache: this.liveTailCache })
       : [];
+    const conversationTitle = targetId
+      ? (this.summaries.find(item => String(item?.id || '').toLowerCase() === targetId)?.title || null)
+      : null;
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
       account, accountQuotas,
-      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: selectLatest === false ? [] : this.summaries,
+      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversationTitle, conversations: selectLatest === false ? [] : this.summaries,
       runningSessions,
       persistenceError: this.persistenceError,
       source: 'Antigravity local API',

@@ -64,7 +64,10 @@ module.exports = function createHostSettings({
   let dashWrapEl = null;
   let dashFrameEl = null;
   let dashFrameSrc = '';
+  let dashFrameBaseKey = '';
+  let dashFrameLoaded = false;
   let pendingInspectCid = '';
+  let pendingInspectMsg = null;
   let settingsScrollEl = null;
   let panelRootEl = null;
   let panelThemeController = null;
@@ -119,7 +122,7 @@ module.exports = function createHostSettings({
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]){background:transparent !important;}',
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]) > a[href]{background:transparent !important;}',
       '[data-ag-pulse-settings-active="true"] > :not([data-ag-pulse-settings-panel="true"]){display:none !important;}',
-      '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
+      '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
       '[data-ag-pulse-settings-panel="true"][hidden]{display:none !important;}',
     ].join('');
     doc.head.appendChild(styleEl);
@@ -563,6 +566,39 @@ module.exports = function createHostSettings({
     return auxFrame?.getAttribute?.('src') || '';
   }
 
+  function panelBaseKey(urlStr) {
+    if (!urlStr) return '';
+    try {
+      const u = new URL(urlStr, win?.location?.origin || 'https://127.0.0.1');
+      return `${u.protocol}//${u.host}${u.pathname}?token=${u.searchParams.get('token') || ''}&hostNav=${u.searchParams.get('hostNav') || ''}`;
+    } catch {
+      return urlStr.split('&')[0] || urlStr;
+    }
+  }
+
+  function currentHostConversationId() {
+    const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+    return match ? match[1].toLowerCase() : null;
+  }
+
+  function flushPendingInspectMessage() {
+    if (!dashFrameLoaded || !dashFrameEl || !pendingInspectMsg) return false;
+    const msg = pendingInspectMsg;
+    pendingInspectMsg = null;
+    try {
+      dashFrameEl.contentWindow?.postMessage?.({
+        type: 'ag-pulse-inspect-conversation',
+        conversationId: msg.conversationId,
+        hostConversationId: msg.hostConversationId || null,
+        title: msg.title || '',
+        focusCard: msg.focusCard || null,
+      }, '*');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function resolvePanelIframeUrl() {
     const base = resolvePanelBaseUrl();
     if (!base) return '';
@@ -621,8 +657,14 @@ module.exports = function createHostSettings({
     dashFrameEl.className = 'hs-dash-frame';
     dashFrameEl.setAttribute('data-ag-pulse-dashboard-frame', 'true');
     dashFrameEl.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation');
+    dashFrameLoaded = false;
+    dashFrameEl.addEventListener('load', () => {
+      dashFrameLoaded = true;
+      flushPendingInspectMessage();
+    });
     dashWrapEl.appendChild(dashFrameEl);
     dashFrameSrc = '';
+    dashFrameBaseKey = '';
 
     settingsScrollEl = doc.createElement('div');
     settingsScrollEl.className = 'hs-settings-scroll';
@@ -729,10 +771,14 @@ module.exports = function createHostSettings({
       dashWrapEl.hidden = !showDash;
       if (showDash && dashFrameEl) {
         const nextSrc = resolvePanelIframeUrl();
-        if (nextSrc && nextSrc !== dashFrameSrc) {
+        const nextBaseKey = panelBaseKey(nextSrc);
+        if (nextSrc && (!dashFrameSrc || nextBaseKey !== dashFrameBaseKey)) {
           dashFrameSrc = nextSrc;
+          dashFrameBaseKey = nextBaseKey;
+          dashFrameLoaded = false;
           dashFrameEl.setAttribute('src', nextSrc);
-          dashFrameEl.src = nextSrc;
+        } else if (dashFrameLoaded && pendingInspectMsg) {
+          flushPendingInspectMessage();
         }
       }
     }
@@ -2453,6 +2499,8 @@ module.exports = function createHostSettings({
     clearAccountPoll();
     active = false;
     activeLocationPath = '';
+    pendingInspectCid = '';
+    pendingInspectMsg = null;
     if (mountedSidebar) {
       if (mountedSidebar.dataset) delete mountedSidebar.dataset.agPulseNavActive;
       mountedSidebar.removeAttribute('data-ag-pulse-nav-active');
@@ -2521,6 +2569,10 @@ module.exports = function createHostSettings({
     dashWrapEl = null;
     dashFrameEl = null;
     dashFrameSrc = '';
+    dashFrameBaseKey = '';
+    dashFrameLoaded = false;
+    pendingInspectCid = '';
+    pendingInspectMsg = null;
     settingsScrollEl = null;
     panelRootEl = null;
     mountedSidebar = null;
@@ -2644,7 +2696,13 @@ module.exports = function createHostSettings({
     }
     navBtn.addEventListener('click', event => {
       event?.stopPropagation?.();
+      pendingInspectCid = '';
+      const hostCid = currentHostConversationId();
+      if (dashFrameSrc) {
+        pendingInspectMsg = { conversationId: null, hostConversationId: hostCid, title: '', focusCard: null };
+      }
       activate();
+      flushPendingInspectMessage();
     });
 
     insertNavBtn(navContainer, anchor || customizations);
@@ -2729,14 +2787,19 @@ module.exports = function createHostSettings({
     deactivate() {
       deactivate();
     },
-    openDashboardForConversation(cid) {
+    openDashboardForConversation(cid, options = {}) {
       if (disposed || !cid || !canShowDashboard()) return false;
-      pendingInspectCid = String(cid).trim().toLowerCase();
+      const normalized = String(cid).trim().toLowerCase();
+      pendingInspectCid = normalized;
+      pendingInspectMsg = {
+        conversationId: normalized,
+        hostConversationId: currentHostConversationId(),
+        title: typeof options?.title === 'string' ? options.title : '',
+        focusCard: options?.focusCard === 'context' ? 'context' : 'cache',
+      };
       activeTab = 'dashboard';
       activate();
-      try {
-        dashFrameEl?.contentWindow?.postMessage?.({ type: 'ag-pulse-inspect-conversation', conversationId: pendingInspectCid }, '*');
-      } catch {}
+      flushPendingInspectMessage();
       return active;
     },
     sync() {

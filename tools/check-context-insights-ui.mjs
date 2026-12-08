@@ -369,7 +369,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/') { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(html); return; }
   if (url.pathname === '/host-nav-embed') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<!doctype html><html><body style="margin:0"><iframe id="dash-frame" src="/?hostNav=1" style="width:900px;height:720px;border:0"></iframe><script>window.__hostNavEvents=[];window.addEventListener("message",e=>{if(e?.data?.type==="ag-pulse-navigate-conversation")window.__hostNavEvents.push(e.data.conversationId);});</script></body></html>');
+    res.end(`<!doctype html><html><body style="margin:0"><iframe id="dash-frame" src="/?hostNav=1&conversationId=${cidA}" style="width:900px;height:720px;border:0"></iframe><script>window.__hostNavEvents=[];window.addEventListener("message",e=>{if(e?.data?.type==="ag-pulse-navigate-conversation")window.__hostNavEvents.push(e.data.conversationId);});</script></body></html>`);
     return;
   }
   if (url.pathname === '/inline-host') { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(inlineHostHtml); return; }
@@ -432,6 +432,7 @@ const server = createServer(async (req, res) => {
       groups: [{ id: 'gemini', name: 'Gemini', windows }],
       accountCredits: insightsPayload.accountCredits,
       preferences: prefs,
+      conversationTitle: cid === cidB ? 'Background worker session' : 'Current active session',
       speed,
       usage: usagePayload,
       ...(url.searchParams.get('includeLiveSessions') === '1' ? {
@@ -1410,13 +1411,62 @@ try {
   const panelLiveCardB = embedFrame.locator(`#panel-live-list [data-live-session-id="${cidB}"]`);
   await panelLiveCardB.waitFor({ state: 'visible' });
   assert.equal(await panelLiveCardB.locator('.panel-live-jump-hint').count(), 1, 'embedded hostNav panel live card must render jump hint');
+  const panelCidChip = panelLiveCardB.locator('.panel-cid-chip');
+  assert.equal(await panelCidChip.textContent(), cidB.slice(0, 8));
+  assert.ok((await panelCidChip.getAttribute('title') || '').includes(cidB));
+  await panelCidChip.click();
+  assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 0, 'clicking Conversation ID chip must not trigger host jump');
   await panelLiveCardB.locator('.panel-live-name').click();
   await embedPage.waitForFunction((expected) => Array.isArray(window.__hostNavEvents) && window.__hostNavEvents.length === 1 && window.__hostNavEvents[0] === expected, cidB);
   assert.equal(await embedFrame.locator('#panel-live-sessions').isVisible(), true, 'card jump must postMessage host without hijacking panel into session detail');
   await panelLiveCardB.locator('.panel-live-detail-btn').click();
-  await embedFrame.locator('#context-card').waitFor({ state: 'visible' });
+  await embedFrame.locator('#cache-card').waitFor({ state: 'visible' });
   await embedFrame.locator('#context-model').filter({ hasText: 'Claude Sonnet 4.6 (Thinking)' }).waitFor();
+  assert.equal(await embedFrame.locator('#cache-tab').getAttribute('aria-selected'), 'true', 'Details entry must highlight session Token/Cache card');
+  assert.equal(await embedFrame.locator('#view-session-tab').textContent(), '已选会话', 'Tab 1 must rename to 已选会话 when inspecting another session in zh-CN');
+  assert.equal(await embedFrame.locator('#session-usage-overview').isVisible(), false, 'global usage overview must auto-hide while inspecting another session');
+  await embedFrame.locator('#session-context-bar.is-inspected').waitFor({ state: 'visible' });
+  assert.equal(await embedFrame.locator('#session-context-title').textContent(), 'Background worker session');
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), cidB.slice(0, 8));
+  assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), true);
+  assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), true);
   assert.equal(await embedPage.evaluate(() => window.__hostNavEvents.length), 1, 'Details button must stay in panel and not emit host navigate postMessage');
+
+  // Jump button in inspected identity bar emits host navigate postMessage for cidB
+  await embedFrame.locator('#session-context-jump').click();
+  await embedPage.waitForFunction((expected) => Array.isArray(window.__hostNavEvents) && window.__hostNavEvents.length === 2 && window.__hostNavEvents[1] === expected, cidB);
+
+  // Back to active button restores Session tab label, shows global usage again, and displays active cidA
+  await embedFrame.locator('#session-context-reset').click();
+  await embedFrame.locator('#view-session-tab').filter({ hasText: '当前会话' }).waitFor();
+  await embedFrame.locator('#session-usage-overview').waitFor({ state: 'visible' });
+  assert.equal(await embedFrame.locator('#session-context-cid').textContent(), cidA.slice(0, 8));
+  assert.equal(await embedFrame.locator('#session-context-jump').isVisible(), false);
+  assert.equal(await embedFrame.locator('#session-context-reset').isVisible(), false);
+
+  // postMessage inspect from host updates banner without iframe reload and resets cleanly on null
+  await embedPage.evaluate(([idB, idA]) => {
+    document.getElementById('dash-frame').contentWindow.postMessage({
+      type: 'ag-pulse-inspect-conversation',
+      conversationId: idB,
+      hostConversationId: idA,
+      title: 'Worker Via Msg',
+      focusCard: 'cache',
+    }, '*');
+  }, [cidB, cidA]);
+  await embedFrame.locator('#session-context-title').filter({ hasText: 'Worker Via Msg' }).waitFor();
+  assert.equal(await embedFrame.locator('#session-usage-overview').isVisible(), false);
+  await embedPage.evaluate((idA) => {
+    document.getElementById('dash-frame').contentWindow.postMessage({
+      type: 'ag-pulse-inspect-conversation',
+      conversationId: null,
+      hostConversationId: idA,
+      title: '',
+      focusCard: null,
+    }, '*');
+  }, cidA);
+  await embedFrame.locator('#view-session-tab').filter({ hasText: '当前会话' }).waitFor();
+  await embedFrame.locator('#session-usage-overview').waitFor({ state: 'visible' });
   await embedPage.close();
 
   const ideUnreachPage = await browser.newPage({ viewport: { width: 720, height: 520 } });

@@ -28,18 +28,16 @@ const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
 let pending = false, timer = null, countdownTimer = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
-const _initialInspectParam = (() => {
-  try {
-    const raw = new URLSearchParams(window.location.search).get('inspect');
-    return raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : null;
-  } catch { return null; }
+const _parseGuid = raw => (typeof raw === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null);
+const _initialUrlParams = (() => {
+  try { return new URLSearchParams(window.location.search); }
+  catch { return null; }
 })();
-const hostNavEnabled = (() => {
-  try {
-    return new URLSearchParams(window.location.search).get('hostNav') === '1' && Boolean(window.parent && window.parent !== window);
-  } catch { return false; }
-})();
-let inspectedConversationId=_initialInspectParam,lastContextDetailAt=0;
+const _initialInspectParam = _parseGuid(_initialUrlParams?.get('inspect'));
+const _initialConvParam = _parseGuid(_initialUrlParams?.get('conversationId'));
+const hostNavEnabled = Boolean(_initialUrlParams?.get('hostNav') === '1' && window.parent && window.parent !== window);
+let hostConversationId = _initialInspectParam ? null : _initialConvParam;
+let inspectedConversationId = _initialInspectParam, inspectedConversationTitle = '', lastContextDetailAt = 0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
 let insightsEpoch=0,queuedInsights=false,queuedInsightsForce=false;
 let auditEpoch=0,scopeRequestEpoch=0,didInitialUsageSync=false,didSyncUsageScope=false,usageGuideDismissed=false;
@@ -153,17 +151,105 @@ function applySpeedStyle(){
   $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#pulse');
   $('speed-tab-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#gauge');
 }
-function activeConversationId(){
-  return inspectedConversationId||host?.conversationId||null;
+async function copyTextToClipboard(str) {
+  if (!str) return false;
+  let copied = false;
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(str); copied = true; } } catch {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.append(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch {}
+  }
+  return copied;
 }
-function setInspectedConversation(id){
+function activeConversationId(){
+  return inspectedConversationId||host?.conversationId||hostConversationId||null;
+}
+function setInspectedConversation(id, title = ''){
   inspectedConversationId=id||null;
+  inspectedConversationTitle=id&&typeof title==='string'?title.trim():'';
   swarmRosterFilter='active';
   expandedDrilldownMore.clear();
   auditOpen=false;auditData=null;auditConvId=null;auditError=null;highlightedStepIndex=null;
   renderAuditSection();
   lastContextDetailAt=0;
   refreshEpoch+=1;auditEpoch+=1;
+  renderSessionContextBar();
+}
+function resolveConversationTitle(cid) {
+  if (!cid) return '';
+  const lower = String(cid).toLowerCase();
+  if (inspectedConversationId && inspectedConversationId === lower && inspectedConversationTitle) return inspectedConversationTitle;
+  const snapCid = String(snapshot?.speed?.conversationId || '').toLowerCase();
+  if (snapshot?.conversationTitle && (!snapCid || snapCid === lower)) return snapshot.conversationTitle;
+  const fromLive = Array.isArray(snapshot?.runningSessions)
+    ? snapshot.runningSessions.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  if (fromLive) return fromLive;
+  const fromConv = Array.isArray(snapshot?.conversations)
+    ? snapshot.conversations.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  if (fromConv) return fromConv;
+  const fromInsights = Array.isArray(insightsData?.sessions)
+    ? insightsData.sessions.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  return fromInsights || '';
+}
+function renderSessionContextBar() {
+  const tab = $('view-session-tab');
+  const inspecting = Boolean(inspectedConversationId);
+  if (tab) {
+    const label = t(inspecting ? 'panelViewInspectedSession' : 'panelViewSession');
+    if (tab.textContent !== label) tab.textContent = label;
+  }
+  hidden('session-usage-overview', !(panelView === 'session' && Boolean(snapshot?.usage) && !inspecting));
+  const bar = $('session-context-bar');
+  if (!bar) return;
+  const cid = String(activeConversationId() || snapshot?.speed?.conversationId || '').toLowerCase();
+  const visible = panelView === 'session' && Boolean(cid);
+  bar.hidden = !visible;
+  if (!visible) return;
+  bar.classList.toggle('is-inspected', inspecting);
+  text('session-context-badge', t(inspecting ? 'panelInspectingBadge' : 'panelActiveSessionBadge'));
+  const titleText = resolveConversationTitle(cid);
+  const titleEl = $('session-context-title');
+  if (titleEl) {
+    titleEl.hidden = !titleText;
+    if (titleText) {
+      if (titleEl.textContent !== titleText) titleEl.textContent = titleText;
+      titleEl.title = titleText;
+    }
+  }
+  const cidBtn = $('session-context-cid');
+  if (cidBtn) {
+    const shortId = cid.slice(0, 8);
+    cidBtn.hidden = false;
+    cidBtn.dataset.cid = cid;
+    if (cidBtn.dataset.copied !== 'true' && cidBtn.textContent !== shortId) cidBtn.textContent = shortId;
+    cidBtn.title = `Conversation ID: ${cid} · ${t('liveSessionsCopyIdTip')}`;
+  }
+  const actions = $('session-context-actions');
+  const jumpBtn = $('session-context-jump');
+  const resetBtn = $('session-context-reset');
+  const showJump = inspecting && hostNavEnabled;
+  const showReset = inspecting;
+  if (jumpBtn) {
+    jumpBtn.hidden = !showJump;
+    if (showJump) jumpBtn.textContent = `${t('panelJumpToChat')} ↗`;
+  }
+  if (resetBtn) {
+    resetBtn.hidden = !showReset;
+    if (showReset) resetBtn.textContent = t('panelBackToActive');
+  }
+  if (actions) actions.hidden = !(showJump || showReset);
 }
 
 function showPanelView(nextView,{fromUsageUi=false}={}){
@@ -188,9 +274,10 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
     if(document.scrollingElement)document.scrollingElement.scrollTop=0;
     else window.scrollTo?.(0,0);
   }
-  hidden('session-usage-overview',!(isSession&&Boolean(snapshot?.usage)));
+  hidden('session-usage-overview',!(isSession&&Boolean(snapshot?.usage)&&!inspectedConversationId));
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
+  renderSessionContextBar();
   hidden('sessions-view',!isSessions);
   hidden('requests-view',!isRequests);
   const wasUsage=prevView==='models';
@@ -288,6 +375,7 @@ function localize(){
   usageDashboard?.renderIfVisible?.();
   syncHandoffVisibility();
   renderAppearancePopover();
+  renderSessionContextBar();
 }
 
 const PANEL_PRESET_META=[
@@ -2554,17 +2642,38 @@ function renderPanelLiveSessions() {
     }
     const foot = document.createElement('div'); foot.className = 'panel-live-foot';
     const metrics = document.createElement('span'); metrics.className = 'panel-live-metrics';
+    const sidLower = String(s.id || '').toLowerCase();
+    if (sidLower) {
+      const shortId = sidLower.slice(0, 8);
+      const cidChip = Object.assign(document.createElement('button'), {
+        type: 'button',
+        className: 'panel-cid-chip',
+        textContent: shortId,
+        title: `Conversation ID: ${s.id} · ${t('liveSessionsCopyIdTip')}`,
+      });
+      cidChip.dataset.liveCid = s.id;
+      cidChip.addEventListener('click', e => {
+        e.stopPropagation();
+        void copyTextToClipboard(s.id).then(copied => {
+          if (!copied || !cidChip.isConnected) return;
+          cidChip.textContent = t('liveSessionsIdCopied');
+          setTimeout(() => { if (cidChip.isConnected) cidChip.textContent = shortId; }, 1400);
+        });
+      });
+      metrics.append(cidChip);
+    }
     const parts = [];
     if (typeof s.tps === 'number') parts.push(`${s.tps} t/s`);
     if (typeof s.contextPercent === 'number') parts.push(`${s.contextPercent}%`);
-    metrics.append(document.createTextNode(parts.join(' · ') || (s.stepCount ? `${s.stepCount} steps` : '')));
+    const metricText = parts.join(' · ') || (s.stepCount ? `${s.stepCount} steps` : '');
+    if (metricText) metrics.append(document.createTextNode(metricText));
     if (typeof s.contextPercent === 'number') {
       const mc = document.createElement('span'); mc.className = 'panel-live-ctx';
       const mf = document.createElement('i'); mf.style.width = `${Math.max(4, Math.min(100, s.contextPercent))}%`;
       mc.append(mf); metrics.append(mc);
     }
     const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›`, title: t('liveSessionsDetailTip') });
-    const openDetail = () => { setInspectedConversation(s.id); showCard('context'); showPanelView('session'); };
+    const openDetail = () => { setInspectedConversation(s.id, s.title); showCard('cache'); showPanelView('session'); };
     const cardAction = hostNavEnabled
       ? () => { try { window.parent.postMessage({ type: 'ag-pulse-navigate-conversation', conversationId: s.id }, '*'); } catch {} }
       : openDetail;
@@ -2615,13 +2724,25 @@ function renderSessionsList() {
         const badge = Object.assign(document.createElement('span'), { className: 'audit-badge', textContent: `${compact(s.totalTokens)} · ${costTag}` });
         top.append(titleWrap, badge);
         const meta = document.createElement('div'); meta.className = 'session-row-meta';
+        const leftMeta = document.createElement('span');
+        leftMeta.style.cssText = 'display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;';
+        if (s.id) {
+          leftMeta.append(Object.assign(document.createElement('span'), {
+            className: 'session-row-cid',
+            textContent: String(s.id).slice(0, 8),
+            title: `Conversation ID: ${s.id}`,
+          }));
+        }
+        leftMeta.append(Object.assign(document.createElement('span'), {
+          textContent: [s.project, s.model, s.archived ? t('insightsArchived') : s.status].filter(Boolean).join(' · '),
+        }));
         meta.append(
-          Object.assign(document.createElement('span'), { textContent: [s.project, s.model, s.archived ? t('insightsArchived') : s.status].filter(Boolean).join(' · ') }),
+          leftMeta,
           Object.assign(document.createElement('span'), { textContent: `${s.rounds}T · ${percent(s.cacheHitRate)}` }),
         );
         btn.append(top, meta);
         btn.addEventListener('click', () => {
-          setInspectedConversation(s.id);
+          setInspectedConversation(s.id, s.title);
           showCard('context');
           showPanelView('session');
         });
@@ -2681,7 +2802,7 @@ function renderUsageSummary(usage){
   const box=$('session-usage-overview');
   if(!box)return;
   const hasUsage=Boolean(usage);
-  hidden('session-usage-overview',!(panelView==='session'&&hasUsage));
+  hidden('session-usage-overview',!(panelView==='session'&&hasUsage&&!inspectedConversationId));
   if(!hasUsage)return;
   const scopeTag=usage.scope==='local'?t('usageScopeLocal'):t('usageScopeAccount');
   text('session-usage-scope-label',`${t('usageOverviewTitle')} · ${scopeTag}`);
@@ -2705,6 +2826,7 @@ function render() {
   const groups = language.entitledQuotaGroups(snapshot.groups), speed = snapshot.speed, composerModel = snapshot.composerModel || null;
   renderAccountCredits(snapshot.accountCredits || null);
   hidden('strip-session-reset', !inspectedConversationId);
+  renderSessionContextBar();
   if (panelView === 'sessions') renderPanelLiveSessions();
   const modelSig = `${composerModel || ''}\n${speed?.model || ''}`;
   if (lastModelSig === null) lastModelSig = modelSig;
@@ -3565,6 +3687,28 @@ $('strip-session-reset')?.addEventListener('click',()=>{
   void refresh(false);
   if(auditOpen)void loadAudit(false);
 });
+$('session-context-reset')?.addEventListener('click',()=>{
+  setInspectedConversation(null);
+  void refresh(false);
+  if(auditOpen)void loadAudit(false);
+});
+$('session-context-jump')?.addEventListener('click',()=>{
+  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
+  if(!cid||!hostNavEnabled)return;
+  try{window.parent.postMessage({type:'ag-pulse-navigate-conversation',conversationId:cid},'*');}catch{}
+});
+$('session-context-cid')?.addEventListener('click',()=>{
+  const btn=$('session-context-cid');
+  const cid=btn?.dataset?.cid||'';
+  if(!cid||!btn)return;
+  const shortId=cid.slice(0,8);
+  void copyTextToClipboard(cid).then(copied=>{
+    if(!copied||!btn.isConnected)return;
+    btn.dataset.copied='true';
+    btn.textContent=t('liveSessionsIdCopied');
+    setTimeout(()=>{if(btn.isConnected){delete btn.dataset.copied;btn.textContent=shortId;}},1400);
+  });
+});
 for (const kind of ['scope', 'model', 'role']) {
   const cfg = REQ_DD_CONFIG[kind];
   const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
@@ -3650,11 +3794,19 @@ window.addEventListener('message', event => {
     return;
   }
   if (payload.type !== 'ag-pulse-inspect-conversation') return;
-  const cid = typeof payload.conversationId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.conversationId) ? payload.conversationId.toLowerCase() : null;
+  const hostCid = _parseGuid(payload.hostConversationId);
+  if (hostCid) hostConversationId = hostCid;
+  if (payload.conversationId === null) {
+    setInspectedConversation(null);
+    void refresh(false);
+    return;
+  }
+  const cid = _parseGuid(payload.conversationId);
   if (!cid) return;
-  setInspectedConversation(cid);
-  showCard('context');
+  setInspectedConversation(cid, typeof payload.title === 'string' ? payload.title : '');
+  showCard(payload.focusCard === 'context' ? 'context' : 'cache');
   showPanelView('session');
+  void refresh(false);
 });
 $('panel-appearance-toggle')?.addEventListener('click',event=>{
   event.stopPropagation();
@@ -3708,7 +3860,8 @@ startPanelLoops();
 applyPanelWallpaper();
 applySpeedStyle();
 localize();
-showCard('speed');
+showCard(_initialInspectParam ? 'cache' : 'speed');
+renderSessionContextBar();
 try{if(new URLSearchParams(location.search).get('openAppearance')==='1')setAppearancePopoverOpen(true);}catch{}
 refresh();
 }
