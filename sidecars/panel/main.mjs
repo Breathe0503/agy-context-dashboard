@@ -22,6 +22,7 @@ import { readHostOrchestrator } from '../../compat/host-orchestrator.mjs';
 import { panelAppSource,panelPageSource } from './panel-source.mjs';
 import { AppUpdater, releaseRuntimeDirectory } from './updater.mjs';
 import { AccountManager } from './account-manager.mjs';
+import { extractAccountPlanTag } from './quota-snapshots.mjs';
 import { scheduleHostRelaunch } from '../../compat/debug-relaunch.mjs';
 import {
   sanitizeRemoteHost,
@@ -63,6 +64,18 @@ const accountManager = new AccountManager({
   dataDir: paths.data,
   profileDir: paths.profile,
   quotaSnapshots: store.quotaSnapshots,
+  getLiveActiveQuota: () => {
+    if (!store.identity || !Array.isArray(store.quota) || !store.quota.length) return null;
+    return {
+      identityHash: store.identity,
+      planTag: extractAccountPlanTag(store.accountCredits),
+      planName: store.accountCredits?.planName || null,
+      tierName: store.accountCredits?.tierName || null,
+      quotaUpdatedAt: store.quotaAt ? new Date(store.quotaAt).toISOString() : null,
+      groups: store.quota,
+    };
+  },
+  refreshActiveQuota: () => store.refreshQuota(true),
   owns,
   relaunch: () => relaunchHost('manual'),
 });

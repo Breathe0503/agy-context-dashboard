@@ -715,7 +715,87 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   await new Promise(r => setImmediate(r));
   assert.equal(calls.length, countBeforeReset, 'resetAll must not touch accounts');
 
+  // Strict manual-only import guard: opening Import panel must NOT fire scan-local or import-local automatically
+  pane.querySelector('[data-account-action="import-local-toggle"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.ok(pane.querySelector('[data-account-import-box="true"]'));
+  assert.equal(calls.some(c => c.action === 'scan-local' || c.action === 'import-local'), false, 'opening import panel must not auto-scan or auto-import');
+
+  // Active row has refresh-quota button and plan tier pill; inactive row with no snapshot shows switch-to-check hint and no refresh-quota button
+  assert.ok(pane.querySelector('[data-account-refresh-quota="bbbbbbbbbbbbbbbb"]'));
+  assert.ok(pane.querySelector('[data-account-plan="Ultra"]'));
+  assert.ok(pane.querySelector('[data-account-quota-empty="true"]'));
+
   hs.dispose();
+});
+
+test('compliance guard: account modules contain zero outbound HTTP/OAuth calls, zero auto-rotation timers, and enforce single-file manual import + active-only quota refresh', async t => {
+  const modDir = new URL('..', import.meta.url);
+  for (const name of ['account-keychain.mjs', 'account-manager.mjs']) {
+    const src = await readFile(new URL(name, modDir), 'utf8');
+    assert.doesNotMatch(src, /\bfetch\s*\(|node:https?|https?\.request|oauth2\.googleapis|cloudcode-pa|\bsetInterval\s*\(/i, `${name} must never perform direct HTTP/OAuth requests or polling timers`);
+  }
+
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-comp-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const home = join(dir, 'home');
+  const dataDir = join(dir, 'data');
+  await mkdir(join(home, 'some-dir'), { recursive: true });
+
+  const credA = makeLegacyCredential({ sub: 'sub-a', email: 'ultra.user@gmail.com', accessToken: 'ya29.A', refreshToken: '1//A' });
+  const credB = makeModernCredential({ email: 'pro.user@gmail.com', accessToken: 'ya29.B', refreshToken: '1//B' });
+  const keychain = createMemoryKeychain({ initialCredential: credA, home });
+
+  let refreshCount = 0;
+  let liveIdentityHash = sha256('ultra.user@gmail.com');
+  const mgr = new AccountManager({
+    dataDir,
+    home,
+    keychain,
+    getLiveActiveQuota: () => ({
+      identityHash: liveIdentityHash,
+      planTag: 'Ultra',
+      quotaUpdatedAt: new Date().toISOString(),
+      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.83, resetAt: '2026-12-08T04:20:00Z' }, weekly: { available: true, remaining: 0.22, resetAt: '2026-12-13T01:40:00Z' } } }],
+    }),
+    refreshActiveQuota: async () => { refreshCount++; },
+  });
+  t.after(() => mgr.dispose());
+
+  // 1. Repeated passive status reads NEVER auto-enroll or create vault file
+  for (let i = 0; i < 3; i++) {
+    const st = await mgr.getStatus();
+    assert.equal(st.accounts.length, 0);
+    assert.equal(st.uncollectedLogin?.planTag, 'Ultra');
+  }
+  await assert.rejects(() => readFile(join(dataDir, 'accounts', 'accounts-vault-v1.json'), 'utf8'));
+
+  // 2. Manual path import rejects directories
+  const dirScan = await mgr.scanLocalImport(join(home, 'some-dir'));
+  assert.equal(dirScan.ok, false);
+  assert.equal(dirScan.code, 'NOT_A_FILE');
+
+  // 3. Active live quota shows Ultra + 5h/weekly + refreshActiveAccountQuota only invokes local refresh
+  await mgr.importCurrent();
+  await keychain.writeAntigravityCredential(credB);
+  const impB = await mgr.importCurrent();
+  // Before restart, running host still holds credA's identityHash -> credB must NOT inherit credA's live quota!
+  const stMismatch = await mgr.getStatus();
+  const rowB = stMismatch.accounts.find(a => a.id === impB.accountId);
+  assert.equal(rowB.active, true);
+  assert.equal(rowB.quotaLive, false, 'mismatched running process quota must never attach to newly switched account');
+  assert.equal(rowB.groups.length, 0);
+
+  // Switch back to A -> matches running host identityHash -> shows live Ultra quota
+  const rowAId = stMismatch.accounts.find(a => a.id !== impB.accountId).id;
+  await mgr.switchAccount(rowAId);
+  const refreshed = await mgr.request({ action: 'refresh-quota' });
+  assert.equal(refreshed.ok, true);
+  assert.equal(refreshCount, 1);
+  const rowA = refreshed.status.accounts.find(a => a.id === rowAId);
+  assert.equal(rowA.planTag, 'Ultra');
+  assert.equal(rowA.quotaLive, true);
+  assert.equal(rowA.groups[0].windows['5h'].remaining, 0.83);
 });
 
 test('local credential scanner and JSON importer support native ~/.gemini files, multi-account JSON, picker, and safety guards', async t => {

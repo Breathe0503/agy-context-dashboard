@@ -358,14 +358,31 @@ module.exports = function createHostSettings({
       '.hs-acc-banner.is-info{border-color:rgba(49,95,196,.45);background:rgba(49,95,196,.10);}',
       '.hs-acc-banner-text{font-size:12px;color:var(--pulse-foreground,#e1e3e7);flex:1;min-width:180px;}',
       '.hs-acc-list{display:flex;flex-direction:column;gap:8px;}',
-      '.hs-acc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:9px;border:1px solid var(--pulse-separator,rgba(255,255,255,.08));background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
+      '.hs-acc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:9px;border:1px solid var(--pulse-separator,rgba(255,255,255,.08));background:var(--pulse-background,#1c1d1f);flex-wrap:wrap;}',
       '.hs-acc-card.is-active{border-color:var(--pulse-accent,#85a8ff);}',
+      '.hs-acc-id{display:flex;align-items:center;gap:10px;min-width:190px;flex:1 1 210px;}',
+      '.hs-acc-avatar{width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none;background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);text-transform:uppercase;}',
+      '.hs-acc-avatar.is-active{background:rgba(49,95,196,.20);color:var(--pulse-accent,#85a8ff);}',
       '.hs-acc-meta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}',
       '.hs-acc-head-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
       '.hs-acc-label{font-size:13px;font-weight:600;color:var(--pulse-foreground,#e1e3e7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.hs-acc-badge{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);font-weight:500;}',
+      '.hs-acc-badge{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);font-weight:600;line-height:1.4;}',
       '.hs-acc-badge.is-active{background:rgba(49,95,196,.22);color:var(--pulse-accent,#85a8ff);}',
+      '.hs-acc-badge.is-ultra{background:rgba(124,58,237,.18);color:#a78bfa;}',
+      '.hs-acc-badge.is-pro{background:rgba(2,132,199,.18);color:#38bdf8;}',
+      '.hs-acc-badge.is-free{background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);}',
       '.hs-acc-sub{font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
+      '.hs-acc-quota{display:flex;flex-direction:column;gap:5px;min-width:210px;flex:1.2 1 240px;}',
+      '.hs-acc-qrow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
+      '.hs-acc-qname{min-width:68px;white-space:nowrap;}',
+      '.hs-acc-track{flex:1;min-width:64px;max-width:110px;height:5px;border-radius:999px;background:var(--pulse-control,#383b3f);overflow:hidden;}',
+      '.hs-acc-fill{height:100%;border-radius:999px;background:var(--pulse-bar-quota,var(--pulse-accent,#0284c7));transition:width .2s ease;}',
+      '.hs-acc-fill.is-warn{background:#d97706;}',
+      '.hs-acc-fill.is-low{background:#dc2626;}',
+      '.hs-acc-qval{color:var(--pulse-foreground,#e1e3e7);font-weight:500;white-space:nowrap;}',
+      '.hs-acc-qcd{opacity:.78;white-space:nowrap;}',
+      '.hs-acc-qempty{font-size:11px;color:var(--pulse-muted,#adb2ba);opacity:.82;}',
+      '.hs-acc-qmeta{font-size:10px;color:var(--pulse-muted,#adb2ba);opacity:.78;}',
       '.hs-acc-login{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border-radius:9px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-background,#1c1d1f);}',
       '.hs-acc-url{font-family:var(--pulse-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11px;padding:6px 8px;border-radius:6px;background:var(--pulse-card,#2a2c2f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));color:var(--pulse-muted,#adb2ba);word-break:break-all;max-height:54px;overflow:auto;user-select:all;}',
       '.hs-acc-input-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
@@ -838,17 +855,85 @@ module.exports = function createHostSettings({
     }
   }
 
-  function formatCachedQuotaSummary(item) {
+  function formatAddedDate(iso) {
+    const ms = Date.parse(iso || '');
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    if (language?.language === 'zh-CN' || language?.language === 'zh-TW') {
+      return t('accountsAddedDate', { date: `${d.getMonth() + 1}月${d.getDate()}日` });
+    }
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return t('accountsAddedDate', { date: `${months[d.getMonth()]} ${d.getDate()}` });
+  }
+
+  function formatRelativeAge(iso) {
+    const ms = Date.parse(iso || '');
+    if (!Number.isFinite(ms)) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (diffSec < 60) return t('accountsQuotaJustNow');
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) {
+      return language?.language === 'en' ? `${mins}m ago` : `${mins} 分钟前`.replace('分', language?.language === 'zh-TW' ? '分' : '分').replace('钟', language?.language === 'zh-TW' ? '鐘' : '钟');
+    }
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) {
+      return language?.language === 'en' ? `${hrs}h ago` : (language?.language === 'zh-TW' ? `${hrs} 小時前` : `${hrs} 小时前`);
+    }
+    const days = Math.floor(hrs / 24);
+    return language?.language === 'en' ? `${days}d ago` : `${days} 天前`;
+  }
+
+  function tierBadgeClass(planTag) {
+    const lower = String(planTag || '').toLowerCase();
+    if (lower === 'ultra') return 'hs-acc-badge is-ultra';
+    if (lower === 'pro' || lower === 'team' || lower === 'enterprise') return 'hs-acc-badge is-pro';
+    return 'hs-acc-badge is-free';
+  }
+
+  function buildQuotaBarRow(label, win) {
+    const row = el('div', 'hs-acc-qrow');
+    row.appendChild(el('span', 'hs-acc-qname', label));
+    const rem = win?.available && typeof win.remaining === 'number' && Number.isFinite(win.remaining)
+      ? Math.max(0, Math.min(1, win.remaining))
+      : null;
+    const pctNum = rem !== null ? Math.round(rem * 100) : null;
+    const track = el('div', 'hs-acc-track');
+    const fill = el('div', pctNum !== null && pctNum < 20 ? 'hs-acc-fill is-low' : pctNum !== null && pctNum < 50 ? 'hs-acc-fill is-warn' : 'hs-acc-fill');
+    fill.style.width = `${pctNum ?? 0}%`;
+    track.appendChild(fill);
+    row.appendChild(track);
+    row.appendChild(el('span', 'hs-acc-qval', pctNum !== null ? t('accountsQuotaRemaining', { pct: `${pctNum}%` }) : '—'));
+    if (win?.resetAt && typeof language?.countdown === 'function') {
+      const cd = language.countdown(win.resetAt);
+      if (cd && cd !== '—') row.appendChild(el('span', 'hs-acc-qcd', cd));
+    }
+    return row;
+  }
+
+  function buildAccountQuotaColumn(item) {
+    const col = el('div', 'hs-acc-quota');
     const groups = Array.isArray(item?.groups) ? item.groups : [];
     const primary = groups.find(g => g?.windows?.['5h']?.available || g?.windows?.weekly?.available) || groups[0];
-    if (!primary) return t('accountsQuotaNoSnap');
-    const fmtPct = win => (win?.available && typeof win.remaining === 'number' && Number.isFinite(win.remaining))
-      ? `${Math.round(win.remaining * 100)}%`
-      : '—';
-    return t('accountsQuotaCached', {
-      five: fmtPct(primary.windows?.['5h']),
-      week: fmtPct(primary.windows?.weekly),
-    });
+    if (!primary) {
+      const empty = el('span', 'hs-acc-qempty', t('accountsSwitchToCheckQuota'));
+      empty.setAttribute('data-account-quota-empty', 'true');
+      col.appendChild(empty);
+      return col;
+    }
+    const groupName = primary.name || 'Gemini';
+    if (primary.windows?.['5h']?.available) {
+      col.appendChild(buildQuotaBarRow(t('accountsQuota5hLabel', { group: groupName }), primary.windows['5h']));
+    }
+    if (primary.windows?.weekly?.available) {
+      col.appendChild(buildQuotaBarRow(t('accountsQuotaWeekLabel', { group: groupName }), primary.windows.weekly));
+    }
+    const age = formatRelativeAge(item.quotaUpdatedAt);
+    if (age) {
+      col.appendChild(el('span', 'hs-acc-qmeta', item.quotaLive
+        ? t('accountsQuotaLiveAge', { age })
+        : t('accountsQuotaCachedAge', { age })));
+    }
+    return col;
   }
 
   function buildAccountsSection() {
@@ -880,11 +965,8 @@ module.exports = function createHostSettings({
         accountState.showFallbackGuide = false;
         accountState.error = '';
         accountState.info = '';
-        if (accountState.showImportPanel && !accountState.importScan && !accountState.importScanning) {
-          void scanLocalCredentials(accountState.importPathDraft || null);
-        } else {
-          renderPanel();
-        }
+        // Strict manual-only opt-in: never auto-scan or auto-import on drawer open.
+        renderPanel();
       });
       headerActions.appendChild(importBtn);
 
@@ -1155,7 +1237,9 @@ module.exports = function createHostSettings({
 
       if (accountState.importScanning) {
         importBox.appendChild(el('p', 'hs-acc-msg', t('accountsImportScanning')));
-      } else if (accountState.importScan) {
+      } else if (!accountState.importScan) {
+        importBox.appendChild(el('p', 'hs-acc-msg', t('accountsImportIdleHint')));
+      } else {
         const scan = accountState.importScan;
         const cands = Array.isArray(scan.candidates) ? scan.candidates : [];
         if (cands.length === 0) {
@@ -1222,17 +1306,39 @@ module.exports = function createHostSettings({
         card.setAttribute('data-account-row', item.id);
         if (item.active) card.setAttribute('data-account-active', 'true');
 
+        const idCol = el('div', 'hs-acc-id');
+        const initial = [...String(item.maskedLabel || '?').trim()][0] || '?';
+        idCol.appendChild(el('span', item.active ? 'hs-acc-avatar is-active' : 'hs-acc-avatar', initial));
         const meta = el('div', 'hs-acc-meta');
         const headRow = el('div', 'hs-acc-head-row');
         headRow.appendChild(el('span', 'hs-acc-label', item.maskedLabel));
-        if (item.planTag) headRow.appendChild(el('span', 'hs-acc-badge', item.planTag));
+        if (item.planTag) {
+          const tierPill = el('span', tierBadgeClass(item.planTag), item.planTag);
+          tierPill.setAttribute('data-account-plan', item.planTag);
+          headRow.appendChild(tierPill);
+        }
         if (item.active) headRow.appendChild(el('span', 'hs-acc-badge is-active', t('accountsActiveBadge')));
         meta.appendChild(headRow);
-        meta.appendChild(el('span', 'hs-acc-sub', formatCachedQuotaSummary(item)));
-        card.appendChild(meta);
+        const addedLabel = formatAddedDate(item.addedAt);
+        if (addedLabel) meta.appendChild(el('span', 'hs-acc-sub', addedLabel));
+        idCol.appendChild(meta);
+        card.appendChild(idCol);
+
+        card.appendChild(buildAccountQuotaColumn(item));
 
         const actions = el('div', 'hs-acc-actions');
-        if (!item.active) {
+        if (item.active) {
+          const refreshQuotaBtn = el('button', 'hs-btn', '↻');
+          refreshQuotaBtn.type = 'button';
+          refreshQuotaBtn.title = t('accountsRefreshQuotaTip');
+          refreshQuotaBtn.setAttribute('aria-label', t('accountsRefreshQuotaTip'));
+          refreshQuotaBtn.setAttribute('data-account-refresh-quota', item.id);
+          refreshQuotaBtn.disabled = accountState.busy || Boolean(data?.activeLogin);
+          refreshQuotaBtn.addEventListener('click', () => {
+            void runAccountAction({ action: 'refresh-quota' });
+          });
+          actions.appendChild(refreshQuotaBtn);
+        } else {
           const isThisSwitching = accountState.busy && accountState.switchingId === item.id;
           const switchBtn = el('button', 'hs-btn hs-btn-primary', isThisSwitching ? t('accountsSwitching') : t('accountsSwitch'));
           switchBtn.type = 'button';

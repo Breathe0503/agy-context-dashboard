@@ -21,6 +21,8 @@ const dict = JSON.parse(await readFile(join(repo, 'compat', 'host-i18n-dict.json
 
 const cid = '11111111-1111-1111-1111-111111111111';
 let prefs = { language: 'zh-CN', languageGuideDismissed: true, revision: 1 };
+let scanLocalCount = 0;
+let refreshQuotaCount = 0;
 let mockAccounts = {
   ok: true,
   supported: true,
@@ -34,8 +36,11 @@ let mockAccounts = {
       id: 'bbbbbbbbbbbbbbbb',
       maskedLabel: 'b***@corp.dev',
       active: false,
+      addedAt: '2026-12-03T08:00:00Z',
       planTag: 'Ultra',
-      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.92 }, weekly: { available: true, remaining: 0.96 } } }],
+      quotaLive: false,
+      quotaUpdatedAt: '2026-12-07T10:00:00Z',
+      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { available: true, remaining: 0.92, resetAt: '2026-12-08T04:00:00Z' }, weekly: { available: true, remaining: 0.96, resetAt: '2026-12-13T00:00:00Z' } } }],
     },
   ],
   uncollectedLogin: { id: 'aaaaaaaaaaaaaaaa', maskedLabel: 'a***@gmail.com', planTag: 'Pro' },
@@ -163,6 +168,7 @@ const server = createServer(async (req, res) => {
       res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, removedId: payload.accountId, status: mockAccounts })); return;
     }
     if (payload.action === 'scan-local') {
+      scanLocalCount++;
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({
         ok: true,
@@ -176,6 +182,14 @@ const server = createServer(async (req, res) => {
         ],
       }));
       return;
+    }
+    if (payload.action === 'refresh-quota') {
+      refreshQuotaCount++;
+      mockAccounts = {
+        ...mockAccounts,
+        accounts: mockAccounts.accounts.map(a => a.active ? { ...a, quotaLive: true, quotaUpdatedAt: new Date().toISOString() } : a),
+      };
+      res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, status: mockAccounts })); return;
     }
     if (payload.action === 'import-local') {
       if (!mockAccounts.accounts.some(a => a.id === 'cccccccccccccccc')) {
@@ -266,12 +280,19 @@ try {
   await accountsSec.locator('[data-account-remove-confirm="aaaaaaaaaaaaaaaa"]').click();
   await page.waitForFunction(() => !document.querySelector('[data-ag-pulse-settings-panel="true"]')?.shadowRoot?.querySelector('[data-account-row="aaaaaaaaaaaaaaaa"]'));
 
-  // Local import drawer: open -> preview candidates -> import new -> new card appears
+  // Local import drawer: opening MUST NOT auto-scan; clicking "Scan ~/.gemini" explicitly scans -> preview -> import -> inactive card shows switch-to-check-quota hint
   await accountsSec.locator('[data-account-action="import-local-toggle"]').click();
   await accountsSec.locator('[data-account-import-box="true"]').waitFor({ state: 'visible' });
+  assert.equal(scanLocalCount, 0, 'opening import drawer must never auto-scan local files');
+  await accountsSec.locator('[data-account-import-native="true"]').click();
   await accountsSec.locator('[data-account-import-row="cccccccccccccccc"]').waitFor({ state: 'visible' });
+  assert.equal(scanLocalCount, 1);
   await accountsSec.locator('[data-account-import-all="true"]').click();
   await accountsSec.locator('[data-account-row="cccccccccccccccc"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-quota-empty="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-refresh-quota="bbbbbbbbbbbbbbbb"]').click();
+  await page.waitForTimeout(100);
+  assert.equal(refreshQuotaCount, 1);
   await accountsSec.locator('[data-account-import-close="true"]').click();
 
   // Toggle sidebarDashboard -> false and back to true

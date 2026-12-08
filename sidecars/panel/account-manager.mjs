@@ -366,18 +366,7 @@ async function collectImportFilesFromTarget(rawPath, home) {
       files: [{ file: target, sourceName: basename(target), mtimeMs: Number.isFinite(info.mtimeMs) ? info.mtimeMs : 0 }],
     };
   }
-  if (info.isDirectory()) {
-    const files = await listSafeRegularFiles(
-      target,
-      name => name.toLowerCase().endsWith('.json') || NATIVE_TOKEN_FILE_RE.test(name),
-      MAX_IMPORT_FILES,
-    );
-    return {
-      displayPath: formatDisplayPath(target, home),
-      files,
-    };
-  }
-  throw makeCodedError('UNSAFE_PATH', 'Unsupported file system target');
+  throw makeCodedError('NOT_A_FILE', 'Select a single local JSON credential file (directories are not scanned automatically)');
 }
 
 function spawnNativeFilePicker(spawnImpl, platform, env) {
@@ -559,6 +548,8 @@ export class AccountManager {
     env = process.env,
     keychain = null,
     quotaSnapshots = null,
+    getLiveActiveQuota = null,
+    refreshActiveQuota = null,
     owns = () => true,
     relaunch = null,
     spawnImpl = spawn,
@@ -578,6 +569,8 @@ export class AccountManager {
     this.env = env;
     this.keychain = keychain || createOsKeychainAdapter({ platform, home, env, profileDir });
     this.quotaSnapshots = quotaSnapshots;
+    this.getLiveActiveQuota = getLiveActiveQuota;
+    this.refreshActiveQuota = refreshActiveQuota;
     this.owns = () => owns() === true;
     this.relaunch = relaunch;
     this.spawnImpl = spawnImpl;
@@ -730,12 +723,21 @@ export class AccountManager {
 
     const liveIdentity = liveRaw ? parseCredentialIdentity(liveRaw) : null;
     const quotaIndex = await this.loadQuotaSnapshotIndex();
+    const liveQuota = (() => {
+      try { return typeof this.getLiveActiveQuota === 'function' ? this.getLiveActiveQuota() : null; }
+      catch { return null; }
+    })();
+    const matchesLiveQuota = entry => Boolean(
+      liveQuota?.identityHash &&
+      (liveQuota.identityHash === entry?.emailHash || liveQuota.identityHash === entry?.emailLowerHash),
+    );
     let currentAccountId = null;
 
     const accounts = vault.accounts.map(entry => {
       const active = Boolean(liveIdentity && matchesIdentity(entry, liveIdentity));
       if (active) currentAccountId = entry.id;
-      const snap = this.findQuotaSnapshot(quotaIndex, entry);
+      const useLive = active && matchesLiveQuota(entry);
+      const snap = useLive ? liveQuota : this.findQuotaSnapshot(quotaIndex, entry);
       return {
         id: entry.id,
         maskedLabel: entry.maskedLabel,
@@ -743,6 +745,9 @@ export class AccountManager {
         addedAt: entry.addedAt,
         updatedAt: entry.updatedAt,
         planTag: snap?.planTag || null,
+        planName: snap?.planName || null,
+        tierName: snap?.tierName || null,
+        quotaLive: useLive,
         quotaUpdatedAt: snap?.quotaUpdatedAt || null,
         groups: Array.isArray(snap?.groups) ? snap.groups : [],
       };
@@ -753,7 +758,7 @@ export class AccountManager {
     if (liveIdentity && !currentAccountId) {
       const dismissed = vault.dismissed.some(d => d.id === liveIdentity.id || (d.emailLowerHash && d.emailLowerHash === liveIdentity.emailLowerHash));
       if (!dismissed) {
-        const snap = this.findQuotaSnapshot(quotaIndex, liveIdentity);
+        const snap = matchesLiveQuota(liveIdentity) ? liveQuota : this.findQuotaSnapshot(quotaIndex, liveIdentity);
         uncollectedLogin = {
           id: liveIdentity.id,
           maskedLabel: liveIdentity.maskedLabel,
@@ -1254,6 +1259,23 @@ export class AccountManager {
     });
   }
 
+  async refreshActiveAccountQuota() {
+    if (typeof this.refreshActiveQuota !== 'function') {
+      return { ok: false, code: 'QUOTA_REFRESH_UNAVAILABLE', error: 'Local active quota refresh is unavailable', status: await this.buildStatus() };
+    }
+    try {
+      await this.refreshActiveQuota();
+      return { ok: true, status: await this.buildStatus() };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'QUOTA_REFRESH_FAILED',
+        error: err?.message || 'Could not refresh active account quota',
+        status: await this.buildStatus().catch(() => null),
+      };
+    }
+  }
+
   async relaunchHost() {
     if (typeof this.relaunch !== 'function') {
       return { ok: false, scheduled: false, reason: 'relaunch-unavailable' };
@@ -1501,6 +1523,7 @@ export class AccountManager {
       'scan-local': () => this.scanLocalImport(input.path || null),
       'import-local': () => this.importLocalAccounts({ path: input.path || null, accountIds: input.accountIds || null }),
       'pick-file': () => this.pickLocalFile(),
+      'refresh-quota': () => this.refreshActiveAccountQuota(),
       switch: () => this.switchAccount(input.accountId),
       remove: () => this.removeAccount(input.accountId),
       'login-start': () => this.startAcpLogin(),
