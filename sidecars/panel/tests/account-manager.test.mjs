@@ -19,6 +19,7 @@ import {
   createOsKeychainAdapter,
   decodeDarwinKeyringSecret,
   encodeDarwinKeyringSecret,
+  encodeWindowsCredential,
   standaloneFallbackTokenPath,
   syncStandaloneFallbackFile,
   validateWindowsCredentialSize,
@@ -31,6 +32,8 @@ import {
   expandHomePath,
   extractCredentialsFromJson,
   extractOAuthUrl,
+  inspectCredentialHealth,
+  isLoggedOutMetadataJson,
   parseCredentialIdentity,
   resolveAgyCli,
 } from '../account-manager.mjs';
@@ -192,7 +195,7 @@ test('OS keychain adapters keep secrets out of argv on macOS, Linux, and Windows
     throw err;
   };
 
-  // macOS: write via security -i stdin (-X hex), zero secret in argv
+  // macOS: write via security -i stdin (-w "go-keyring-base64:..."), stays under 4096B even for 1.8KB id_token payloads
   const mac = createOsKeychainAdapter({ platform: 'darwin', execFileImpl: fakeExec, spawnImpl: fakeSpawn });
   assert.equal(await mac.readAntigravityCredential(), null);
   const sample = makeModernCredential({ email: 'mac@example.com', accessToken: 'SECRET_MAC_TOKEN' });
@@ -200,15 +203,61 @@ test('OS keychain adapters keep secrets out of argv on macOS, Linux, and Windows
   assert.equal(spawnCalls[0].file, '/usr/bin/security');
   assert.deepEqual(spawnCalls[0].args, ['-i']);
   assert.equal(spawnCalls[0].args.join(' ').includes('SECRET_MAC_TOKEN'), false);
-  assert.match(spawnCalls[0].stdin, /^add-generic-password -U -s gemini -a antigravity -X [0-9a-f]+\n$/);
+  assert.match(spawnCalls[0].stdin, /^add-generic-password -U -s gemini -a antigravity -w "go-keyring-base64:[A-Za-z0-9+/=]+"$/m);
+
+  // macOS: 1.8KB credential with id_token fits well below 4000B stdin limit (whereas hex encoding would have overflowed 4096B)
+  const bigIdTokenCred = makeLegacyCredential({ sub: 'sub-big', email: 'big@example.com', accessToken: 'ya29.' + 'A'.repeat(400), refreshToken: '1//' + 'R'.repeat(300), extra: { id_token: makeJwt({ sub: 'sub-big', email: 'big@example.com', pad: 'P'.repeat(900) }) } });
+  assert.ok(Buffer.byteLength(bigIdTokenCred, 'utf8') > 1700);
+  await mac.writeAntigravityCredential(bigIdTokenCred);
+  assert.ok(spawnCalls[1].stdin.length <= 4000, `expected <= 4000B, got ${spawnCalls[1].stdin.length}`);
+
+  // macOS: security -i exit 0 with non-empty stderr MUST fail
+  const macStderrFail = createOsKeychainAdapter({
+    platform: 'darwin',
+    execFileImpl: fakeExec,
+    spawnImpl: () => {
+      const child = createFakeSpawnChild();
+      child.stdin.on('end', () => {
+        child.stderr.write('security: SecKeychainItemModifyAttributesAndData: errSecAuthFailed\n');
+        child.finish(0);
+      });
+      return child;
+    },
+  });
+  await assert.rejects(() => macStderrFail.writeAntigravityCredential(sample), err => err.code === 'KEYCHAIN_WRITE_FAILED');
+
+  // macOS: >4000B payload falls back cleanly to execFile argv
+  const execWriteCalls = [];
+  const macFallback = createOsKeychainAdapter({
+    platform: 'darwin',
+    execFileImpl: async (file, args) => { execWriteCalls.push({ file, args }); return { stdout: '', stderr: '' }; },
+    spawnImpl: fakeSpawn,
+  });
+  await macFallback.writeAntigravityCredential(makeModernCredential({ email: 'huge@example.com', accessToken: 'A'.repeat(3200) }));
+  assert.equal(execWriteCalls.length, 1);
+  assert.equal(execWriteCalls[0].file, '/usr/bin/security');
+  assert.equal(execWriteCalls[0].args[0], 'add-generic-password');
 
   // Linux: write via secret-tool stdin, missing secret-tool returns KEYCHAIN_UNAVAILABLE
   const linux = createOsKeychainAdapter({ platform: 'linux', execFileImpl: fakeExec, spawnImpl: fakeSpawn });
   assert.equal(await linux.readAntigravityCredential(), null);
   await linux.writeAntigravityCredential(sample);
-  assert.equal(spawnCalls[1].file, 'secret-tool');
-  assert.equal(spawnCalls[1].args.join(' ').includes('SECRET_MAC_TOKEN'), false);
-  assert.equal(spawnCalls[1].stdin, sample);
+  const linuxWrite = spawnCalls.at(-1);
+  assert.equal(linuxWrite.file, 'secret-tool');
+  assert.equal(linuxWrite.args.join(' ').includes('SECRET_MAC_TOKEN'), false);
+  assert.equal(linuxWrite.stdin, sample);
+
+  // Windows: auto-slims oversized legacy id_token credentials by preserving id_token_email
+  const winOversizedLegacy = JSON.stringify({
+    token: { access_token: 'ya29.win', refresh_token: '1//win-rt' },
+    auth_method: 'consumer',
+    id_token: makeJwt({ sub: 'sub-win', email: 'win.user@example.com', pad: 'Z'.repeat(2200) }),
+  });
+  assert.ok(Buffer.byteLength(winOversizedLegacy, 'utf8') > WIN_CRED_MAX_BYTES);
+  const winSlimmed = encodeWindowsCredential(winOversizedLegacy);
+  assert.ok(Buffer.byteLength(winSlimmed, 'utf8') <= WIN_CRED_MAX_BYTES);
+  assert.equal(JSON.parse(winSlimmed).id_token, undefined);
+  assert.equal(JSON.parse(winSlimmed).id_token_email, 'win.user@example.com');
 
   const linuxMissing = createOsKeychainAdapter({
     platform: 'linux',
@@ -796,6 +845,32 @@ test('compliance guard: account modules contain zero outbound HTTP/OAuth calls, 
   assert.equal(rowA.planTag, 'Ultra');
   assert.equal(rowA.quotaLive, true);
   assert.equal(rowA.groups[0].windows['5h'].remaining, 0.83);
+
+  // 4. Local credential health checks: stale legacy backup, expired token-only block, and /logout metadata shell
+  const nowMs = Date.parse('2026-12-07T18:00:00Z');
+  const legacyOld = JSON.stringify({ auth_method: 'consumer', id_token_email: 'old@example.com', token: { access_token: 'a', refresh_token: 'r', expiry: '2026-10-29T12:00:00Z' } });
+  const hOld = inspectCredentialHealth(legacyOld, nowMs);
+  assert.equal(hOld.locallyExpired, false);
+  assert.equal(hOld.staleWarning, true, 'old backup without writer_id must be flagged as stale');
+
+  const freshModern = JSON.stringify({ auth_method: 'consumer', writer_id: 'w1', id_token_email: 'fresh@example.com', token: { access_token: 'a', refresh_token: 'r', expiry: '2026-12-07T19:00:00Z' } });
+  const hFresh = inspectCredentialHealth(freshModern, nowMs);
+  assert.equal(hFresh.locallyExpired, false);
+  assert.equal(hFresh.staleWarning, false);
+
+  const expiredNoRefresh = JSON.stringify({ auth_method: 'consumer', writer_id: 'w1', id_token_email: 'exp@example.com', token: { access_token: 'a', expiry: '2026-12-01T00:00:00Z' } });
+  assert.equal(inspectCredentialHealth(expiredNoRefresh, nowMs).locallyExpired, true);
+  assert.equal(isLoggedOutMetadataJson(JSON.stringify({ writer_id: 'w1', auth_method: 'consumer' })), true);
+  assert.equal(isLoggedOutMetadataJson(freshModern), false);
+
+  // Expired account without refresh_token is blocked from switching with REAUTH_REQUIRED
+  await keychain.writeAntigravityCredential(expiredNoRefresh);
+  const impExp = await mgr.importCurrent();
+  assert.equal(impExp.ok, true);
+  await keychain.writeAntigravityCredential(credA);
+  const swExp = await mgr.switchAccount(impExp.accountId);
+  assert.equal(swExp.ok, false);
+  assert.equal(swExp.code, 'REAUTH_REQUIRED');
 });
 
 test('local credential scanner and JSON importer support native ~/.gemini files, multi-account JSON, picker, and safety guards', async t => {

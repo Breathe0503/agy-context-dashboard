@@ -15,7 +15,10 @@ export const GO_KEYRING_B64_PREFIX = 'go-keyring-base64:';
 export const WIN_CRED_MAX_BYTES = 2560;
 
 const SAFE_KEYCHAIN_ID = /^[A-Za-z0-9._-]{1,128}$/;
+const SAFE_KEYCHAIN_ASCII_VALUE = /^[A-Za-z0-9+/=:-]+$/;
 const DARWIN_SECURITY_BIN = '/usr/bin/security';
+// macOS /usr/bin/security -i enforces a 4096-byte interactive command line buffer.
+const DARWIN_INTERACTIVE_LINE_LIMIT = 4000;
 const KEYCHAIN_TIMEOUT_MS = 8000;
 
 function makeCodedError(code, message) {
@@ -67,6 +70,35 @@ export function validateWindowsCredentialSize(rawJson) {
     );
   }
   return bytes;
+}
+
+// Windows Generic Credential blobs cap at 2560 bytes. When a legacy credential with
+// id_token exceeds that limit, preserve id_token_email and drop id_token (matching agy 1.5+).
+export function encodeWindowsCredential(rawJson) {
+  if (typeof rawJson !== 'string' || !rawJson) {
+    throw makeCodedError('INVALID_CREDENTIAL', 'Credential payload must be a non-empty string');
+  }
+  if (Buffer.byteLength(rawJson, 'utf8') <= WIN_CRED_MAX_BYTES) return rawJson;
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof parsed.id_token === 'string') {
+      const parts = parsed.id_token.split('.');
+      if (!parsed.id_token_email && parts.length === 3 && parts[1]) {
+        try {
+          const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const claims = JSON.parse(Buffer.from(b64 + '='.repeat((4 - (b64.length % 4)) % 4), 'base64').toString('utf8'));
+          if (typeof claims?.email === 'string' && claims.email.trim()) {
+            parsed.id_token_email = claims.email.trim();
+          }
+        } catch {}
+      }
+      delete parsed.id_token;
+      const slim = JSON.stringify(parsed);
+      if (Buffer.byteLength(slim, 'utf8') <= WIN_CRED_MAX_BYTES) return slim;
+    }
+  } catch {}
+  validateWindowsCredentialSize(rawJson);
+  return rawJson;
 }
 
 export function standaloneFallbackTokenPath(home = homedir()) {
@@ -334,14 +366,35 @@ export function createOsKeychainAdapter({
     }
     if (!supported) throw makeCodedError('KEYCHAIN_UNSUPPORTED', `Unsupported platform: ${platform}`);
     if (platform === 'darwin') {
+      // Base64 / go-keyring-base64 values fit cleanly inside quoted -w over security -i stdin
+      // without hex doubling, staying below security -i's 4096-byte line buffer.
+      if (SAFE_KEYCHAIN_ASCII_VALUE.test(value)) {
+        const line = `add-generic-password -U -s ${service} -a ${account} -w "${value}"\n`;
+        if (line.length <= DARWIN_INTERACTIVE_LINE_LIMIT) {
+          const out = await invokeSpawnStdin(spawnImpl, DARWIN_SECURITY_BIN, ['-i'], line);
+          // security -i can exit 0 even when an inner subcommand fails and prints to stderr.
+          if (String(out?.stderr || '').trim()) {
+            throw makeCodedError('KEYCHAIN_WRITE_FAILED', out.stderr.trim());
+          }
+          return;
+        }
+        await invokeExecFile(execFileImpl, DARWIN_SECURITY_BIN, [
+          'add-generic-password', '-U', '-s', service, '-a', account, '-w', value,
+        ]);
+        return;
+      }
       const hex = Buffer.from(value, 'utf8').toString('hex');
-      // Pass password via stdin (-i) with hex (-X) so secrets never appear in process argv.
-      await invokeSpawnStdin(
-        spawnImpl,
-        DARWIN_SECURITY_BIN,
-        ['-i'],
-        `add-generic-password -U -s ${service} -a ${account} -X ${hex}\n`,
-      );
+      const hexLine = `add-generic-password -U -s ${service} -a ${account} -X ${hex}\n`;
+      if (hexLine.length <= DARWIN_INTERACTIVE_LINE_LIMIT) {
+        const out = await invokeSpawnStdin(spawnImpl, DARWIN_SECURITY_BIN, ['-i'], hexLine);
+        if (String(out?.stderr || '').trim()) {
+          throw makeCodedError('KEYCHAIN_WRITE_FAILED', out.stderr.trim());
+        }
+        return;
+      }
+      await invokeExecFile(execFileImpl, DARWIN_SECURITY_BIN, [
+        'add-generic-password', '-U', '-s', service, '-a', account, '-X', hex,
+      ]);
       return;
     }
     if (platform === 'linux') {
@@ -416,8 +469,11 @@ export function createOsKeychainAdapter({
   }
 
   async function writeAntigravityCredential(rawJson) {
-    if (platform === 'win32') validateWindowsCredentialSize(rawJson);
-    const payload = platform === 'darwin' ? encodeDarwinKeyringSecret(rawJson) : rawJson;
+    const payload = platform === 'darwin'
+      ? encodeDarwinKeyringSecret(rawJson)
+      : platform === 'win32'
+        ? encodeWindowsCredential(rawJson)
+        : rawJson;
     await writeSecret(KEYRING_SERVICE, KEYRING_ACCOUNT, payload);
   }
 

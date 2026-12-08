@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
 import {
   createOsKeychainAdapter,
-  validateWindowsCredentialSize,
+  encodeWindowsCredential,
 } from './account-keychain.mjs';
 import { maskAccountEmail } from './quota-snapshots.mjs';
 
@@ -29,6 +29,8 @@ const DEFAULT_PASTE_WAIT_MS = 10_000;
 const DEFAULT_LOGIN_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_PICK_WAIT_MS = 12_000;
 const DEFAULT_PICK_TTL_MS = 3 * 60 * 1000;
+
+const STALE_CREDENTIAL_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
 const NATIVE_TOKEN_FILE_RE = /^(jetski-standalone-oauth-token|antigravity-oauth-token)/i;
 
@@ -175,13 +177,62 @@ function parseTimestampScore(value) {
   return 0;
 }
 
-function hasRefreshTokenInJson(rawJson) {
+function refreshTokenFromJson(rawJson) {
+  if (typeof rawJson !== 'string' || !rawJson.trim()) return null;
   try {
     const parsed = JSON.parse(rawJson);
-    return typeof parsed?.token?.refresh_token === 'string' && parsed.token.refresh_token.trim().length > 0;
+    const rt = parsed?.token?.refresh_token;
+    return typeof rt === 'string' && rt.trim() ? rt.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function inspectCredentialHealth(rawJson, nowMs = Date.now()) {
+  if (typeof rawJson !== 'string' || !rawJson.trim()) {
+    return { tokenExpiry: null, hasRefreshToken: false, hasWriterId: false, locallyExpired: true, staleWarning: false };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { tokenExpiry: null, hasRefreshToken: false, hasWriterId: false, locallyExpired: true, staleWarning: false };
+  }
+  const tok = parsed?.token && typeof parsed.token === 'object' && !Array.isArray(parsed.token) ? parsed.token : null;
+  const hasRefreshToken = typeof tok?.refresh_token === 'string' && tok.refresh_token.trim().length > 0;
+  const hasAccessToken = typeof tok?.access_token === 'string' && tok.access_token.trim().length > 0;
+  const hasWriterId = typeof parsed?.writer_id === 'string' && parsed.writer_id.trim().length > 0;
+  const expiryRaw = typeof tok?.expiry === 'string' ? tok.expiry.trim() : '';
+  const expiryMs = expiryRaw ? Date.parse(expiryRaw) : NaN;
+  const tokenExpiry = Number.isFinite(expiryMs) ? new Date(expiryMs).toISOString() : null;
+  const locallyExpired = (!hasRefreshToken && !hasAccessToken) || (!hasRefreshToken && Number.isFinite(expiryMs) && expiryMs <= nowMs);
+  // Flag backups older than 14 days or missing writer_id (legacy pre-1.5 CLI format)
+  // because Google may have revoked superseded refresh tokens.
+  const staleWarning = !locallyExpired && (!hasWriterId || (Number.isFinite(expiryMs) && (nowMs - expiryMs) > STALE_CREDENTIAL_AGE_MS));
+  return { tokenExpiry, hasRefreshToken, hasWriterId, locallyExpired, staleWarning };
+}
+
+export function isLoggedOutMetadataJson(rawJson) {
+  if (typeof rawJson !== 'string' || !rawJson.trim()) return false;
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
   } catch {
     return false;
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  const tok = parsed.token;
+  if (tok === undefined || tok === null) return true;
+  if (typeof tok === 'object' && !Array.isArray(tok)) {
+    const hasAt = typeof tok.access_token === 'string' && tok.access_token.trim().length > 0;
+    const hasRt = typeof tok.refresh_token === 'string' && tok.refresh_token.trim().length > 0;
+    return !hasAt && !hasRt && Object.keys(tok).length === 0;
+  }
+  return false;
+}
+
+function hasRefreshTokenInJson(rawJson) {
+  return Boolean(refreshTokenFromJson(rawJson));
 }
 
 function dedupeImportEntries(entries) {
@@ -539,6 +590,13 @@ function credentialsEquivalent(a, b) {
   return a.trim() === b.trim();
 }
 
+function credentialsMatchReadBack(actual, expected) {
+  if (credentialsEquivalent(actual, expected)) return true;
+  const rtActual = refreshTokenFromJson(actual);
+  const rtExpected = refreshTokenFromJson(expected);
+  return Boolean(rtActual && rtExpected && rtActual === rtExpected);
+}
+
 export class AccountManager {
   constructor({
     dataDir,
@@ -733,11 +791,13 @@ export class AccountManager {
     );
     let currentAccountId = null;
 
+    const nowMs = this.now();
     const accounts = vault.accounts.map(entry => {
       const active = Boolean(liveIdentity && matchesIdentity(entry, liveIdentity));
       if (active) currentAccountId = entry.id;
       const useLive = active && matchesLiveQuota(entry);
       const snap = useLive ? liveQuota : this.findQuotaSnapshot(quotaIndex, entry);
+      const health = inspectCredentialHealth(entry.rawCredential, nowMs);
       return {
         id: entry.id,
         maskedLabel: entry.maskedLabel,
@@ -750,6 +810,9 @@ export class AccountManager {
         quotaLive: useLive,
         quotaUpdatedAt: snap?.quotaUpdatedAt || null,
         groups: Array.isArray(snap?.groups) ? snap.groups : [],
+        requiresReauth: health.locallyExpired,
+        staleWarning: health.staleWarning,
+        tokenExpiry: health.tokenExpiry,
       };
     });
     accounts.sort((a, b) => (a.active ? -1 : b.active ? 1 : Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
@@ -832,7 +895,7 @@ export class AccountManager {
   }
 
   captureLiveIntoVault(vault, liveRaw) {
-    if (!liveRaw) return null;
+    if (!liveRaw || isLoggedOutMetadataJson(liveRaw)) return null;
     const identity = parseCredentialIdentity(liveRaw);
     if (!identity) return null;
     const existing = vault.accounts.find(a => matchesIdentity(a, identity));
@@ -901,7 +964,17 @@ export class AccountManager {
       const target = vault.accounts.find(a => a.id === accountId);
       if (!target) return { ok: false, code: 'ACCOUNT_NOT_FOUND', error: 'Account not found in local vault' };
 
-      if (this.platform === 'win32') validateWindowsCredentialSize(target.rawCredential);
+      const targetHealth = inspectCredentialHealth(target.rawCredential, this.now());
+      if (targetHealth.locallyExpired) {
+        return {
+          ok: false,
+          code: 'REAUTH_REQUIRED',
+          error: 'This account credential has expired; click Re-auth to sign in again',
+          status: await this.buildStatus(),
+        };
+      }
+
+      if (this.platform === 'win32') encodeWindowsCredential(target.rawCredential);
 
       // Step 1: Capture current live keychain login so no token refresh or unknown login is lost.
       const liveRaw = await this.keychain.readAntigravityCredential();
@@ -914,16 +987,23 @@ export class AccountManager {
       // Step 3: Write target credential verbatim and verify by reading back from OS keychain.
       try {
         await this.keychain.writeAntigravityCredential(target.rawCredential);
-        const verified = await this.keychain.readAntigravityCredential();
-        if (!credentialsEquivalent(verified, target.rawCredential)) {
+        let verifiedOk = false;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const verified = await this.keychain.readAntigravityCredential();
+          if (credentialsMatchReadBack(verified, target.rawCredential)) {
+            verifiedOk = true;
+            break;
+          }
+        }
+        if (!verifiedOk) {
           throw makeCodedError('KEYCHAIN_VERIFY_FAILED', 'Keychain read-back did not match target credential');
         }
       } catch (writeErr) {
-        if (liveRaw) {
+        if (liveRaw && !isLoggedOutMetadataJson(liveRaw)) {
           try {
             await this.keychain.writeAntigravityCredential(liveRaw);
             const restored = await this.keychain.readAntigravityCredential();
-            if (credentialsEquivalent(restored, liveRaw)) {
+            if (credentialsMatchReadBack(restored, liveRaw)) {
               vault.switchIncomplete = false;
               await this.writeVault(vault).catch(() => {});
             }
@@ -1035,7 +1115,8 @@ export class AccountManager {
       }
 
       // Backup current active login before spawning official agy acp --login.
-      const backupCredential = await this.keychain.readAntigravityCredential();
+      const rawBeforeLogin = await this.keychain.readAntigravityCredential();
+      const backupCredential = rawBeforeLogin && !isLoggedOutMetadataJson(rawBeforeLogin) ? rawBeforeLogin : null;
       const priorIdentity = backupCredential ? parseCredentialIdentity(backupCredential) : null;
       if (backupCredential) {
         const vault = await this.readVault();
@@ -1325,15 +1406,18 @@ export class AccountManager {
         this.readVault(),
         this.loadQuotaSnapshotIndex(),
       ]);
+      const nowMs = this.now();
       const candidates = entries.map(item => {
         const alreadySaved = vault.accounts.some(a => matchesIdentity(a, item.identity));
         const snap = this.findQuotaSnapshot(quotaIndex, item.identity);
+        const health = inspectCredentialHealth(item.rawCredential, nowMs);
         return {
           id: item.identity.id,
           maskedLabel: item.identity.maskedLabel,
           planTag: snap?.planTag || null,
           alreadySaved,
-          requiresReauth: item.requiresReauth,
+          requiresReauth: item.requiresReauth || health.locallyExpired,
+          staleWarning: health.staleWarning,
           hasRefreshToken: item.hasRefreshToken,
           sourceName: item.sourceName,
         };

@@ -370,6 +370,8 @@ module.exports = function createHostSettings({
       '.hs-acc-badge.is-active{background:rgba(49,95,196,.22);color:var(--pulse-accent,#85a8ff);}',
       '.hs-acc-badge.is-ultra{background:rgba(124,58,237,.18);color:#a78bfa;}',
       '.hs-acc-badge.is-pro{background:rgba(2,132,199,.18);color:#38bdf8;}',
+      '.hs-acc-badge.is-warn{background:rgba(217,119,6,.18);color:#f59e0b;}',
+      '.hs-acc-badge.is-danger{background:rgba(220,38,38,.18);color:#f87171;}',
       '.hs-acc-badge.is-free{background:var(--pulse-control,#383b3f);color:var(--pulse-muted,#adb2ba);}',
       '.hs-acc-sub{font-size:11px;color:var(--pulse-muted,#adb2ba);font-variant-numeric:tabular-nums;}',
       '.hs-acc-quota{display:flex;flex-direction:column;gap:5px;min-width:240px;flex:1.4 1 260px;}',
@@ -1277,7 +1279,12 @@ module.exports = function createHostSettings({
             titleLine.appendChild(el('span', 'hs-acc-label', item.maskedLabel));
             if (item.planTag) titleLine.appendChild(el('span', 'hs-acc-badge', item.planTag));
             if (item.alreadySaved) titleLine.appendChild(el('span', 'hs-acc-badge is-active', t('accountsImportAlreadySaved')));
-            else if (item.requiresReauth) titleLine.appendChild(el('span', 'hs-acc-badge', t('accountsImportNeedsReauth')));
+            else if (item.requiresReauth) titleLine.appendChild(el('span', 'hs-acc-badge is-danger', t('accountsImportNeedsReauth')));
+            else if (item.staleWarning) {
+              const staleTag = el('span', 'hs-acc-badge is-warn', t('accountsStaleBadge'));
+              staleTag.title = t('accountsStaleTitle');
+              titleLine.appendChild(staleTag);
+            }
             infoCol.appendChild(titleLine);
             if (item.sourceName) infoCol.appendChild(el('span', 'hs-acc-sub', item.sourceName));
             row.appendChild(infoCol);
@@ -1323,6 +1330,16 @@ module.exports = function createHostSettings({
           headRow.appendChild(tierPill);
         }
         if (item.active) headRow.appendChild(el('span', 'hs-acc-badge is-active', t('accountsActiveBadge')));
+        if (item.requiresReauth) {
+          const expTag = el('span', 'hs-acc-badge is-danger', t('accountsExpiredBadge'));
+          expTag.setAttribute('data-account-expired', 'true');
+          headRow.appendChild(expTag);
+        } else if (item.staleWarning) {
+          const staleTag = el('span', 'hs-acc-badge is-warn', t('accountsStaleBadge'));
+          staleTag.title = t('accountsStaleTitle');
+          staleTag.setAttribute('data-account-stale', 'true');
+          headRow.appendChild(staleTag);
+        }
         meta.appendChild(headRow);
         const addedLabel = formatAddedDate(item.addedAt);
         if (addedLabel) meta.appendChild(el('span', 'hs-acc-sub', addedLabel));
@@ -1343,7 +1360,36 @@ module.exports = function createHostSettings({
             void runAccountAction({ action: 'refresh-quota' });
           });
           actions.appendChild(refreshQuotaBtn);
+        } else if (item.requiresReauth) {
+          const reauthBtn = el('button', 'hs-btn hs-btn-primary', t('accountsReauthBtn'));
+          reauthBtn.type = 'button';
+          reauthBtn.setAttribute('data-account-reauth', item.id);
+          reauthBtn.disabled = accountState.busy || Boolean(data?.activeLogin);
+          reauthBtn.addEventListener('click', () => {
+            if (data && data.cliAvailable === false) {
+              accountState.showFallbackGuide = true;
+              renderPanel();
+              return;
+            }
+            void runAccountAction({ action: 'login-start' });
+          });
+          actions.appendChild(reauthBtn);
         } else {
+          if (item.staleWarning) {
+            const reauthBtn = el('button', 'hs-btn', t('accountsReauthBtn'));
+            reauthBtn.type = 'button';
+            reauthBtn.setAttribute('data-account-reauth', item.id);
+            reauthBtn.disabled = accountState.busy || Boolean(data?.activeLogin);
+            reauthBtn.addEventListener('click', () => {
+              if (data && data.cliAvailable === false) {
+                accountState.showFallbackGuide = true;
+                renderPanel();
+                return;
+              }
+              void runAccountAction({ action: 'login-start' });
+            });
+            actions.appendChild(reauthBtn);
+          }
           const isThisSwitching = accountState.busy && accountState.switchingId === item.id;
           const switchBtn = el('button', 'hs-btn hs-btn-primary', isThisSwitching ? t('accountsSwitching') : t('accountsSwitch'));
           switchBtn.type = 'button';
