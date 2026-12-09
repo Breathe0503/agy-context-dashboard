@@ -48,8 +48,7 @@ function sanitizeLine(raw, maxLen = 240) {
 function pickLocale(locale) {
   const isTw = locale === 'zh-TW';
   const isZh = locale === 'zh-CN' || isTw;
-  const isTr = locale === 'tr';
-  return (cn, en, tw, tr) => (isTr && tr ? tr : (isTw && tw ? tw : (isZh ? cn : en)));
+  return (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
 }
 
 function workspaceUriToDisplayPath(uri) {
