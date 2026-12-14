@@ -30,6 +30,8 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | --- | --- | --- |
 | `language` | `"en"`, `"zh-CN"`, `"zh-TW"`, `"fr"`, `"ja"`, `"ko"`, `"de"`, `"es"`, `"ru"`, `"vi"`, `"pt-BR"`, `"tr"` | Dashboard language |
 | `hostUiLocalization` | `true`, `false` | Simplified Chinese overlay for the host UI |
+| `autoExpandBlocks` | `true`, `false` | Master switch for auto-expanding collapsed chat blocks (default `false`) |
+| `autoExpandKinds` | array subset of `"hooks"`, `"work"`, `"tools"`, `"commands"`, `"thinking"` | Collapsed block kinds to expand when the master switch is on (default `["hooks","work","tools","commands"]`; `"thinking"` is opt-in) |
 | `barPlacement` | `"inline"`, `"footer"`, `"topbar"` | Status bar position |
 | `barVisualStyle` | `"pill"`, `"classic"` | Status bar visual style |
 | `barGithub` | `true`, `false` | Show GitHub repository icon on hover cards (default `true`) |

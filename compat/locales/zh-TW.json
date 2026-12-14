@@ -136,5 +136,18 @@
   "menuPatchRestore": "還原",
   "menuPatchRelaunchHint": "完全結束並重開 Antigravity 後生效。",
   "menuPatchManualHint": "系統攔截了寫入，請在終端機執行：",
-  "menuPatchWorking": "處理中…"
+  "menuPatchWorking": "處理中…",
+  "autoExpandBlocks": "自動展開摺疊區塊",
+  "autoExpandBlocksHint": "自動展開對話中支援的摺疊區塊；手動收起後保持收起。",
+  "autoExpandBlocksOff": "關閉",
+  "autoExpandBlocksOn": "開啟",
+  "autoExpandBlocksSaveFailed": "自動展開設定暫時無法儲存，請重試。",
+  "autoExpandKinds": "展開類型",
+  "autoExpandKindsHint": "選擇要自動展開的區塊類型；思考過程預設關閉。",
+  "autoExpandKindsSaveFailed": "區塊類型設定暫時無法儲存，請重試。",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "工具分組",
+  "autoExpandKindCommands": "Ran/命令與系統列",
+  "autoExpandKindThinking": "思考過程"
 }

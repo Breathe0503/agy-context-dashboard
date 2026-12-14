@@ -84,7 +84,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       workspaceTabDashboard:'Dashboard',workspaceTabSettings:'Settings',workspaceTabAccounts:'Accounts',accountsTab:'Accounts tab',accountsTabHint:'Show account management as its own tab or merged into settings',accountsTabOn:'Own tab',accountsTabOff:'Merged',accountsTabSaveFailed:'Accounts tab setting could not be saved. Try again.',sidebarDashboard:'Sidebar dashboard',sidebarDashboardHint:'Show live dashboard tabs inside the left agy dashboard page',sidebarDashboardOn:'Unified',sidebarDashboardOff:'Settings only',sidebarDashboardSaveFailed:'Sidebar dashboard setting could not be saved. Try again.',
       liveSessionsTitle:'Live running sessions',liveSessionsCount:'{n} running',liveSessionsBadge:'{n} live',liveSessionsBlocked:'{n} waiting',liveSessionsPin:'Pin',liveSessionsPinned:'Pinned',liveSessionsHere:'Current',liveSessionsDetail:'Details',liveSessionsJump:'Open chat',liveSessionsJumpTip:'Click to jump to this conversation',liveSessionsDetailTip:'Inspect token & context breakdown in Dashboard',liveSessionsCopyIdTip:'Click to copy full Conversation ID',liveSessionsIdLabel:'ID: {id}',liveSessionsIdCopied:'Copied',liveSessionsJumpCopied:'Cannot switch directly here — copied conversation link',liveSessionsJumpUnavailable:'Cannot switch directly in this window',liveSessionsStep:'Step {done}/{total}',liveSessionsEmpty:'No sessions running right now',liveActCommand:'Running command',liveActThinking:'Thinking',liveActStatus:'Updating status',liveActTool:'Running tool',liveActRunning:'Running',liveActWaiting:'Waiting for you',liveBlockerQuestion:'Question',liveBlockerApproval:'Needs approval',liveBgDaemon:'Daemon',liveBgCommand:'BG cmd',liveBgSchedule:'Timer',liveSubRunning:'Running',liveSubDone:'Done',liveSessionsToggle:'Live running sessions',liveSessionsOn:'On',liveSessionsOff:'Off',liveSessionsSaveFailed:'Live sessions setting could not be saved. Try again.',liveSessionsHideBtn:'Hide / Settings',liveSessionsHideTip:'Open Settings and highlight Live running sessions to hide or disable',quotaResetSummary:'Resets in {in} · {at}',quotaBarMode:'Quota bar mode',quotaBarRemaining:'Left',quotaBarUsed:'Used',quotaResetMode:'Reset time display',quotaResetRelative:'Countdown',quotaResetExact:'Exact time',quotaResetTz:'Reset time zone',quotaResetTzAuto:'Auto',quotaResetTzUtc8:'UTC+8',quotaResetExactTz:'Exact + zone',paceMarkerTitle:'Time marker: {pct} of this cycle has elapsed',
 
-      settingsSectionAccounts:'Accounts (Local Manual Switch)',accountsExperimentalBadge:'Experimental',accountsExperimentalTip:'Experimental feature: manual local keychain switch only; re-authorize if sign-in resets after host upgrades.',accountSwitcherToggle:'Account switcher (Experimental)',accountSwitcherOff:'Off',accountSwitcherOn:'On',accountSwitcherSaveFailed:'Account switcher setting could not be saved. Try again.',accountsDisabledNote:'Off by default (while disabled, the account module stays unmounted: zero OS keychain access, zero ~/.gemini or CLI scanning, and zero multi-account quota snapshot collection). Review the official Google Terms above and switch to "On" only for compliant personal/work manual separation.',accountsPolicyGoogleLabel:'Google Terms of Service ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=en',accountsPolicyAgyLabel:'Antigravity Additional Terms ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'Experimental · Manual switching for personal/work separation. Stored locally with OS keychain + AES-256-GCM; zero auto-rotation and zero background Google requests.',accountsRefresh:'Refresh',accountsAdd:'+ Add account',accountsImportBtn:'Import local',accountsImportTitle:'Import local credentials',accountsImportHint:'Reads local Antigravity token files directly on this machine and encrypts new entries into the local vault. Never modifies source files or OS keychain.',accountsImportNativeBtn:'Scan ~/.gemini',accountsImportBrowseBtn:'Browse file…',accountsImportBrowsing:'Choosing…',accountsImportScanBtn:'Preview',accountsImportPathPlaceholder:'Paste local JSON credential file path (supports ~/…)',accountsImportIdleHint:'Nothing is scanned or imported automatically. Choose a local JSON file or click "Scan ~/.gemini" to preview.',accountsImportScanning:'Scanning local credentials…',accountsImportNoneFound:'No readable Antigravity credentials found at {path}.',accountsImportFoundSummary:'Found {total} account(s) in {path} ({fresh} new).',accountsImportAllNew:'Import new ({n})',accountsImportOne:'Import',accountsImportAlreadySaved:'Saved',accountsImportNeedsReauth:'Needs sign-in',accountsImportDone:'Imported {imported} account(s) into encrypted local vault.',accountsImportDoneSkipped:'Imported {imported} new account(s), skipped {skipped} existing.',accountsImportNothingNew:'All detected accounts are already in your list.',accountsImportClose:'Close',accountsAddedDate:'Added {date}',accountsSwitchToCheckQuota:'Switch to this account to check quota',accountsQuota5hLabel:'{group} 5h',accountsQuotaWeekLabel:'{group} weekly',accountsQuotaRemaining:'{pct} left',accountsQuotaJustNow:'Just now',accountsQuotaLiveAge:'Live · {age}',accountsQuotaCachedAge:'Last snapshot · {age}',accountsRefreshQuotaTip:'Refresh quota for the active account',accountsStaleBadge:'Old token',accountsStaleTitle:'Backup token is older than 14 days or legacy format; if switching opens sign-in, click Re-auth.',accountsExpiredBadge:'Expired',accountsReauthBtn:'Re-auth',accountsCollectCurrent:'Collect current',accountsUncollectedHint:'Detected active login ({label}) not in list yet.',accountsStashedHint:'An uncollected login ({label}) was safely backed up before switching.',accountsStashedMultiHint:'Backed up uncollected login {label} (+{extra} more) before switching.',accountsGatewayHint:'Enterprise Gateway is enabled in ~/.gemini/config/config.json — Antigravity prioritizes the gateway over personal OAuth sign-ins.',accountsLoginInvalidPaste:'Paste the sign-in code shown on the auth page, or the full callback URL matching this sign-in state.',accountsReauthRequiredError:'This account credential has expired. Click Re-auth to sign in again.',accountsRestoreStashed:'Restore to list',accountsEmpty:'No saved accounts yet. Collect the current login or add another account.',accountsLoading:'Loading local accounts…',accountsUnsupported:'OS keychain backend is unavailable on this host.',accountsActiveBadge:'In use',accountsSwitch:'Switch',accountsSwitching:'Switching…',accountsRemove:'Remove',accountsRemoveConfirm:'Confirm remove',accountsRemoveTitle:'Deletes local copy only; does not sign out Antigravity.',accountsCancel:'Cancel',accountsQuotaCached:'Cached {five} 5h · {week} wk',accountsQuotaNoSnap:'No cached quota snapshot yet',accountsRestartTitle:'Credential switched — restart Antigravity to apply.',accountsSwitchIncomplete:'Previous switch did not finish cleanly; switch again or restart to verify.',accountsRelaunchBtn:'Relaunch Antigravity',accountsRelaunching:'Relaunching…',accountsRelaunchSent:'Relaunch scheduled — wait for Antigravity to reopen.',accountsRelaunchFailed:'Automatic relaunch unavailable; please quit and reopen Antigravity manually.',accountsLoginTitle:'Official Google sign-in (via local agy CLI)',accountsLoginHint:'1. Open the official link and finish sign-in. 2. Copy the callback URL or code and paste below.',accountsLoginOpen:'Open auth link',accountsLoginCopy:'Copy link',accountsLoginCopied:'Copied',accountsLoginPlaceholder:'Paste callback URL or authorization code…',accountsLoginSubmit:'Complete sign-in',accountsLoginSubmitting:'Verifying…',accountsLoginCancelRestore:'Cancel & restore',accountsCliFallbackTitle:'Add account via native Antigravity sign-in',accountsCliFallbackHint:'Local agy CLI was not found. Sign in with the target account in Antigravity or terminal, then click "Collect current" above.',accountsActionFailed:'Account action failed. Try again.',
+      settingsSectionAccounts:'Accounts (Local Manual Switch)',accountsExperimentalBadge:'Experimental',accountsExperimentalTip:'Experimental feature: manual local keychain switch only; re-authorize if sign-in resets after host upgrades.',accountSwitcherToggle:'Account switcher (Experimental)',accountSwitcherOff:'Off',accountSwitcherOn:'On',accountSwitcherSaveFailed:'Account switcher setting could not be saved. Try again.',accountsDisabledNote:'Off by default (while disabled, the account module stays unmounted: zero OS keychain access, zero ~/.gemini or CLI scanning, and zero multi-account quota snapshot collection). Review the official Google Terms above and switch to "On" only for compliant personal/work manual separation.',accountsPolicyGoogleLabel:'Google Terms of Service ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=en',accountsPolicyAgyLabel:'Antigravity Additional Terms ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'Experimental · Manual switching for personal/work separation. Stored locally with OS keychain + AES-256-GCM; zero auto-rotation and zero background Google requests.',accountsRefresh:'Refresh',accountsAdd:'+ Add account',accountsImportBtn:'Import local',accountsImportTitle:'Import local credentials',accountsImportHint:'Reads local Antigravity token files directly on this machine and encrypts new entries into the local vault. Never modifies source files or OS keychain.',accountsImportNativeBtn:'Scan ~/.gemini',accountsImportBrowseBtn:'Browse file…',accountsImportBrowsing:'Choosing…',accountsImportScanBtn:'Preview',accountsImportPathPlaceholder:'Paste local JSON credential file path (supports ~/…)',accountsImportIdleHint:'Nothing is scanned or imported automatically. Choose a local JSON file or click "Scan ~/.gemini" to preview.',accountsImportScanning:'Scanning local credentials…',accountsImportNoneFound:'No readable Antigravity credentials found at {path}.',accountsImportFoundSummary:'Found {total} account(s) in {path} ({fresh} new).',accountsImportAllNew:'Import new ({n})',accountsImportOne:'Import',accountsImportAlreadySaved:'Saved',accountsImportNeedsReauth:'Needs sign-in',accountsImportDone:'Imported {imported} account(s) into encrypted local vault.',accountsImportDoneSkipped:'Imported {imported} new account(s), skipped {skipped} existing.',accountsImportNothingNew:'All detected accounts are already in your list.',accountsImportClose:'Close',accountsAddedDate:'Added {date}',accountsSwitchToCheckQuota:'Switch to this account to check quota',accountsQuota5hLabel:'{group} 5h',accountsQuotaWeekLabel:'{group} weekly',accountsQuotaRemaining:'{pct} left',accountsQuotaJustNow:'Just now',accountsQuotaLiveAge:'Live · {age}',accountsQuotaCachedAge:'Last snapshot · {age}',accountsRefreshQuotaTip:'Refresh quota for the active account',accountsStaleBadge:'Old token',accountsStaleTitle:'Backup token is older than 14 days or legacy format; if switching opens sign-in, click Re-auth.',accountsExpiredBadge:'Expired',accountsUnifiedBadge:'Legacy format',accountsUnifiedBadgeTitle:'Saved before Antigravity 2.40 unified sign-in; click Re-auth to capture it again.',accountsUnifiedNotice:'Antigravity 2.40+ uses unified sign-in. Accounts marked Legacy format predate that migration and cannot be switched into; click Re-auth to capture them again.',accountsReauthBtn:'Re-auth',accountsCollectCurrent:'Collect current',accountsUncollectedHint:'Detected active login ({label}) not in list yet.',accountsStashedHint:'An uncollected login ({label}) was safely backed up before switching.',accountsStashedMultiHint:'Backed up uncollected login {label} (+{extra} more) before switching.',accountsGatewayHint:'Enterprise Gateway is enabled in ~/.gemini/config/config.json — Antigravity prioritizes the gateway over personal OAuth sign-ins.',accountsLoginInvalidPaste:'Paste the sign-in code shown on the auth page, or the full callback URL matching this sign-in state.',accountsReauthRequiredError:'This account credential has expired. Click Re-auth to sign in again.',accountsRestoreStashed:'Restore to list',accountsEmpty:'No saved accounts yet. Collect the current login or add another account.',accountsLoading:'Loading local accounts…',accountsUnsupported:'OS keychain backend is unavailable on this host.',accountsActiveBadge:'In use',accountsSwitch:'Switch',accountsSwitching:'Switching…',accountsRemove:'Remove',accountsRemoveConfirm:'Confirm remove',accountsRemoveTitle:'Deletes local copy only; does not sign out Antigravity.',accountsCancel:'Cancel',accountsQuotaCached:'Cached {five} 5h · {week} wk',accountsQuotaNoSnap:'No cached quota snapshot yet',accountsRestartTitle:'Credential switched — restart Antigravity to apply.',accountsSwitchIncomplete:'Previous switch did not finish cleanly; switch again or restart to verify.',accountsRelaunchBtn:'Relaunch Antigravity',accountsRelaunching:'Relaunching…',accountsRelaunchSent:'Relaunch scheduled — wait for Antigravity to reopen.',accountsRelaunchFailed:'Automatic relaunch unavailable; please quit and reopen Antigravity manually.',accountsLoginTitle:'Official Google sign-in (via local agy CLI)',accountsLoginHint:'1. Open the official link and finish sign-in. 2. Copy the callback URL or code and paste below.',accountsLoginOpen:'Open auth link',accountsLoginCopy:'Copy link',accountsLoginCopied:'Copied',accountsLoginPlaceholder:'Paste callback URL or authorization code…',accountsLoginSubmit:'Complete sign-in',accountsLoginSubmitting:'Verifying…',accountsLoginCancelRestore:'Cancel & restore',accountsCliFallbackTitle:'Add account via native Antigravity sign-in',accountsCliFallbackHint:'Local agy CLI was not found. Sign in with the target account in Antigravity or terminal, then click "Collect current" above.',accountsActionFailed:'Account action failed. Try again.',
     },
     'zh-CN':{
       collectionBackgroundFailed:'后台暂时无法完成，稍后会自动重试。',collectionProcessing:'正在补全统计',collectionProcessingReason:'后台处理中，可继续使用。',collectionProgress:'查看进度',collectionProgressCounts:'已处理 {steps} 个步骤 · {requests} 条请求记录',collectionQueued:'等待处理',collectionSteps:'读取步骤',collectionGenerators:'读取请求记录',collectionReducing:'计算统计',collectionPublishing:'保存已校验统计',
@@ -165,7 +165,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       workspaceTabDashboard:'上下文看板',workspaceTabSettings:'偏好设置',workspaceTabAccounts:'账号管理',accountsTab:'账号管理标签页',accountsTabHint:'账号管理显示为独立标签页，或并入偏好设置',accountsTabOn:'独立标签页',accountsTabOff:'并入设置',accountsTabSaveFailed:'账号管理标签页设置暂时无法保存，请重试。',sidebarDashboard:'左侧入口整合看板',sidebarDashboardHint:'在左侧 agy 仪表盘内嵌完整上下文看板（右侧插件栏仍保留）',sidebarDashboardOn:'看板+设置',sidebarDashboardOff:'仅设置',sidebarDashboardSaveFailed:'左侧看板设置暂时无法保存，请重试。',
       liveSessionsTitle:'实时运行会话',liveSessionsCount:'{n} 个会话运行中',liveSessionsBadge:'{n} 运行中',liveSessionsBlocked:'{n} 待确认',liveSessionsPin:'固定',liveSessionsPinned:'已固定',liveSessionsHere:'本会话',liveSessionsDetail:'明细',liveSessionsJump:'跳转对话',liveSessionsJumpTip:'点击跳转到对应对话',liveSessionsDetailTip:'在仪表盘查看此会话的 Token 与上下文明细',liveSessionsCopyIdTip:'点击复制完整 Conversation ID',liveSessionsIdLabel:'会话 ID：{id}',liveSessionsIdCopied:'已复制',liveSessionsJumpCopied:'当前窗口无法直跳，已复制会话链接',liveSessionsJumpUnavailable:'当前窗口暂不支持直跳此对话',liveSessionsStep:'步骤 {done}/{total}',liveSessionsEmpty:'当前暂无运行中的会话',liveActCommand:'执行命令',liveActThinking:'推理中',liveActStatus:'更新状态',liveActTool:'调用工具',liveActRunning:'运行中',liveActWaiting:'等待你处理',liveBlockerQuestion:'问答待答',liveBlockerApproval:'等待确认',liveBgDaemon:'后台常驻',liveBgCommand:'后台命令',liveBgSchedule:'定时任务',liveSubRunning:'运行中',liveSubDone:'已完成',liveSessionsToggle:'实时运行会话',liveSessionsOn:'开启',liveSessionsOff:'关闭',liveSessionsSaveFailed:'实时会话设置暂时无法保存，请重试。',liveSessionsHideBtn:'隐藏 / 设置',liveSessionsHideTip:'打开设置并高亮「实时运行会话」开关，一键隐藏',quotaResetSummary:'{in} 后重置 · {at}',quotaBarMode:'额度条形模式',quotaBarRemaining:'剩余',quotaBarUsed:'已用',quotaResetMode:'重置时间显示',quotaResetRelative:'倒计时',quotaResetExact:'具体时间',quotaResetTz:'重置时区',quotaResetTzAuto:'自动',quotaResetTzUtc8:'UTC+8',quotaResetExactTz:'具体时间+时区',paceMarkerTitle:'时间基准线：本周期已过 {pct}',
 
-      settingsSectionAccounts:'账号管理（本地手动切换）',accountsExperimentalBadge:'实验功能版',accountsExperimentalTip:'实验功能版：仅在本机系统钥匙串与加密保险库之间手动切换，宿主大版本更新后若失效请重新授权。',accountSwitcherToggle:'账号管理（实验）',accountSwitcherOff:'关闭',accountSwitcherOn:'开启',accountSwitcherSaveFailed:'账号管理开关暂时无法保存，请重试。',accountsDisabledNote:'默认关闭（关闭期间底层不挂载账号模块：绝不读取系统钥匙串、不扫描 ~/.gemini 与本机凭据文件、不采集多账号额度快照）。请先查阅上方 Google 官方服务条款，确认仅用于个人/工作账号合规本地手动切换后再点击右上角「开启」。',accountsPolicyGoogleLabel:'Google 服务条款（中文） ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=zh-CN',accountsPolicyAgyLabel:'Antigravity 附加服务条款 ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'实验功能版 · 仅用于个人/工作账号本地手动切换：采用系统钥匙串 + AES-256-GCM 加密保存、不自动轮询切号、不向 Google 发额外网络请求。',accountsRefresh:'刷新',accountsAdd:'+ 添加账号',accountsImportBtn:'导入本机',accountsImportTitle:'导入本机已授权账号',accountsImportHint:'在本地直接解析原生凭据或本地 JSON 文件并加密存入保险库，绝不改动源文件或当前系统登录。',accountsImportNativeBtn:'扫描 ~/.gemini',accountsImportBrowseBtn:'选择文件…',accountsImportBrowsing:'选择中…',accountsImportScanBtn:'识别预览',accountsImportPathPlaceholder:'输入或粘贴本地凭据 JSON 文件路径（支持 ~/…）',accountsImportIdleHint:'不会自动扫描或导入任何凭据。请点击「选择文件…」/「扫描 ~/.gemini」或粘贴路径后点「识别预览」。',accountsImportScanning:'正在扫描本地凭据…',accountsImportNoneFound:'在 {path} 未识别到可用的 Antigravity 凭据。',accountsImportFoundSummary:'在 {path} 识别到 {total} 个账号（{fresh} 个未收录）。',accountsImportAllNew:'导入新账号 ({n})',accountsImportOne:'导入',accountsImportAlreadySaved:'已收录',accountsImportNeedsReauth:'需重登',accountsImportDone:'已加密导入 {imported} 个账号到本地保险库。',accountsImportDoneSkipped:'已导入 {imported} 个新账号，跳过 {skipped} 个已收录。',accountsImportNothingNew:'识别到的账号均已在列表中。',accountsImportClose:'收起',accountsAddedDate:'{date}添加',accountsSwitchToCheckQuota:'切到这个号后才能查额度',accountsQuota5hLabel:'{group} 5 小时',accountsQuotaWeekLabel:'{group} 每周',accountsQuotaRemaining:'剩余 {pct}',accountsQuotaJustNow:'刚刚',accountsQuotaLiveAge:'实时 · {age}',accountsQuotaCachedAge:'上次快照 · {age}',accountsRefreshQuotaTip:'仅刷新当前在用账号额度',accountsStaleBadge:'旧授权',accountsStaleTitle:'该备份凭据超过 14 天或为旧格式，若切号重启后跳回登录页请点「重新授权」。',accountsExpiredBadge:'已失效',accountsReauthBtn:'重新授权',accountsCollectCurrent:'收录当前账号',accountsUncollectedHint:'检测到当前系统已登录 {label}，尚未收录到本地列表。',accountsStashedHint:'上次切换前已自动备份未收录账号 {label}，可随时恢复。',accountsStashedMultiHint:'上次切换前已自动备份未收录账号 {label}（另有 {extra} 个备份），可随时逐一恢复。',accountsGatewayHint:'检测到 ~/.gemini/config/config.json 已启用 Enterprise Gateway，Antigravity 将优先走网关而非个人 OAuth 登录。',accountsLoginInvalidPaste:'请粘贴授权页面显示的授权码，或与本次登录 state 匹配的完整回调地址。',accountsReauthRequiredError:'该账号凭据已过期，请先点击「重新授权」完成登录。',accountsRestoreStashed:'恢复到列表',accountsEmpty:'暂未收录账号。点击「收录当前账号」或「添加账号」开始管理。',accountsLoading:'正在读取本地账号状态…',accountsUnsupported:'当前环境暂不可访问系统钥匙串，无法启用多账号切换。',accountsActiveBadge:'当前在用',accountsSwitch:'切换',accountsSwitching:'切换中…',accountsRemove:'移除',accountsRemoveConfirm:'确认移除',accountsRemoveTitle:'仅移除插件本地记录，不会退出当前系统登录。',accountsCancel:'取消',accountsQuotaCached:'上次快照 5h {five} · 周 {week}',accountsQuotaNoSnap:'暂无本地额度快照（切换使用后自动记录）',accountsRestartTitle:'系统凭据已切换，重启 Antigravity 后生效。',accountsSwitchIncomplete:'检测到上次切换未完整收尾，请重新切换或重启确认。',accountsRelaunchBtn:'一键重启 Antigravity',accountsRelaunching:'正在重启…',accountsRelaunchSent:'已发起重启，请稍候等待 Antigravity 重新打开。',accountsRelaunchFailed:'自动重启未能触发，请手动完全退出并重开 Antigravity。',accountsLoginTitle:'官方 Google 授权登录（调用本机 agy CLI）',accountsLoginHint:'1. 打开下方官方链接完成登录。2. 复制回调地址或授权码粘贴到输入框提交。',accountsLoginOpen:'打开授权页',accountsLoginCopy:'复制链接',accountsLoginCopied:'已复制',accountsLoginPlaceholder:'粘贴回调 URL 或授权码…',accountsLoginSubmit:'完成登录',accountsLoginSubmitting:'验证中…',accountsLoginCancelRestore:'取消并恢复原账号',accountsCliFallbackTitle:'通过原生登录收录新账号',accountsCliFallbackHint:'未检测到本机 agy CLI：请在 Antigravity 或终端内正常切换登录目标账号，再回到此处点击「收录当前账号」。',accountsActionFailed:'账号操作失败，请重试。',
+      settingsSectionAccounts:'账号管理（本地手动切换）',accountsExperimentalBadge:'实验功能版',accountsExperimentalTip:'实验功能版：仅在本机系统钥匙串与加密保险库之间手动切换，宿主大版本更新后若失效请重新授权。',accountSwitcherToggle:'账号管理（实验）',accountSwitcherOff:'关闭',accountSwitcherOn:'开启',accountSwitcherSaveFailed:'账号管理开关暂时无法保存，请重试。',accountsDisabledNote:'默认关闭（关闭期间底层不挂载账号模块：绝不读取系统钥匙串、不扫描 ~/.gemini 与本机凭据文件、不采集多账号额度快照）。请先查阅上方 Google 官方服务条款，确认仅用于个人/工作账号合规本地手动切换后再点击右上角「开启」。',accountsPolicyGoogleLabel:'Google 服务条款（中文） ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=zh-CN',accountsPolicyAgyLabel:'Antigravity 附加服务条款 ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'实验功能版 · 仅用于个人/工作账号本地手动切换：采用系统钥匙串 + AES-256-GCM 加密保存、不自动轮询切号、不向 Google 发额外网络请求。',accountsRefresh:'刷新',accountsAdd:'+ 添加账号',accountsImportBtn:'导入本机',accountsImportTitle:'导入本机已授权账号',accountsImportHint:'在本地直接解析原生凭据或本地 JSON 文件并加密存入保险库，绝不改动源文件或当前系统登录。',accountsImportNativeBtn:'扫描 ~/.gemini',accountsImportBrowseBtn:'选择文件…',accountsImportBrowsing:'选择中…',accountsImportScanBtn:'识别预览',accountsImportPathPlaceholder:'输入或粘贴本地凭据 JSON 文件路径（支持 ~/…）',accountsImportIdleHint:'不会自动扫描或导入任何凭据。请点击「选择文件…」/「扫描 ~/.gemini」或粘贴路径后点「识别预览」。',accountsImportScanning:'正在扫描本地凭据…',accountsImportNoneFound:'在 {path} 未识别到可用的 Antigravity 凭据。',accountsImportFoundSummary:'在 {path} 识别到 {total} 个账号（{fresh} 个未收录）。',accountsImportAllNew:'导入新账号 ({n})',accountsImportOne:'导入',accountsImportAlreadySaved:'已收录',accountsImportNeedsReauth:'需重登',accountsImportDone:'已加密导入 {imported} 个账号到本地保险库。',accountsImportDoneSkipped:'已导入 {imported} 个新账号，跳过 {skipped} 个已收录。',accountsImportNothingNew:'识别到的账号均已在列表中。',accountsImportClose:'收起',accountsAddedDate:'{date}添加',accountsSwitchToCheckQuota:'切到这个号后才能查额度',accountsQuota5hLabel:'{group} 5 小时',accountsQuotaWeekLabel:'{group} 每周',accountsQuotaRemaining:'剩余 {pct}',accountsQuotaJustNow:'刚刚',accountsQuotaLiveAge:'实时 · {age}',accountsQuotaCachedAge:'上次快照 · {age}',accountsRefreshQuotaTip:'仅刷新当前在用账号额度',accountsStaleBadge:'旧授权',accountsStaleTitle:'该备份凭据超过 14 天或为旧格式，若切号重启后跳回登录页请点「重新授权」。',accountsExpiredBadge:'已失效',accountsUnifiedBadge:'旧版格式',accountsUnifiedBadgeTitle:'该凭据收录于 Antigravity 2.40 unified 登录迁移之前，请点击「重新授权」重新收录。',accountsUnifiedNotice:'Antigravity 2.40+ 已切换到 unified 登录体系。标记为「旧版格式」的账号收录于迁移之前，无法再切换生效，请点击「重新授权」重新收录。',accountsReauthBtn:'重新授权',accountsCollectCurrent:'收录当前账号',accountsUncollectedHint:'检测到当前系统已登录 {label}，尚未收录到本地列表。',accountsStashedHint:'上次切换前已自动备份未收录账号 {label}，可随时恢复。',accountsStashedMultiHint:'上次切换前已自动备份未收录账号 {label}（另有 {extra} 个备份），可随时逐一恢复。',accountsGatewayHint:'检测到 ~/.gemini/config/config.json 已启用 Enterprise Gateway，Antigravity 将优先走网关而非个人 OAuth 登录。',accountsLoginInvalidPaste:'请粘贴授权页面显示的授权码，或与本次登录 state 匹配的完整回调地址。',accountsReauthRequiredError:'该账号凭据已过期，请先点击「重新授权」完成登录。',accountsRestoreStashed:'恢复到列表',accountsEmpty:'暂未收录账号。点击「收录当前账号」或「添加账号」开始管理。',accountsLoading:'正在读取本地账号状态…',accountsUnsupported:'当前环境暂不可访问系统钥匙串，无法启用多账号切换。',accountsActiveBadge:'当前在用',accountsSwitch:'切换',accountsSwitching:'切换中…',accountsRemove:'移除',accountsRemoveConfirm:'确认移除',accountsRemoveTitle:'仅移除插件本地记录，不会退出当前系统登录。',accountsCancel:'取消',accountsQuotaCached:'上次快照 5h {five} · 周 {week}',accountsQuotaNoSnap:'暂无本地额度快照（切换使用后自动记录）',accountsRestartTitle:'系统凭据已切换，重启 Antigravity 后生效。',accountsSwitchIncomplete:'检测到上次切换未完整收尾，请重新切换或重启确认。',accountsRelaunchBtn:'一键重启 Antigravity',accountsRelaunching:'正在重启…',accountsRelaunchSent:'已发起重启，请稍候等待 Antigravity 重新打开。',accountsRelaunchFailed:'自动重启未能触发，请手动完全退出并重开 Antigravity。',accountsLoginTitle:'官方 Google 授权登录（调用本机 agy CLI）',accountsLoginHint:'1. 打开下方官方链接完成登录。2. 复制回调地址或授权码粘贴到输入框提交。',accountsLoginOpen:'打开授权页',accountsLoginCopy:'复制链接',accountsLoginCopied:'已复制',accountsLoginPlaceholder:'粘贴回调 URL 或授权码…',accountsLoginSubmit:'完成登录',accountsLoginSubmitting:'验证中…',accountsLoginCancelRestore:'取消并恢复原账号',accountsCliFallbackTitle:'通过原生登录收录新账号',accountsCliFallbackHint:'未检测到本机 agy CLI：请在 Antigravity 或终端内正常切换登录目标账号，再回到此处点击「收录当前账号」。',accountsActionFailed:'账号操作失败，请重试。',
     },
     'zh-TW':{
       collectionBackgroundFailed:'背景暫時無法完成，稍後會自動重試。',collectionProcessing:'正在補全統計',collectionProcessingReason:'背景處理中，可繼續使用。',collectionProgress:'查看進度',collectionProgressCounts:'已處理 {steps} 個步驟 · {requests} 筆請求記錄',collectionQueued:'等待處理',collectionSteps:'讀取步驟',collectionGenerators:'讀取請求記錄',collectionReducing:'計算統計',collectionPublishing:'儲存已驗證統計',
@@ -246,7 +246,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       workspaceTabDashboard:'上下文看板',workspaceTabSettings:'偏好設定',workspaceTabAccounts:'帳號管理',accountsTab:'帳號管理標籤頁',accountsTabHint:'帳號管理顯示為獨立標籤頁，或併入偏好設定',accountsTabOn:'獨立標籤頁',accountsTabOff:'併入設定',accountsTabSaveFailed:'帳號管理標籤頁設定暫時無法儲存，請再試一次。',sidebarDashboard:'左側入口整合看板',sidebarDashboardHint:'在左側 agy 儀表板內嵌完整上下文看板（右側外掛欄仍保留）',sidebarDashboardOn:'看板+設定',sidebarDashboardOff:'僅設定',sidebarDashboardSaveFailed:'左側看板設定暫時無法儲存，請再試一次。',
       liveSessionsTitle:'即時執行工作階段',liveSessionsCount:'{n} 個工作階段執行中',liveSessionsBadge:'{n} 執行中',liveSessionsBlocked:'{n} 待確認',liveSessionsPin:'固定',liveSessionsPinned:'已固定',liveSessionsHere:'本工作階段',liveSessionsDetail:'明細',liveSessionsJump:'跳轉對話',liveSessionsJumpTip:'點擊跳轉到對應對話',liveSessionsDetailTip:'在儀表板檢視此工作階段的 Token 與上下文明細',liveSessionsCopyIdTip:'點擊複製完整 Conversation ID',liveSessionsIdLabel:'會話 ID：{id}',liveSessionsIdCopied:'已複製',liveSessionsJumpCopied:'目前視窗無法直跳，已複製工作階段連結',liveSessionsJumpUnavailable:'目前視窗暫不支援直跳此對話',liveSessionsStep:'步驟 {done}/{total}',liveSessionsEmpty:'目前暫無執行中的工作階段',liveActCommand:'執行指令',liveActThinking:'推理中',liveActStatus:'更新狀態',liveActTool:'呼叫工具',liveActRunning:'執行中',liveActWaiting:'等待你處理',liveBlockerQuestion:'問答待答',liveBlockerApproval:'等待確認',liveBgDaemon:'背景常駐',liveBgCommand:'背景指令',liveBgSchedule:'排程任務',liveSubRunning:'執行中',liveSubDone:'已完成',liveSessionsToggle:'即時執行工作階段',liveSessionsOn:'開啟',liveSessionsOff:'關閉',liveSessionsSaveFailed:'即時工作階段設定暫時無法儲存，請重試。',liveSessionsHideBtn:'隱藏 / 設定',liveSessionsHideTip:'開啟設定並高亮「即時執行工作階段」開關，一鍵隱藏',quotaResetSummary:'{in} 後重設 · {at}',quotaBarMode:'配額條形模式',quotaBarRemaining:'剩餘',quotaBarUsed:'已用',quotaResetMode:'重設時間顯示',quotaResetRelative:'倒數計時',quotaResetExact:'具體時間',quotaResetTz:'重設時區',quotaResetTzAuto:'自動',quotaResetTzUtc8:'UTC+8',quotaResetExactTz:'具體時間+時區',paceMarkerTitle:'時間基準線：本週期已過 {pct}',
 
-      settingsSectionAccounts:'帳號管理（本機手動切換）',accountsExperimentalBadge:'實驗功能版',accountsExperimentalTip:'實驗功能版：僅在本機系統鑰匙圈與加密保險庫之間手動切換，宿主大版本更新後若失效請重新授權。',accountSwitcherToggle:'帳號管理（實驗）',accountSwitcherOff:'關閉',accountSwitcherOn:'開啟',accountSwitcherSaveFailed:'帳號管理開關暫時無法儲存，請重試。',accountsDisabledNote:'預設關閉（關閉期間底層不掛載帳號模組：絕不讀取系統鑰匙圈、不掃描 ~/.gemini 與本機憑證檔案、不採集多帳號配額快照）。請先查閱上方 Google 官方服務條款，確認僅用於個人/工作帳號合規本機手動切換後再點擊右上角「開啟」。',accountsPolicyGoogleLabel:'Google 服務條款（中文） ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=zh-TW',accountsPolicyAgyLabel:'Antigravity 附加服務條款 ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'實驗功能版 · 僅用於個人/工作帳號本機手動切換：採用系統鑰匙圈 + AES-256-GCM 加密儲存、不自動輪詢切號、不向 Google 發送額外網路請求。',accountsRefresh:'重新整理',accountsAdd:'+ 新增帳號',accountsImportBtn:'匯入本機',accountsImportTitle:'匯入本機已授權帳號',accountsImportHint:'在本機直接解析原生憑證或本機 JSON 檔案並加密存入保險庫，絕不更動來源檔案或目前系統登入。',accountsImportNativeBtn:'掃描 ~/.gemini',accountsImportBrowseBtn:'選擇檔案…',accountsImportBrowsing:'選擇中…',accountsImportScanBtn:'辨識預覽',accountsImportPathPlaceholder:'輸入或貼上本機憑證 JSON 檔案路徑（支援 ~/…）',accountsImportIdleHint:'不會自動掃描或匯入任何憑證。請點擊「選擇檔案…」/「掃描 ~/.gemini」或貼上路徑後點「辨識預覽」。',accountsImportScanning:'正在掃描本機憑證…',accountsImportNoneFound:'在 {path} 未辨識到可用的 Antigravity 憑證。',accountsImportFoundSummary:'在 {path} 辨識到 {total} 個帳號（{fresh} 個未收錄）。',accountsImportAllNew:'匯入新帳號 ({n})',accountsImportOne:'匯入',accountsImportAlreadySaved:'已收錄',accountsImportNeedsReauth:'需重登',accountsImportDone:'已加密匯入 {imported} 個帳號至本機保險庫。',accountsImportDoneSkipped:'已匯入 {imported} 個新帳號，略過 {skipped} 個已收錄。',accountsImportNothingNew:'辨識到的帳號均已在清單中。',accountsImportClose:'收合',accountsAddedDate:'{date}新增',accountsSwitchToCheckQuota:'切到此帳號後才能查詢配額',accountsQuota5hLabel:'{group} 5 小時',accountsQuotaWeekLabel:'{group} 每週',accountsQuotaRemaining:'剩餘 {pct}',accountsQuotaJustNow:'剛剛',accountsQuotaLiveAge:'即時 · {age}',accountsQuotaCachedAge:'上次快照 · {age}',accountsRefreshQuotaTip:'僅重新整理目前使用中帳號配額',accountsStaleBadge:'舊授權',accountsStaleTitle:'此備份憑證超過 14 天或為舊格式，若切號重啟後跳回登入頁請點「重新授權」。',accountsExpiredBadge:'已失效',accountsReauthBtn:'重新授權',accountsCollectCurrent:'收錄目前帳號',accountsUncollectedHint:'偵測到目前系統已登入 {label}，尚未收錄至本機清單。',accountsStashedHint:'上次切換前已自動備份未收錄帳號 {label}，可隨時復原。',accountsStashedMultiHint:'上次切換前已自動備份未收錄帳號 {label}（另有 {extra} 個備份），可隨時逐一復原。',accountsGatewayHint:'偵測到 ~/.gemini/config/config.json 已啟用 Enterprise Gateway，Antigravity 將優先使用閘道而非個人 OAuth 登入。',accountsLoginInvalidPaste:'請貼上授權頁面顯示的授權碼，或與本次登入 state 相符的完整回呼網址。',accountsReauthRequiredError:'此帳號憑證已過期，請先點擊「重新授權」完成登入。',accountsRestoreStashed:'復原至清單',accountsEmpty:'尚未收錄帳號。點擊「收錄目前帳號」或「新增帳號」開始管理。',accountsLoading:'正在讀取本機帳號狀態…',accountsUnsupported:'目前環境暫無法存取系統鑰匙圈，無法啟用多帳號切換。',accountsActiveBadge:'目前使用中',accountsSwitch:'切換',accountsSwitching:'切換中…',accountsRemove:'移除',accountsRemoveConfirm:'確認移除',accountsRemoveTitle:'僅移除外掛本機記錄，不會登出目前系統登入。',accountsCancel:'取消',accountsQuotaCached:'上次快照 5h {five} · 週 {week}',accountsQuotaNoSnap:'暫無本機配額快照（切換使用後自動記錄）',accountsRestartTitle:'系統憑證已切換，重新啟動 Antigravity 後生效。',accountsSwitchIncomplete:'偵測到上次切換未完整結束，請重新切換或重啟確認。',accountsRelaunchBtn:'一鍵重啟 Antigravity',accountsRelaunching:'正在重啟…',accountsRelaunchSent:'已發起重啟，請稍候等待 Antigravity 重新開啟。',accountsRelaunchFailed:'自動重啟未能觸發，請手動完全結束並重開 Antigravity。',accountsLoginTitle:'官方 Google 授權登入（呼叫本機 agy CLI）',accountsLoginHint:'1. 開啟下方官方連結完成登入。2. 複製回呼網址或授權碼貼上至輸入框送出。',accountsLoginOpen:'開啟授權頁',accountsLoginCopy:'複製連結',accountsLoginCopied:'已複製',accountsLoginPlaceholder:'貼上回呼 URL 或授權碼…',accountsLoginSubmit:'完成登入',accountsLoginSubmitting:'驗證中…',accountsLoginCancelRestore:'取消並復原原帳號',accountsCliFallbackTitle:'透過原生登入收錄新帳號',accountsCliFallbackHint:'未偵測到本機 agy CLI：請在 Antigravity 或終端機內正常切換登入目標帳號，再回到此處點擊「收錄目前帳號」。',accountsActionFailed:'帳號操作失敗，請再試一次。',
+      settingsSectionAccounts:'帳號管理（本機手動切換）',accountsExperimentalBadge:'實驗功能版',accountsExperimentalTip:'實驗功能版：僅在本機系統鑰匙圈與加密保險庫之間手動切換，宿主大版本更新後若失效請重新授權。',accountSwitcherToggle:'帳號管理（實驗）',accountSwitcherOff:'關閉',accountSwitcherOn:'開啟',accountSwitcherSaveFailed:'帳號管理開關暫時無法儲存，請重試。',accountsDisabledNote:'預設關閉（關閉期間底層不掛載帳號模組：絕不讀取系統鑰匙圈、不掃描 ~/.gemini 與本機憑證檔案、不採集多帳號配額快照）。請先查閱上方 Google 官方服務條款，確認僅用於個人/工作帳號合規本機手動切換後再點擊右上角「開啟」。',accountsPolicyGoogleLabel:'Google 服務條款（中文） ↗',accountsPolicyGoogleUrl:'https://policies.google.com/terms?hl=zh-TW',accountsPolicyAgyLabel:'Antigravity 附加服務條款 ↗',accountsPolicyAgyUrl:'https://antigravity.google/terms/',accountsComplianceNote:'實驗功能版 · 僅用於個人/工作帳號本機手動切換：採用系統鑰匙圈 + AES-256-GCM 加密儲存、不自動輪詢切號、不向 Google 發送額外網路請求。',accountsRefresh:'重新整理',accountsAdd:'+ 新增帳號',accountsImportBtn:'匯入本機',accountsImportTitle:'匯入本機已授權帳號',accountsImportHint:'在本機直接解析原生憑證或本機 JSON 檔案並加密存入保險庫，絕不更動來源檔案或目前系統登入。',accountsImportNativeBtn:'掃描 ~/.gemini',accountsImportBrowseBtn:'選擇檔案…',accountsImportBrowsing:'選擇中…',accountsImportScanBtn:'辨識預覽',accountsImportPathPlaceholder:'輸入或貼上本機憑證 JSON 檔案路徑（支援 ~/…）',accountsImportIdleHint:'不會自動掃描或匯入任何憑證。請點擊「選擇檔案…」/「掃描 ~/.gemini」或貼上路徑後點「辨識預覽」。',accountsImportScanning:'正在掃描本機憑證…',accountsImportNoneFound:'在 {path} 未辨識到可用的 Antigravity 憑證。',accountsImportFoundSummary:'在 {path} 辨識到 {total} 個帳號（{fresh} 個未收錄）。',accountsImportAllNew:'匯入新帳號 ({n})',accountsImportOne:'匯入',accountsImportAlreadySaved:'已收錄',accountsImportNeedsReauth:'需重登',accountsImportDone:'已加密匯入 {imported} 個帳號至本機保險庫。',accountsImportDoneSkipped:'已匯入 {imported} 個新帳號，略過 {skipped} 個已收錄。',accountsImportNothingNew:'辨識到的帳號均已在清單中。',accountsImportClose:'收合',accountsAddedDate:'{date}新增',accountsSwitchToCheckQuota:'切到此帳號後才能查詢配額',accountsQuota5hLabel:'{group} 5 小時',accountsQuotaWeekLabel:'{group} 每週',accountsQuotaRemaining:'剩餘 {pct}',accountsQuotaJustNow:'剛剛',accountsQuotaLiveAge:'即時 · {age}',accountsQuotaCachedAge:'上次快照 · {age}',accountsRefreshQuotaTip:'僅重新整理目前使用中帳號配額',accountsStaleBadge:'舊授權',accountsStaleTitle:'此備份憑證超過 14 天或為舊格式，若切號重啟後跳回登入頁請點「重新授權」。',accountsExpiredBadge:'已失效',accountsUnifiedBadge:'舊版格式',accountsUnifiedBadgeTitle:'此憑證收錄於 Antigravity 2.40 unified 登入遷移之前，請點擊「重新授權」重新收錄。',accountsUnifiedNotice:'Antigravity 2.40+ 已切換至 unified 登入體系。標記為「舊版格式」的帳號收錄於遷移之前，無法再切換生效，請點擊「重新授權」重新收錄。',accountsReauthBtn:'重新授權',accountsCollectCurrent:'收錄目前帳號',accountsUncollectedHint:'偵測到目前系統已登入 {label}，尚未收錄至本機清單。',accountsStashedHint:'上次切換前已自動備份未收錄帳號 {label}，可隨時復原。',accountsStashedMultiHint:'上次切換前已自動備份未收錄帳號 {label}（另有 {extra} 個備份），可隨時逐一復原。',accountsGatewayHint:'偵測到 ~/.gemini/config/config.json 已啟用 Enterprise Gateway，Antigravity 將優先使用閘道而非個人 OAuth 登入。',accountsLoginInvalidPaste:'請貼上授權頁面顯示的授權碼，或與本次登入 state 相符的完整回呼網址。',accountsReauthRequiredError:'此帳號憑證已過期，請先點擊「重新授權」完成登入。',accountsRestoreStashed:'復原至清單',accountsEmpty:'尚未收錄帳號。點擊「收錄目前帳號」或「新增帳號」開始管理。',accountsLoading:'正在讀取本機帳號狀態…',accountsUnsupported:'目前環境暫無法存取系統鑰匙圈，無法啟用多帳號切換。',accountsActiveBadge:'目前使用中',accountsSwitch:'切換',accountsSwitching:'切換中…',accountsRemove:'移除',accountsRemoveConfirm:'確認移除',accountsRemoveTitle:'僅移除外掛本機記錄，不會登出目前系統登入。',accountsCancel:'取消',accountsQuotaCached:'上次快照 5h {five} · 週 {week}',accountsQuotaNoSnap:'暫無本機配額快照（切換使用後自動記錄）',accountsRestartTitle:'系統憑證已切換，重新啟動 Antigravity 後生效。',accountsSwitchIncomplete:'偵測到上次切換未完整結束，請重新切換或重啟確認。',accountsRelaunchBtn:'一鍵重啟 Antigravity',accountsRelaunching:'正在重啟…',accountsRelaunchSent:'已發起重啟，請稍候等待 Antigravity 重新開啟。',accountsRelaunchFailed:'自動重啟未能觸發，請手動完全結束並重開 Antigravity。',accountsLoginTitle:'官方 Google 授權登入（呼叫本機 agy CLI）',accountsLoginHint:'1. 開啟下方官方連結完成登入。2. 複製回呼網址或授權碼貼上至輸入框送出。',accountsLoginOpen:'開啟授權頁',accountsLoginCopy:'複製連結',accountsLoginCopied:'已複製',accountsLoginPlaceholder:'貼上回呼 URL 或授權碼…',accountsLoginSubmit:'完成登入',accountsLoginSubmitting:'驗證中…',accountsLoginCancelRestore:'取消並復原原帳號',accountsCliFallbackTitle:'透過原生登入收錄新帳號',accountsCliFallbackHint:'未偵測到本機 agy CLI：請在 Antigravity 或終端機內正常切換登入目標帳號，再回到此處點擊「收錄目前帳號」。',accountsActionFailed:'帳號操作失敗，請再試一次。',
     },
   };
   // generated-locales:start
@@ -1042,6 +1042,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Altes Token",
       "accountsStaleTitle": "Das gesicherte Token ist älter als 14 Tage oder hat ein veraltetes Format. Falls beim Wechsel die Anmeldung erscheint, klicke auf „Erneut anmelden“.",
       "accountsExpiredBadge": "Abgelaufen",
+      "accountsUnifiedBadge": "Altes Format",
+      "accountsUnifiedBadgeTitle": "Vor der Anmeldung mit Antigravity 2.40 (unified) gespeichert. Klicke auf „Erneut anmelden“, um sie neu zu erfassen.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ verwendet die unified-Anmeldung. Konten mit der Markierung „Altes Format“ stammen von vor dieser Umstellung und können nicht gewechselt werden. Klicke auf „Erneut anmelden“, um sie neu zu erfassen.",
       "accountsReauthBtn": "Erneut anmelden",
       "accountsCollectCurrent": "Aktuelle Anmeldung übernehmen",
       "accountsUncollectedHint": "Die erkannte aktive Anmeldung ({label}) ist noch nicht in der Liste.",
@@ -1227,7 +1230,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Tabs",
       "panelLayoutScroll": "Scrollen",
       "panelLayoutModeTabs": "Layout: Tabs",
-      "panelLayoutModeScroll": "Layout: Scrollen"
+      "panelLayoutModeScroll": "Layout: Scrollen",
+      "autoExpandBlocks": "Eingeklappte Blöcke automatisch aufklappen",
+      "autoExpandBlocksHint": "Klappt unterstützte eingeklappte Blöcke im Chat automatisch auf. Manuell eingeklappte Blöcke bleiben eingeklappt.",
+      "autoExpandBlocksOff": "Aus",
+      "autoExpandBlocksOn": "An",
+      "autoExpandBlocksSaveFailed": "Die Einstellung zum automatischen Aufklappen konnte nicht gespeichert werden. Versuche es erneut.",
+      "autoExpandKinds": "Blocktypen",
+      "autoExpandKindsHint": "Wähle, welche eingeklappten Blöcke aufgeklappt werden. Denkblöcke sind standardmäßig aus.",
+      "autoExpandKindsSaveFailed": "Die Blocktyp-Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Tool-Gruppen",
+      "autoExpandKindCommands": "Befehle & Systemzeilen",
+      "autoExpandKindThinking": "Denkprozess"
     },
     "en": {
       "usageGuideTitle": "About your token usage",
@@ -1367,7 +1383,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "Restore",
       "menuPatchRelaunchHint": "Fully quit and reopen Antigravity to take effect.",
       "menuPatchManualHint": "The system blocked the write. Run this in a terminal: ",
-      "menuPatchWorking": "Working…"
+      "menuPatchWorking": "Working…",
+      "autoExpandBlocks": "Auto-expand collapsed blocks",
+      "autoExpandBlocksHint": "Automatically expand supported collapsed blocks in the chat. Manually collapsed blocks stay collapsed.",
+      "autoExpandBlocksOff": "Off",
+      "autoExpandBlocksOn": "On",
+      "autoExpandBlocksSaveFailed": "Could not save the auto-expand setting. Please try again.",
+      "autoExpandKinds": "Block types",
+      "autoExpandKindsHint": "Choose which collapsed blocks to expand. Thinking blocks are off by default.",
+      "autoExpandKindsSaveFailed": "Could not save the block type setting. Please try again.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Tool groups",
+      "autoExpandKindCommands": "Commands & system rows",
+      "autoExpandKindThinking": "Thinking"
     },
     "es": {
       "collectionBackgroundFailed": "No se pudo completar la recopilación en segundo plano. Se reintentará más tarde.",
@@ -2160,6 +2189,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Token antiguo",
       "accountsStaleTitle": "El token de respaldo tiene más de 14 días o usa un formato antiguo; si al cambiar se abre el inicio de sesión, haz clic en Reautenticar.",
       "accountsExpiredBadge": "Caducada",
+      "accountsUnifiedBadge": "Formato antiguo",
+      "accountsUnifiedBadgeTitle": "Guardada antes del inicio de sesión unified de Antigravity 2.40; pulsa Reautenticar para capturarla de nuevo.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ usa el inicio de sesión unified. Las cuentas marcadas como Formato antiguo son anteriores a esa migración y no se puede cambiar a ellas; pulsa Reautenticar para capturarlas de nuevo.",
       "accountsReauthBtn": "Reautenticar",
       "accountsCollectCurrent": "Recopilar la actual",
       "accountsUncollectedHint": "Se detectó un inicio de sesión activo ({label}) que aún no está en la lista.",
@@ -2345,7 +2377,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Pestañas",
       "panelLayoutScroll": "Desplazamiento",
       "panelLayoutModeTabs": "Diseño: pestañas",
-      "panelLayoutModeScroll": "Diseño: desplazamiento"
+      "panelLayoutModeScroll": "Diseño: desplazamiento",
+      "autoExpandBlocks": "Expandir automáticamente los bloques contraídos",
+      "autoExpandBlocksHint": "Expande automáticamente los bloques contraídos compatibles en el chat. Los bloques contraídos manualmente permanecen contraídos.",
+      "autoExpandBlocksOff": "Desactivado",
+      "autoExpandBlocksOn": "Activado",
+      "autoExpandBlocksSaveFailed": "No se pudo guardar el ajuste de expansión automática. Inténtalo de nuevo.",
+      "autoExpandKinds": "Tipos de bloques",
+      "autoExpandKindsHint": "Elige qué bloques contraídos expandir. Los bloques de pensamiento están desactivados por defecto.",
+      "autoExpandKindsSaveFailed": "No se pudo guardar el ajuste de tipos de bloques. Inténtalo de nuevo.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Grupos de herramientas",
+      "autoExpandKindCommands": "Comandos y filas del sistema",
+      "autoExpandKindThinking": "Pensamiento"
     },
     "fr": {
       "collectionBackgroundFailed": "La collecte en arrière-plan n’a pas pu aboutir. Une nouvelle tentative aura lieu plus tard.",
@@ -3138,6 +3183,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Ancien jeton",
       "accountsStaleTitle": "Le jeton sauvegardé date de plus de 14 jours ou utilise un ancien format. Si le changement ouvre la page de connexion, cliquez sur Se réauthentifier.",
       "accountsExpiredBadge": "Expiré",
+      "accountsUnifiedBadge": "Ancien format",
+      "accountsUnifiedBadgeTitle": "Enregistré avant la connexion unified d’Antigravity 2.40 ; cliquez sur Se reauthentifier pour le recapturer.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ utilise la connexion unified. Les comptes marqués Ancien format datent d’avant cette migration et ne peuvent pas être utilisés pour un changement ; cliquez sur Se reauthentifier pour les recapturer.",
       "accountsReauthBtn": "Se réauthentifier",
       "accountsCollectCurrent": "Enregistrer le compte actuel",
       "accountsUncollectedHint": "Connexion active détectée ({label}), pas encore dans la liste.",
@@ -3323,7 +3371,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Onglets",
       "panelLayoutScroll": "Défilement",
       "panelLayoutModeTabs": "Disposition : onglets",
-      "panelLayoutModeScroll": "Disposition : défilement"
+      "panelLayoutModeScroll": "Disposition : défilement",
+      "autoExpandBlocks": "Déplier automatiquement les blocs réduits",
+      "autoExpandBlocksHint": "Déplie automatiquement les blocs réduits pris en charge dans le chat. Les blocs repliés manuellement restent repliés.",
+      "autoExpandBlocksOff": "Désactivée",
+      "autoExpandBlocksOn": "Activée",
+      "autoExpandBlocksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique. Réessayez.",
+      "autoExpandKinds": "Types de blocs",
+      "autoExpandKindsHint": "Choisissez les blocs réduits à déplier. Les blocs de réflexion sont désactivés par défaut.",
+      "autoExpandKindsSaveFailed": "Impossible d’enregistrer le réglage des types de blocs. Réessayez.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Groupes d’outils",
+      "autoExpandKindCommands": "Commandes et lignes système",
+      "autoExpandKindThinking": "Réflexion"
     },
     "ja": {
       "collectionBackgroundFailed": "バックグラウンドでの収集を完了できませんでした。後で再試行します。",
@@ -4116,6 +4177,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "古いトークン",
       "accountsStaleTitle": "バックアップトークンが 14 日以上前のもの、または旧形式です。切り替え時にログイン画面が開いた場合は「再認証」をクリックしてください。",
       "accountsExpiredBadge": "期限切れ",
+      "accountsUnifiedBadge": "旧形式",
+      "accountsUnifiedBadgeTitle": "Antigravity 2.40 の unified サインイン移行前に保存されています。「再認証」をクリックして再取得してください。",
+      "accountsUnifiedNotice": "Antigravity 2.40+ は unified サインインを使用します。「旧形式」と表示されたアカウントは移行前のもので切り替えに使用できません。「再認証」で再取得してください。",
       "accountsReauthBtn": "再認証",
       "accountsCollectCurrent": "現在のログインを保存",
       "accountsUncollectedHint": "未登録の使用中ログイン（{label}）が検出されました。",
@@ -4301,7 +4365,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "タブ",
       "panelLayoutScroll": "スクロール",
       "panelLayoutModeTabs": "レイアウト・タブ",
-      "panelLayoutModeScroll": "レイアウト・スクロール"
+      "panelLayoutModeScroll": "レイアウト・スクロール",
+      "autoExpandBlocks": "折りたたまれたブロックを自動展開",
+      "autoExpandBlocksHint": "チャット内の対応する折りたたみ済みブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
+      "autoExpandBlocksOff": "オフ",
+      "autoExpandBlocksOn": "オン",
+      "autoExpandBlocksSaveFailed": "自動展開設定を保存できませんでした。再試行してください。",
+      "autoExpandKinds": "ブロックタイプ",
+      "autoExpandKindsHint": "自動展開するブロックタイプを選択します。思考ブロックはデフォルトでオフです。",
+      "autoExpandKindsSaveFailed": "ブロックタイプ設定を保存できませんでした。再試行してください。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "ツールグループ",
+      "autoExpandKindCommands": "コマンドとシステム行",
+      "autoExpandKindThinking": "思考プロセス"
     },
     "ko": {
       "collectionBackgroundFailed": "백그라운드 수집을 완료하지 못했습니다. 나중에 다시 시도합니다.",
@@ -5094,6 +5171,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "오래된 토큰",
       "accountsStaleTitle": "백업 토큰이 14일 이상 지났거나 이전 형식입니다. 전환 시 로그인 화면이 열리면 재인증을 클릭하세요.",
       "accountsExpiredBadge": "만료됨",
+      "accountsUnifiedBadge": "이전 형식",
+      "accountsUnifiedBadgeTitle": "Antigravity 2.40 unified 로그인 마이그레이션 이전에 저장된 자격 증명입니다. 「재인증」을 눌러 다시 캡처하세요.",
+      "accountsUnifiedNotice": "Antigravity 2.40+는 unified 로그인을 사용합니다. 「이전 형식」으로 표시된 계정은 마이그레이션 이전에 저장되어 전환할 수 없습니다. 「재인증」을 눌러 다시 캡처하세요.",
       "accountsReauthBtn": "재인증",
       "accountsCollectCurrent": "현재 로그인 저장",
       "accountsUncollectedHint": "아직 목록에 없는 활성 로그인({label})이 감지되었습니다.",
@@ -5279,7 +5359,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "탭",
       "panelLayoutScroll": "스크롤",
       "panelLayoutModeTabs": "레이아웃·탭",
-      "panelLayoutModeScroll": "레이아웃·스크롤"
+      "panelLayoutModeScroll": "레이아웃·스크롤",
+      "autoExpandBlocks": "접힌 블록 자동 펼치기",
+      "autoExpandBlocksHint": "채팅에서 지원되는 접힌 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
+      "autoExpandBlocksOff": "끔",
+      "autoExpandBlocksOn": "켬",
+      "autoExpandBlocksSaveFailed": "자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요.",
+      "autoExpandKinds": "블록 유형",
+      "autoExpandKindsHint": "자동으로 펼칠 접힌 블록 유형을 선택합니다. 사고 블록은 기본적으로 꺼져 있습니다.",
+      "autoExpandKindsSaveFailed": "블록 유형 설정을 저장하지 못했습니다. 다시 시도하세요.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "도구 그룹",
+      "autoExpandKindCommands": "명령 및 시스템 행",
+      "autoExpandKindThinking": "사고 과정"
     },
     "pt-BR": {
       "collectionBackgroundFailed": "A coleta em segundo plano não foi concluída. Uma nova tentativa será feita mais tarde.",
@@ -6072,6 +6165,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Token antigo",
       "accountsStaleTitle": "O token de backup tem mais de 14 dias ou está em um formato antigo. Se a troca abrir a tela de login, clique em Autenticar novamente.",
       "accountsExpiredBadge": "Expirado",
+      "accountsUnifiedBadge": "Formato antigo",
+      "accountsUnifiedBadgeTitle": "Salvo antes do login unificado do Antigravity 2.40; clique em Reautenticar para capturar novamente.",
+      "accountsUnifiedNotice": "O Antigravity 2.40+ usa login unificado. Contas marcadas como Formato antigo são anteriores a essa migração e não podem ser trocadas; clique em Reautenticar para capturá-las novamente.",
       "accountsReauthBtn": "Autenticar novamente",
       "accountsCollectCurrent": "Salvar conta atual",
       "accountsUncollectedHint": "A conta ativa ({label}) ainda não está na lista.",
@@ -6257,7 +6353,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Abas",
       "panelLayoutScroll": "Rolagem",
       "panelLayoutModeTabs": "Layout: abas",
-      "panelLayoutModeScroll": "Layout: rolagem"
+      "panelLayoutModeScroll": "Layout: rolagem",
+      "autoExpandBlocks": "Expandir blocos recolhidos automaticamente",
+      "autoExpandBlocksHint": "Expande automaticamente os blocos recolhidos compatíveis no chat. Blocos recolhidos manualmente permanecem recolhidos.",
+      "autoExpandBlocksOff": "Desativado",
+      "autoExpandBlocksOn": "Ativado",
+      "autoExpandBlocksSaveFailed": "Não foi possível salvar a expansão automática. Tente novamente.",
+      "autoExpandKinds": "Tipos de blocos",
+      "autoExpandKindsHint": "Escolha quais blocos recolhidos expandir. Blocos de pensamento ficam desativados por padrão.",
+      "autoExpandKindsSaveFailed": "Não foi possível salvar os tipos de blocos. Tente novamente.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Grupos de ferramentas",
+      "autoExpandKindCommands": "Comandos e linhas do sistema",
+      "autoExpandKindThinking": "Pensamento"
     },
     "ru": {
       "collectionBackgroundFailed": "Фоновая сборка не завершилась. Повторная попытка будет выполнена позже.",
@@ -7050,6 +7159,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Старый токен",
       "accountsStaleTitle": "Резервный токен старше 14 дней или в устаревшем формате; если при переключении откроется окно входа, нажмите «Повторная авторизация».",
       "accountsExpiredBadge": "Истёк",
+      "accountsUnifiedBadge": "Старый формат",
+      "accountsUnifiedBadgeTitle": "Сохранено до перехода Antigravity 2.40 на unified-вход; нажмите «Повторить вход», чтобы захватить данные заново.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ использует unified-вход. Аккаунты с пометкой «Старый формат» сохранены до этой миграции и не могут быть использованы для переключения; нажмите «Повторить вход», чтобы захватить их заново.",
       "accountsReauthBtn": "Повторная авторизация",
       "accountsCollectCurrent": "Собрать текущий",
       "accountsUncollectedHint": "Обнаружен активный вход ({label}), которого ещё нет в списке.",
@@ -7235,7 +7347,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Вкладки",
       "panelLayoutScroll": "Прокрутка",
       "panelLayoutModeTabs": "Компоновка: вкладки",
-      "panelLayoutModeScroll": "Компоновка: прокрутка"
+      "panelLayoutModeScroll": "Компоновка: прокрутка",
+      "autoExpandBlocks": "Автоматически раскрывать свёрнутые блоки",
+      "autoExpandBlocksHint": "Автоматически раскрывает поддерживаемые свёрнутые блоки в чате. Блоки, свёрнутые вручную, остаются свёрнутыми.",
+      "autoExpandBlocksOff": "Выкл.",
+      "autoExpandBlocksOn": "Вкл.",
+      "autoExpandBlocksSaveFailed": "Не удалось сохранить настройку автораскрытия. Попробуйте ещё раз.",
+      "autoExpandKinds": "Типы блоков",
+      "autoExpandKindsHint": "Выберите, какие свёрнутые блоки раскрывать. Блоки размышлений по умолчанию выключены.",
+      "autoExpandKindsSaveFailed": "Не удалось сохранить настройку типов блоков. Попробуйте ещё раз.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Группы инструментов",
+      "autoExpandKindCommands": "Команды и системные строки",
+      "autoExpandKindThinking": "Ход размышлений"
     },
     "tr": {
       "collectionBackgroundFailed": "Arka plan toplaması tamamlanamadı. Daha sonra tekrar denenecek.",
@@ -8028,6 +8153,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Eski token",
       "accountsStaleTitle": "Yedek token 14 günden eski veya eski biçimde; geçiş oturum açma ekranını açarsa Yeniden Yetkilendir'e tıklayın.",
       "accountsExpiredBadge": "Süresi doldu",
+      "accountsUnifiedBadge": "Eski biçim",
+      "accountsUnifiedBadgeTitle": "Antigravity 2.40 birleşik oturum açma geçişinden önce kaydedildi; yeniden yakalamak için Yeniden kimlik doğrula’ya tıklayın.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ birleşik oturum açma kullanır. Eski biçim olarak işaretlenen hesaplar bu geçişten önce kaydedilmiştir ve bunlara geçiş yapılamaz; yeniden yakalamak için Yeniden kimlik doğrula’ya tıklayın.",
       "accountsReauthBtn": "Yeniden Yetkilendir",
       "accountsCollectCurrent": "Mevcut olanı al",
       "accountsUncollectedHint": "Henüz listede olmayan aktif oturum ({label}) algılandı.",
@@ -8213,7 +8341,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Sekmeler",
       "panelLayoutScroll": "Kaydırma",
       "panelLayoutModeTabs": "Düzen: sekmeler",
-      "panelLayoutModeScroll": "Düzen: kaydırma"
+      "panelLayoutModeScroll": "Düzen: kaydırma",
+      "autoExpandBlocks": "Daraltılmış blokları otomatik genişlet",
+      "autoExpandBlocksHint": "Sohvette desteklenen daraltılmış blokları otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
+      "autoExpandBlocksOff": "Kapalı",
+      "autoExpandBlocksOn": "Açık",
+      "autoExpandBlocksSaveFailed": "Otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin.",
+      "autoExpandKinds": "Blok türleri",
+      "autoExpandKindsHint": "Hangi daraltılmış blokların genişletileceğini seçin. Düşünme blokları varsayılan olarak kapalıdır.",
+      "autoExpandKindsSaveFailed": "Blok türü ayarı kaydedilemedi. Tekrar deneyin.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Araç grupları",
+      "autoExpandKindCommands": "Komutlar ve sistem satırları",
+      "autoExpandKindThinking": "Düşünme süreci"
     },
     "vi": {
       "collectionBackgroundFailed": "Không thể hoàn tất thu thập trong nền. Hệ thống sẽ thử lại sau.",
@@ -9006,6 +9147,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "accountsStaleBadge": "Token cũ",
       "accountsStaleTitle": "Token sao lưu đã quá 14 ngày hoặc dùng định dạng cũ. Nếu việc đổi tài khoản mở trang đăng nhập, hãy bấm Xác thực lại.",
       "accountsExpiredBadge": "Hết hạn",
+      "accountsUnifiedBadge": "Định dạng cũ",
+      "accountsUnifiedBadgeTitle": "Đã lưu trước khi Antigravity 2.40 chuyển sang đăng nhập unified; hãy nhấn Xác thực lại để thu thập lại.",
+      "accountsUnifiedNotice": "Antigravity 2.40+ sử dụng đăng nhập unified. Các tài khoản được đánh dấu Định dạng cũ có từ trước quá trình chuyển đổi đó và không thể chuyển sang; hãy nhấn Xác thực lại để thu thập lại.",
       "accountsReauthBtn": "Xác thực lại",
       "accountsCollectCurrent": "Lưu tài khoản đang dùng",
       "accountsUncollectedHint": "Tài khoản đang đăng nhập ({label}) chưa có trong danh sách.",
@@ -9191,7 +9335,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Thẻ",
       "panelLayoutScroll": "Cuộn",
       "panelLayoutModeTabs": "Bố cục: thẻ",
-      "panelLayoutModeScroll": "Bố cục: cuộn"
+      "panelLayoutModeScroll": "Bố cục: cuộn",
+      "autoExpandBlocks": "Tự động mở rộng khối đang thu gọn",
+      "autoExpandBlocksHint": "Tự động mở rộng các khối thu gọn được hỗ trợ trong trò chuyện. Khối bạn thu gọn thủ công sẽ giữ nguyên.",
+      "autoExpandBlocksOff": "Tắt",
+      "autoExpandBlocksOn": "Bật",
+      "autoExpandBlocksSaveFailed": "Không thể lưu cài đặt tự động mở rộng. Hãy thử lại.",
+      "autoExpandKinds": "Loại khối",
+      "autoExpandKindsHint": "Chọn loại khối thu gọn cần mở rộng. Khối suy nghĩ mặc định tắt.",
+      "autoExpandKindsSaveFailed": "Không thể lưu cài đặt loại khối. Hãy thử lại.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Nhóm công cụ",
+      "autoExpandKindCommands": "Lệnh và hàng hệ thống",
+      "autoExpandKindThinking": "Quá trình suy nghĩ"
     },
     "zh-CN": {
       "usageGuideTitle": "先了解你的用量统计",
@@ -9331,7 +9488,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "还原",
       "menuPatchRelaunchHint": "完全退出并重开 Antigravity 后生效。",
       "menuPatchManualHint": "系统拦截了写入，请在终端运行：",
-      "menuPatchWorking": "处理中…"
+      "menuPatchWorking": "处理中…",
+      "autoExpandBlocks": "自动展开折叠区块",
+      "autoExpandBlocksHint": "自动展开对话中受支持的折叠区块；手动收起后保持收起。",
+      "autoExpandBlocksOff": "关闭",
+      "autoExpandBlocksOn": "开启",
+      "autoExpandBlocksSaveFailed": "自动展开设置暂时无法保存，请重试。",
+      "autoExpandKinds": "展开类型",
+      "autoExpandKindsHint": "选择要自动展开的区块类型；思考过程默认关闭。",
+      "autoExpandKindsSaveFailed": "区块类型设置暂时无法保存，请重试。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "工具分组",
+      "autoExpandKindCommands": "Ran/命令与系统行",
+      "autoExpandKindThinking": "思考过程"
     },
     "zh-TW": {
       "usageGuideTitle": "先了解您的用量統計",
@@ -9471,7 +9641,20 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "還原",
       "menuPatchRelaunchHint": "完全結束並重開 Antigravity 後生效。",
       "menuPatchManualHint": "系統攔截了寫入，請在終端機執行：",
-      "menuPatchWorking": "處理中…"
+      "menuPatchWorking": "處理中…",
+      "autoExpandBlocks": "自動展開摺疊區塊",
+      "autoExpandBlocksHint": "自動展開對話中支援的摺疊區塊；手動收起後保持收起。",
+      "autoExpandBlocksOff": "關閉",
+      "autoExpandBlocksOn": "開啟",
+      "autoExpandBlocksSaveFailed": "自動展開設定暫時無法儲存，請重試。",
+      "autoExpandKinds": "展開類型",
+      "autoExpandKindsHint": "選擇要自動展開的區塊類型；思考過程預設關閉。",
+      "autoExpandKindsSaveFailed": "區塊類型設定暫時無法儲存，請重試。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "工具分組",
+      "autoExpandKindCommands": "Ran/命令與系統列",
+      "autoExpandKindThinking": "思考過程"
     }
   })) dictionary[code] = {...dictionary[code], ...entries};
   // generated-locales:end
@@ -9671,6 +9854,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
   const USAGE_SCOPES=['local','account'];
   const QUOTA_DISPLAYS=['both','auto','compact','weekly'];
   const HOST_UI_LOCALIZATIONS=[false,true];
+  const AUTO_EXPAND_BLOCKS=[false,true];
+  const AUTO_EXPAND_KINDS=['hooks','work','tools','commands','thinking'];
+  const DEFAULT_AUTO_EXPAND_KINDS=['hooks','work','tools','commands'];
   const INLINE_CACHE_HITS=[false,true];
   const CACHE_CHIP_MODES=['both','tokens','hit'];
   const STRIP_MODES=['full','minimal'];
@@ -9696,6 +9882,8 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeUsageScope(value){return USAGE_SCOPES.includes(value)?value:'local';}
   function normalizeQuotaDisplay(value){return QUOTA_DISPLAYS.includes(value)?value:'both';}
   function normalizeHostUiLocalization(value){return value===true;}
+  function normalizeAutoExpandBlocks(value){return value===true;}
+  function normalizeAutoExpandKinds(value){if(!Array.isArray(value))return [...DEFAULT_AUTO_EXPAND_KINDS];const set=new Set(value.filter(k=>AUTO_EXPAND_KINDS.includes(k)));return AUTO_EXPAND_KINDS.filter(k=>set.has(k));}
   function normalizeInlineCacheHit(value){return value!==false;}
   function normalizeCacheHitTiers(value){return value===true;}
   function normalizeStripMode(value){return STRIP_MODES.includes(value)?value:'full';}
@@ -9746,6 +9934,44 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function connectHostUiLocalization(options){
     const ctrl=connectChoicePreference({key:'hostUiLocalization',allowed:HOST_UI_LOCALIZATIONS,fallback:false,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectAutoExpandBlocks(options){
+    const ctrl=connectChoicePreference({key:'autoExpandBlocks',allowed:AUTO_EXPAND_BLOCKS,fallback:false,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectAutoExpandKinds({write,initial=null,cache=()=>{},changed=()=>{}}){
+    let current=normalizeAutoExpandKinds(initial),epoch=0,writes=0,revision=-1,error=false,disposed=false,queue=Promise.resolve();
+    const sameList=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+    const notify=()=>{if(!disposed)changed();};
+    const remember=()=>{try{cache([...current]);}catch{}};
+    function sync(value){
+      if(disposed||writes||!value||typeof value!=='object'||value.error)return;
+      const nextRev=Number.isSafeInteger(value.revision)?value.revision:0;
+      if(nextRev<revision)return;
+      const incoming=normalizeAutoExpandKinds(value.autoExpandKinds);
+      const differs=!sameList(incoming,current);
+      if(error&&epoch>0&&differs)return;
+      revision=nextRev;
+      const dirty=differs||error;error=false;
+      if(differs){current=incoming;remember();}
+      if(dirty)notify();
+    }
+    function choose(value){
+      if(disposed||!Array.isArray(value)||new Set(value).size!==value.length||value.some(k=>!AUTO_EXPAND_KINDS.includes(k)))return Promise.resolve();
+      const next=normalizeAutoExpandKinds(value);
+      const choice=++epoch;current=next;writes++;error=false;remember();notify();
+      const pending=queue.then(async()=>{
+        try{
+          const saved=await write({autoExpandKinds:next});
+          if(!saved||saved.error||!sameList(normalizeAutoExpandKinds(saved.autoExpandKinds),next))throw new Error('Preference acknowledgement differs');
+          revision=Math.max(revision,Number.isSafeInteger(saved.revision)?saved.revision:0);
+          if(choice===epoch)error=false;
+        }catch{if(choice===epoch)error=true;}
+        finally{writes--;notify();}
+      });
+      queue=pending;return pending;
+    }
+    return {sync,choose,get kinds(){return [...current];},get error(){return error;},dispose(){disposed=true;}};
   }
   function normalizeCacheChipMode(value,legacyInlineCacheHit){
     return CACHE_CHIP_MODES.includes(value)?value:(legacyInlineCacheHit===false?'tokens':'both');
@@ -10277,5 +10503,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot,dual,fiveLevel,weekLevel};
   }
-  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,AUTO_EXPAND_KINDS,DEFAULT_AUTO_EXPAND_KINDS,normalizeAutoExpandBlocks,connectAutoExpandBlocks,normalizeAutoExpandKinds,connectAutoExpandKinds,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };
