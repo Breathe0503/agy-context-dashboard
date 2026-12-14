@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Défilement",
   "panelLayoutModeTabs": "Disposition : onglets",
   "panelLayoutModeScroll": "Disposition : défilement",
-  "autoExpandHooks": "Déplier automatiquement les blocs Hook Json",
-  "autoExpandHooksHint": "Déplie automatiquement les blocs Hook Json réduits lorsqu’ils apparaissent. Les blocs repliés manuellement restent repliés.",
-  "autoExpandHooksOff": "Désactivée",
-  "autoExpandHooksOn": "Activée",
-  "autoExpandHooksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique de Hook Json. Réessayez."
+  "autoExpandBlocks": "Déplier automatiquement les blocs réduits",
+  "autoExpandBlocksHint": "Déplie automatiquement les blocs réduits pris en charge dans le chat. Les blocs repliés manuellement restent repliés.",
+  "autoExpandBlocksOff": "Désactivée",
+  "autoExpandBlocksOn": "Activée",
+  "autoExpandBlocksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique. Réessayez.",
+  "autoExpandKinds": "Types de blocs",
+  "autoExpandKindsHint": "Choisissez les blocs réduits à déplier. Les blocs de réflexion sont désactivés par défaut.",
+  "autoExpandKindsSaveFailed": "Impossible d’enregistrer le réglage des types de blocs. Réessayez.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Groupes d’outils",
+  "autoExpandKindCommands": "Commandes et lignes système",
+  "autoExpandKindThinking": "Réflexion"
 }

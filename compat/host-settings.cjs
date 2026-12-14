@@ -16,7 +16,8 @@ module.exports = function createHostSettings({
   quotaDisplay,
   speedStyle,
   hostUiLocalization,
-  autoExpandHooks,
+  autoExpandBlocks,
+  autoExpandKinds,
   stripMode,
   barPlacement,
   quotaMount,
@@ -370,6 +371,9 @@ module.exports = function createHostSettings({
       '.hs-switch[aria-checked="true"]{background:var(--pulse-accent,#85a8ff);border-color:var(--pulse-accent,#85a8ff);}',
       '.hs-switch[aria-checked="true"]::after{transform:translateX(15px);}',
       '.hs-switch:disabled{opacity:.5;cursor:not-allowed;}',
+      '.hs-kind-list{display:grid;gap:4px;min-width:190px;}',
+      '.hs-kind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;}',
+      '.hs-kind-label{font-size:12px;color:var(--pulse-label,#b8bdc5);white-space:nowrap;}',
       '.hs-subblock{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--pulse-background,#1c1d1f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
       '.hs-pill-wrap{display:flex;flex-wrap:wrap;gap:6px;}',
       '.hs-pill-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;border:1px solid var(--pulse-border,#41454d);background:var(--pulse-control,#383b3f);color:var(--pulse-control-text,#c2c7d1);font-size:11.5px;line-height:1.25;}',
@@ -441,7 +445,8 @@ module.exports = function createHostSettings({
   function errorMessage() {
     if (preferences?.error) return t('languageSaveFailed');
     if (hostUiLocalization?.error) return t('hostUiLocalizationSaveFailed');
-    if (autoExpandHooks?.error) return t('autoExpandHooksSaveFailed');
+    if (autoExpandBlocks?.error) return t('autoExpandBlocksSaveFailed');
+    if (autoExpandKinds?.error) return t('autoExpandKindsSaveFailed');
     if (themeModePref?.error) return t('themeModeSaveFailed');
     if (panelThemePref?.error) return t('panelThemeSaveFailed');
     if (panelWallpaperPref?.error) return t('panelWallpaperSaveFailed');
@@ -499,6 +504,15 @@ module.exports = function createHostSettings({
     void barPrefs?.update?.({ barHidden: order.filter(k => set.has(k)) });
   }
 
+  const expandKindValues = language?.AUTO_EXPAND_KINDS || ['hooks', 'work', 'tools', 'commands', 'thinking'];
+  const expandKindLabelKey = kind => `autoExpandKind${kind[0].toUpperCase()}${kind.slice(1)}`;
+  function chooseAutoExpandKind(kind) {
+    const current = new Set(autoExpandKinds?.kinds || []);
+    if (current.has(kind)) current.delete(kind);
+    else current.add(kind);
+    void autoExpandKinds?.choose?.(expandKindValues.filter(item => current.has(item)));
+  }
+
   function resetAll() {
     void barPrefs?.reset?.();
     void themeModePref?.choose?.('auto');
@@ -515,7 +529,8 @@ module.exports = function createHostSettings({
     void quotaMount?.choose?.('bar');
     void barVisualStyle?.choose?.('pill');
     void barGithub?.choose?.(true);
-    void autoExpandHooks?.choose?.(false);
+    void autoExpandBlocks?.choose?.(false);
+    void autoExpandKinds?.choose?.([...(language?.DEFAULT_AUTO_EXPAND_KINDS || ['hooks', 'work', 'tools', 'commands'])]);
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
@@ -1881,8 +1896,10 @@ module.exports = function createHostSettings({
       quotaDisplay?.value,
       speedStyle?.style,
       hostUiLocalization?.enabled,
-      autoExpandHooks?.enabled,
-      autoExpandHooks?.error,
+      autoExpandBlocks?.enabled,
+      autoExpandBlocks?.error,
+      autoExpandKinds?.kinds,
+      autoExpandKinds?.error,
       stripMode?.mode,
       barPlacement?.placement,
       quotaMount?.value,
@@ -1957,26 +1974,46 @@ module.exports = function createHostSettings({
     );
     addRow(
       secCore,
-      t('autoExpandHooks'),
-      segGroup(t('autoExpandHooks'), [
+      t('autoExpandBlocks'),
+      segGroup(t('autoExpandBlocks'), [
         {
-          label: t('autoExpandHooksOff'),
-          attrs: { 'data-auto-expand-hooks-choice': 'false' },
-          active: !autoExpandHooks?.enabled,
-          failed: Boolean(autoExpandHooks?.error && !autoExpandHooks?.enabled),
-          onClick: () => void autoExpandHooks?.choose?.(false),
+          label: t('autoExpandBlocksOff'),
+          attrs: { 'data-auto-expand-blocks-choice': 'false' },
+          active: !autoExpandBlocks?.enabled,
+          failed: Boolean(autoExpandBlocks?.error && !autoExpandBlocks?.enabled),
+          onClick: () => void autoExpandBlocks?.choose?.(false),
         },
         {
-          label: t('autoExpandHooksOn'),
-          attrs: { 'data-auto-expand-hooks-choice': 'true' },
-          active: Boolean(autoExpandHooks?.enabled),
-          failed: Boolean(autoExpandHooks?.error && autoExpandHooks?.enabled),
-          onClick: () => void autoExpandHooks?.choose?.(true),
+          label: t('autoExpandBlocksOn'),
+          attrs: { 'data-auto-expand-blocks-choice': 'true' },
+          active: Boolean(autoExpandBlocks?.enabled),
+          failed: Boolean(autoExpandBlocks?.error && autoExpandBlocks?.enabled),
+          onClick: () => void autoExpandBlocks?.choose?.(true),
         },
       ]),
-      t('autoExpandHooksHint'),
-      'autoExpandHooks'
+      t('autoExpandBlocksHint'),
+      'autoExpandBlocks'
     );
+    if (autoExpandBlocks?.enabled) {
+      const kindWrap = el('div', 'hs-kind-list');
+      kindWrap.setAttribute('data-auto-expand-kinds', 'true');
+      for (const kind of expandKindValues) {
+        const row = el('div', 'hs-kind-row');
+        row.dataset.autoExpandKindRow = kind;
+        const sw = el('button', 'hs-switch');
+        sw.type = 'button';
+        sw.setAttribute('data-auto-expand-kind', kind);
+        sw.setAttribute('role', 'switch');
+        sw.setAttribute('aria-checked', String(Boolean(autoExpandKinds?.kinds?.includes(kind))));
+        sw.setAttribute('aria-label', `${t('autoExpandKinds')}: ${t(expandKindLabelKey(kind))}`);
+        if (autoExpandKinds?.error) sw.setAttribute('data-save-failed', 'true');
+        sw.addEventListener('click', () => chooseAutoExpandKind(kind));
+        row.appendChild(el('span', 'hs-kind-label', t(expandKindLabelKey(kind))));
+        row.appendChild(sw);
+        kindWrap.appendChild(row);
+      }
+      addRow(secCore, t('autoExpandKinds'), kindWrap, t('autoExpandKindsHint'), 'autoExpandKinds');
+    }
     if (menuPatch) {
       menuPatch.ensure?.();
       const mpState = menuPatch.state;

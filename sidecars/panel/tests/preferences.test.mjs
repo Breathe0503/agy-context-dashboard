@@ -310,40 +310,60 @@ test('quotaFetch is omitted when unset, defaults to true, validates booleans and
   ctrl.dispose();
 });
 
-test('autoExpandHooks is omitted when unset, defaults to false, validates booleans and syncs controller',async t=>{
+test('autoExpandBlocks and autoExpandKinds are omitted when unset, validate subsets and sync controllers',async t=>{
   const {file,store}=await fixture(t);
-  const language=create(null);assert.equal(language.normalizeAutoExpandHooks(undefined),false);assert.equal(language.normalizeAutoExpandHooks(true),true);assert.equal(language.normalizeAutoExpandHooks('yes'),false);
+  const language=create(null);
+  assert.equal(language.normalizeAutoExpandBlocks(undefined),false);assert.equal(language.normalizeAutoExpandBlocks(true),true);assert.equal(language.normalizeAutoExpandBlocks('yes'),false);
+  assert.deepEqual(language.normalizeAutoExpandKinds(undefined),['hooks','work','tools','commands']);
+  assert.deepEqual(language.normalizeAutoExpandKinds([]),[]);
+  assert.deepEqual(language.normalizeAutoExpandKinds(['thinking','hooks']),['hooks','thinking']);
   const initial=await store.get();
-  assert.equal(Object.hasOwn(initial,'autoExpandHooks'),false);
-  await store.set({autoExpandHooks:true});
-  let saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandHooks,true);assert.equal(saved.language,null);
-  await store.set({language:'zh-CN'});await store.set({autoExpandHooks:false});
-  saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandHooks,false);assert.equal(saved.language,'zh-CN');
-  for(const bad of [{autoExpandHooks:'true'},{autoExpandHooks:1},{autoExpandHooks:null},{autoExpandHooks:true,extra:'x'}])await assert.rejects(store.set(bad));
+  assert.equal(Object.hasOwn(initial,'autoExpandBlocks'),false);
+  assert.equal(Object.hasOwn(initial,'autoExpandKinds'),false);
+  await store.set({autoExpandBlocks:true,autoExpandKinds:['commands','hooks']});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandBlocks,true);assert.deepEqual(saved.autoExpandKinds,['hooks','commands']);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({autoExpandBlocks:false,autoExpandKinds:[]});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandBlocks,false);assert.deepEqual(saved.autoExpandKinds,[]);assert.equal(saved.language,'zh-CN');
+  const cached=await store.get();cached.autoExpandKinds.push('mutated');assert.deepEqual((await store.get()).autoExpandKinds,[],'returned kind arrays are defensive copies');
+  for(const bad of [
+    {autoExpandBlocks:'true'},{autoExpandBlocks:1},{autoExpandBlocks:null},
+    {autoExpandKinds:'hooks'},{autoExpandKinds:null},{autoExpandKinds:['hooks','hooks']},{autoExpandKinds:['hooks','unknown']},{autoExpandKinds:[{}]},
+    {autoExpandBlocks:true,extra:'x'},
+  ])await assert.rejects(store.set(bad));
   let revision=1,fail=false;
-  const ctrl=language.connectAutoExpandHooks({initial:true,write:async input=>{if(fail)throw Error('io');return {language:null,autoExpandHooks:input.autoExpandHooks,revision:++revision};}});
+  const ctrl=language.connectAutoExpandBlocks({initial:true,write:async input=>{if(fail)throw Error('io');return {language:null,autoExpandBlocks:input.autoExpandBlocks,revision:++revision};}});
   assert.equal(ctrl.enabled,true);
   await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,false);
-  ctrl.sync({language:null,autoExpandHooks:true,revision:1});assert.equal(ctrl.enabled,false);
+  ctrl.sync({language:null,autoExpandBlocks:true,revision:1});assert.equal(ctrl.enabled,false);
   fail=true;await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,true);
   ctrl.dispose();
+
+  revision=1;fail=false;
+  const writes=[];const kindCtrl=language.connectAutoExpandKinds({write:async input=>{writes.push(input.autoExpandKinds);if(fail)throw Error('io');return {language:null,autoExpandKinds:input.autoExpandKinds,revision:++revision};}});
+  assert.deepEqual(kindCtrl.kinds,['hooks','work','tools','commands']);
+  await kindCtrl.choose(['thinking','commands']);assert.deepEqual(kindCtrl.kinds,['commands','thinking']);assert.deepEqual(writes.at(-1),['commands','thinking']);assert.equal(kindCtrl.error,false);
+  kindCtrl.sync({language:null,autoExpandKinds:['hooks'],revision:1});assert.deepEqual(kindCtrl.kinds,['commands','thinking'],'A stale poll cannot undo a newer choice');
+  fail=true;await kindCtrl.choose([]);assert.deepEqual(kindCtrl.kinds,[]);assert.equal(kindCtrl.error,true);
+  await kindCtrl.choose(['hooks','hooks']);assert.deepEqual(kindCtrl.kinds,[],'Invalid duplicate input is rejected without changing state');
+  kindCtrl.dispose();
 });
 
-test('runtime preference bridges whitelist sidebarDashboard, quotaFetch and autoExpandHooks alongside PreferencesStore',async t=>{
+test('runtime preference bridges whitelist sidebarDashboard, quotaFetch and auto-expand preferences alongside PreferencesStore',async t=>{
   const {file,store}=await fixture(t);
-  await store.set({sidebarDashboard:false,quotaFetch:false,autoExpandHooks:true});
+  await store.set({sidebarDashboard:false,quotaFetch:false,autoExpandBlocks:true,autoExpandKinds:['thinking']});
   const saved=await new PreferencesStore({file}).get();
-  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);assert.equal(saved.autoExpandHooks,true);
+  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);assert.equal(saved.autoExpandBlocks,true);assert.deepEqual(saved.autoExpandKinds,['thinking']);
 
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
-    for(const key of ['sidebarDashboard','quotaFetch','autoExpandHooks']){
+    for(const key of ['sidebarDashboard','quotaFetch','autoExpandBlocks','autoExpandKinds']){
       assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
     }
   }
   const inlineSrc=await readFile(new URL('../../../compat/inline-widget.cjs',import.meta.url),'utf8');
   assert.ok(inlineSrc.includes("sidebarDashboard.error?t('sidebarDashboardSaveFailed')"));
-  assert.ok(inlineSrc.includes("autoExpandHooks.error?t('autoExpandHooksSaveFailed')"));
+  assert.ok(inlineSrc.includes("autoExpandBlocks.error?t('autoExpandBlocksSaveFailed')"));
+  assert.ok(inlineSrc.includes("autoExpandKinds.error?t('autoExpandKindsSaveFailed')"));
 });
 
 test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves backward compatibility',async t=>{

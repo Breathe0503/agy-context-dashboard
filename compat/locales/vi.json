@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Cuộn",
   "panelLayoutModeTabs": "Bố cục: thẻ",
   "panelLayoutModeScroll": "Bố cục: cuộn",
-  "autoExpandHooks": "Tự động mở rộng khối Hook Json",
-  "autoExpandHooksHint": "Tự động mở rộng các khối Hook Json đang thu gọn khi xuất hiện. Khối bạn thu gọn thủ công sẽ giữ nguyên trạng thái thu gọn.",
-  "autoExpandHooksOff": "Tắt",
-  "autoExpandHooksOn": "Bật",
-  "autoExpandHooksSaveFailed": "Không thể lưu cài đặt tự động mở rộng Hook Json. Hãy thử lại."
+  "autoExpandBlocks": "Tự động mở rộng khối đang thu gọn",
+  "autoExpandBlocksHint": "Tự động mở rộng các khối thu gọn được hỗ trợ trong trò chuyện. Khối bạn thu gọn thủ công sẽ giữ nguyên.",
+  "autoExpandBlocksOff": "Tắt",
+  "autoExpandBlocksOn": "Bật",
+  "autoExpandBlocksSaveFailed": "Không thể lưu cài đặt tự động mở rộng. Hãy thử lại.",
+  "autoExpandKinds": "Loại khối",
+  "autoExpandKindsHint": "Chọn loại khối thu gọn cần mở rộng. Khối suy nghĩ mặc định tắt.",
+  "autoExpandKindsSaveFailed": "Không thể lưu cài đặt loại khối. Hãy thử lại.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Nhóm công cụ",
+  "autoExpandKindCommands": "Lệnh và hàng hệ thống",
+  "autoExpandKindThinking": "Quá trình suy nghĩ"
 }

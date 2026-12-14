@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Scrollen",
   "panelLayoutModeTabs": "Layout: Tabs",
   "panelLayoutModeScroll": "Layout: Scrollen",
-  "autoExpandHooks": "Hook-Json-Blöcke automatisch aufklappen",
-  "autoExpandHooksHint": "Klappt eingeklappte Hook-Json-Blöcke automatisch auf, sobald sie erscheinen. Manuell eingeklappte Blöcke bleiben eingeklappt.",
-  "autoExpandHooksOff": "Aus",
-  "autoExpandHooksOn": "An",
-  "autoExpandHooksSaveFailed": "Die Einstellung zum automatischen Aufklappen von Hook-Json-Blöcken konnte nicht gespeichert werden. Versuche es erneut."
+  "autoExpandBlocks": "Eingeklappte Blöcke automatisch aufklappen",
+  "autoExpandBlocksHint": "Klappt unterstützte eingeklappte Blöcke im Chat automatisch auf. Manuell eingeklappte Blöcke bleiben eingeklappt.",
+  "autoExpandBlocksOff": "Aus",
+  "autoExpandBlocksOn": "An",
+  "autoExpandBlocksSaveFailed": "Die Einstellung zum automatischen Aufklappen konnte nicht gespeichert werden. Versuche es erneut.",
+  "autoExpandKinds": "Blocktypen",
+  "autoExpandKindsHint": "Wähle, welche eingeklappten Blöcke aufgeklappt werden. Denkblöcke sind standardmäßig aus.",
+  "autoExpandKindsSaveFailed": "Die Blocktyp-Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Tool-Gruppen",
+  "autoExpandKindCommands": "Befehle & Systemzeilen",
+  "autoExpandKindThinking": "Denkprozess"
 }

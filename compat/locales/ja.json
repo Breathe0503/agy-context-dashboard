@@ -975,9 +975,17 @@
   "panelLayoutScroll": "スクロール",
   "panelLayoutModeTabs": "レイアウト・タブ",
   "panelLayoutModeScroll": "レイアウト・スクロール",
-  "autoExpandHooks": "Hook Json ブロックを自動展開",
-  "autoExpandHooksHint": "新しく表示された折りたたみ済み Hook Json ブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
-  "autoExpandHooksOff": "オフ",
-  "autoExpandHooksOn": "オン",
-  "autoExpandHooksSaveFailed": "Hook Json の自動展開設定を保存できませんでした。再試行してください。"
+  "autoExpandBlocks": "折りたたまれたブロックを自動展開",
+  "autoExpandBlocksHint": "チャット内の対応する折りたたみ済みブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
+  "autoExpandBlocksOff": "オフ",
+  "autoExpandBlocksOn": "オン",
+  "autoExpandBlocksSaveFailed": "自動展開設定を保存できませんでした。再試行してください。",
+  "autoExpandKinds": "ブロックタイプ",
+  "autoExpandKindsHint": "自動展開するブロックタイプを選択します。思考ブロックはデフォルトでオフです。",
+  "autoExpandKindsSaveFailed": "ブロックタイプ設定を保存できませんでした。再試行してください。",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "ツールグループ",
+  "autoExpandKindCommands": "コマンドとシステム行",
+  "autoExpandKindThinking": "思考プロセス"
 }

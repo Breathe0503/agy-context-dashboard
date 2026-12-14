@@ -26,6 +26,8 @@ function storedAutoRelaunchDebug(value) {
 }
 export const BAR_CARDS=['speed','cache','quota','context'];
 export const CONTEXT_CHIP_MODES=['rounds','label','compact'];
+export const AUTO_EXPAND_KINDS=['hooks','work','tools','commands','thinking'];
+export const DEFAULT_AUTO_EXPAND_KINDS=['hooks','work','tools','commands'];
 export const CACHE_CHIP_MODES=['both','tokens','hit'];
 export const STRIP_MODES=['full','minimal'];
 export const BAR_PLACEMENTS=['inline','footer','topbar'];
@@ -196,12 +198,20 @@ export function validateHostUiLocalization(value) {
 function storedHostUiLocalization(value) {
   return typeof value==='boolean'?value:undefined;
 }
-export function validateAutoExpandHooks(value) {
-  if(typeof value!=='boolean')throw new Error('Invalid auto expand hooks preference');
+export function validateAutoExpandBlocks(value) {
+  if(typeof value!=='boolean')throw new Error('Invalid auto expand blocks preference');
   return value;
 }
-function storedAutoExpandHooks(value) {
+function storedAutoExpandBlocks(value) {
   return typeof value==='boolean'?value:undefined;
+}
+export function validateAutoExpandKinds(value) {
+  if(!Array.isArray(value)||new Set(value).size!==value.length||value.some(k=>!AUTO_EXPAND_KINDS.includes(k)))throw new Error('Invalid auto expand kinds preference');
+  const set=new Set(value);
+  return AUTO_EXPAND_KINDS.filter(k=>set.has(k));
+}
+function storedAutoExpandKinds(value) {
+  try{return validateAutoExpandKinds(value);}catch{return undefined;}
 }
 export function validateInlineCacheHit(value) {
   if(typeof value!=='boolean')throw new Error('Invalid inline cache hit preference');
@@ -281,6 +291,7 @@ function clonePrefs(v) {
   if (v.barColors) out.barColors = { ...v.barColors };
   if (v.barOrder) out.barOrder = [...v.barOrder];
   if (v.barHidden) out.barHidden = [...v.barHidden];
+  if (v.autoExpandKinds) out.autoExpandKinds = [...v.autoExpandKinds];
   if (v.panelWallpaper) out.panelWallpaper = { ...v.panelWallpaper };
   return out;
 }
@@ -300,7 +311,8 @@ export class PreferencesStore {
       const usageScope=storedUsageScope(value.usageScope);
       const autoRelaunchDebug=storedAutoRelaunchDebug(value.autoRelaunchDebug);
       const hostUiLocalization=storedHostUiLocalization(value.hostUiLocalization);
-      const autoExpandHooks=storedAutoExpandHooks(value.autoExpandHooks);
+      const autoExpandBlocks=storedAutoExpandBlocks(value.autoExpandBlocks);
+      const autoExpandKinds=storedAutoExpandKinds(value.autoExpandKinds);
       const inlineCacheHit=storedInlineCacheHit(value.inlineCacheHit);
       const barColors=storedBarColors(value.barColors);
       const themeMode=storedThemeMode(value.themeMode);
@@ -322,7 +334,7 @@ export class PreferencesStore {
       const quotaFetch=storedQuotaFetch(value.quotaFetch);
       const liveSessions=storedLiveSessions(value.liveSessions);
       const accountSwitcher=storedAccountSwitcher(value.accountSwitcher);
-      const parsed={language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof autoExpandHooks==='boolean'?{autoExpandHooks}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(panelTheme?{panelTheme}:{}),...(panelWallpaper?{panelWallpaper}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(quotaMount?{quotaMount}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof barGithub==='boolean'?{barGithub}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof accountSwitcher==='boolean'?{accountSwitcher}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
+      const parsed={language:value.language===null?null:validateLanguage(value.language),languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof autoExpandBlocks==='boolean'?{autoExpandBlocks}:{}),...(autoExpandKinds?{autoExpandKinds}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(panelTheme?{panelTheme}:{}),...(panelWallpaper?{panelWallpaper}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(quotaMount?{quotaMount}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof barGithub==='boolean'?{barGithub}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof accountSwitcher==='boolean'?{accountSwitcher}:{}),revision:Number.isSafeInteger(value.revision)&&value.revision>=0?value.revision:0};
       this._cache={stamp,value:parsed};
       return clonePrefs(parsed);
     } catch(error) {
@@ -332,14 +344,15 @@ export class PreferencesStore {
     }
   }
   async set(input) {
-    if(!input||typeof input!=='object'||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','autoExpandHooks','inlineCacheHit','cacheChipMode','barColors','themeMode','panelTheme','panelWallpaper','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','quotaMount','barVisualStyle','barGithub','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill','accountSwitcher'].includes(key))||Object.keys(input).some(key=>['quotaForecast','handoff','handoffSkill'].includes(key)))throw new Error('Invalid preferences request');
+    if(!input||typeof input!=='object'||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','autoExpandBlocks','autoExpandKinds','inlineCacheHit','cacheChipMode','barColors','themeMode','panelTheme','panelWallpaper','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','quotaMount','barVisualStyle','barGithub','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill','accountSwitcher'].includes(key))||Object.keys(input).some(key=>['quotaForecast','handoff','handoffSkill'].includes(key)))throw new Error('Invalid preferences request');
     if(Object.hasOwn(input,'language'))validateLanguage(input.language);
     if(Object.hasOwn(input,'speedStyle'))validateSpeedStyle(input.speedStyle);
     if(Object.hasOwn(input,'quotaDisplay'))validateQuotaDisplay(input.quotaDisplay);
     if(Object.hasOwn(input,'usageScope'))validateUsageScope(input.usageScope);
     if(Object.hasOwn(input,'autoRelaunchDebug'))validateAutoRelaunchDebug(input.autoRelaunchDebug);
     if(Object.hasOwn(input,'hostUiLocalization'))validateHostUiLocalization(input.hostUiLocalization);
-    if(Object.hasOwn(input,'autoExpandHooks'))validateAutoExpandHooks(input.autoExpandHooks);
+    if(Object.hasOwn(input,'autoExpandBlocks'))validateAutoExpandBlocks(input.autoExpandBlocks);
+    if(Object.hasOwn(input,'autoExpandKinds'))input={...input,autoExpandKinds:validateAutoExpandKinds(input.autoExpandKinds)};
     if(Object.hasOwn(input,'inlineCacheHit'))validateInlineCacheHit(input.inlineCacheHit);
     if(Object.hasOwn(input,'cacheChipMode'))validateCacheChipMode(input.cacheChipMode);
     if(Object.hasOwn(input,'barColors'))input={...input,barColors:validateBarColors(input.barColors)};
@@ -365,8 +378,8 @@ export class PreferencesStore {
     if(Object.hasOwn(input,'usageGuideDismissed')&&input.usageGuideDismissed!==true)throw new Error('Invalid usage guide preference');
     const operation=this.queue.then(async()=>{
       await mkdir(dirname(this.file),{recursive:true});
-      let prior=0,previous={language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,usageScope:undefined,autoRelaunchDebug:undefined,hostUiLocalization:undefined,autoExpandHooks:undefined,inlineCacheHit:undefined,cacheChipMode:undefined,barColors:undefined,themeMode:undefined,panelTheme:undefined,panelWallpaper:undefined,cacheHitTone:undefined,cacheHitTiers:undefined,barOrder:undefined,barHidden:undefined,contextChipMode:undefined,stripMode:undefined,barPlacement:undefined,quotaMount:undefined,barVisualStyle:undefined,barGithub:undefined,turnFooter:undefined,sidebarDashboard:undefined,quotaFetch:undefined,liveSessions:undefined,accountSwitcher:undefined};
-      try {const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));if(Number.isSafeInteger(value.revision))prior=value.revision;previous={language:isLanguage(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),autoExpandHooks:storedAutoExpandHooks(value.autoExpandHooks),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),panelTheme:storedPanelTheme(value.panelTheme),panelWallpaper:storedPanelWallpaper(value.panelWallpaper),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:storedBarHidden(value.barHidden),contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),quotaMount:storedQuotaMount(value.quotaMount),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),barGithub:storedBarGithub(value.barGithub),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),accountSwitcher:storedAccountSwitcher(value.accountSwitcher)};}catch{}
+      let prior=0,previous={language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,usageScope:undefined,autoRelaunchDebug:undefined,hostUiLocalization:undefined,autoExpandBlocks:undefined,autoExpandKinds:undefined,inlineCacheHit:undefined,cacheChipMode:undefined,barColors:undefined,themeMode:undefined,panelTheme:undefined,panelWallpaper:undefined,cacheHitTone:undefined,cacheHitTiers:undefined,barOrder:undefined,barHidden:undefined,contextChipMode:undefined,stripMode:undefined,barPlacement:undefined,quotaMount:undefined,barVisualStyle:undefined,barGithub:undefined,turnFooter:undefined,sidebarDashboard:undefined,quotaFetch:undefined,liveSessions:undefined,accountSwitcher:undefined};
+      try {const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));if(Number.isSafeInteger(value.revision))prior=value.revision;previous={language:isLanguage(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),autoExpandBlocks:storedAutoExpandBlocks(value.autoExpandBlocks),autoExpandKinds:storedAutoExpandKinds(value.autoExpandKinds),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),panelTheme:storedPanelTheme(value.panelTheme),panelWallpaper:storedPanelWallpaper(value.panelWallpaper),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:storedBarHidden(value.barHidden),contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),quotaMount:storedQuotaMount(value.quotaMount),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),barGithub:storedBarGithub(value.barGithub),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),accountSwitcher:storedAccountSwitcher(value.accountSwitcher)};}catch{}
       const language=Object.hasOwn(input,'language')?input.language:previous.language;
       const languageGuideDismissed=previous.languageGuideDismissed||Object.hasOwn(input,'language')||input.languageGuideDismissed===true;
       const usageGuideDismissed=previous.usageGuideDismissed||input.usageGuideDismissed===true;
@@ -375,7 +388,8 @@ export class PreferencesStore {
       const usageScope=Object.hasOwn(input,'usageScope')?input.usageScope:previous.usageScope;
       const autoRelaunchDebug=Object.hasOwn(input,'autoRelaunchDebug')?input.autoRelaunchDebug:previous.autoRelaunchDebug;
       const hostUiLocalization=Object.hasOwn(input,'hostUiLocalization')?input.hostUiLocalization:previous.hostUiLocalization;
-      const autoExpandHooks=Object.hasOwn(input,'autoExpandHooks')?input.autoExpandHooks:previous.autoExpandHooks;
+      const autoExpandBlocks=Object.hasOwn(input,'autoExpandBlocks')?input.autoExpandBlocks:previous.autoExpandBlocks;
+      const autoExpandKinds=Object.hasOwn(input,'autoExpandKinds')?input.autoExpandKinds:previous.autoExpandKinds;
       const inlineCacheHit=Object.hasOwn(input,'inlineCacheHit')?input.inlineCacheHit:previous.inlineCacheHit;
       const cacheChipMode=Object.hasOwn(input,'cacheChipMode')?input.cacheChipMode:(Object.hasOwn(input,'inlineCacheHit')&&previous.cacheChipMode!==undefined?(input.inlineCacheHit?'both':'tokens'):previous.cacheChipMode);
       const barColors=Object.hasOwn(input,'barColors')?input.barColors:previous.barColors;
@@ -398,7 +412,7 @@ export class PreferencesStore {
       const liveSessions=Object.hasOwn(input,'liveSessions')?input.liveSessions:previous.liveSessions;
       const accountSwitcher=Object.hasOwn(input,'accountSwitcher')?input.accountSwitcher:previous.accountSwitcher;
       const revision=Math.max(Date.now(),prior+1);
-      const extra={...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof autoExpandHooks==='boolean'?{autoExpandHooks}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(panelTheme?{panelTheme}:{}),...(panelWallpaper?{panelWallpaper}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(quotaMount?{quotaMount}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof barGithub==='boolean'?{barGithub}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof accountSwitcher==='boolean'?{accountSwitcher}:{})};
+      const extra={...(usageScope?{usageScope}:{}),...(typeof autoRelaunchDebug==='boolean'?{autoRelaunchDebug}:{}),...(typeof hostUiLocalization==='boolean'?{hostUiLocalization}:{}),...(typeof autoExpandBlocks==='boolean'?{autoExpandBlocks}:{}),...(autoExpandKinds?{autoExpandKinds}:{}),...(typeof inlineCacheHit==='boolean'?{inlineCacheHit}:{}),...(cacheChipMode?{cacheChipMode}:{}),...(barColors?{barColors}:{}),...(themeMode?{themeMode}:{}),...(panelTheme?{panelTheme}:{}),...(panelWallpaper?{panelWallpaper}:{}),...(cacheHitTone?{cacheHitTone}:{}),...(typeof cacheHitTiers==='boolean'?{cacheHitTiers}:{}),...(barOrder?{barOrder}:{}),...(barHidden?{barHidden}:{}),...(contextChipMode?{contextChipMode}:{}),...(stripMode?{stripMode}:{}),...(barPlacement?{barPlacement}:{}),...(quotaMount?{quotaMount}:{}),...(barVisualStyle?{barVisualStyle}:{}),...(typeof barGithub==='boolean'?{barGithub}:{}),...(typeof turnFooter==='boolean'?{turnFooter}:{}),...(typeof sidebarDashboard==='boolean'?{sidebarDashboard}:{}),...(typeof quotaFetch==='boolean'?{quotaFetch}:{}),...(typeof liveSessions==='boolean'?{liveSessions}:{}),...(typeof accountSwitcher==='boolean'?{accountSwitcher}:{})};
       const temporary=this.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
       try {
         const handle=await open(temporary,'wx',0o600);

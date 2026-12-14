@@ -1228,11 +1228,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Scrollen",
       "panelLayoutModeTabs": "Layout: Tabs",
       "panelLayoutModeScroll": "Layout: Scrollen",
-      "autoExpandHooks": "Hook-Json-Blöcke automatisch aufklappen",
-      "autoExpandHooksHint": "Klappt eingeklappte Hook-Json-Blöcke automatisch auf, sobald sie erscheinen. Manuell eingeklappte Blöcke bleiben eingeklappt.",
-      "autoExpandHooksOff": "Aus",
-      "autoExpandHooksOn": "An",
-      "autoExpandHooksSaveFailed": "Die Einstellung zum automatischen Aufklappen von Hook-Json-Blöcken konnte nicht gespeichert werden. Versuche es erneut."
+      "autoExpandBlocks": "Eingeklappte Blöcke automatisch aufklappen",
+      "autoExpandBlocksHint": "Klappt unterstützte eingeklappte Blöcke im Chat automatisch auf. Manuell eingeklappte Blöcke bleiben eingeklappt.",
+      "autoExpandBlocksOff": "Aus",
+      "autoExpandBlocksOn": "An",
+      "autoExpandBlocksSaveFailed": "Die Einstellung zum automatischen Aufklappen konnte nicht gespeichert werden. Versuche es erneut.",
+      "autoExpandKinds": "Blocktypen",
+      "autoExpandKindsHint": "Wähle, welche eingeklappten Blöcke aufgeklappt werden. Denkblöcke sind standardmäßig aus.",
+      "autoExpandKindsSaveFailed": "Die Blocktyp-Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Tool-Gruppen",
+      "autoExpandKindCommands": "Befehle & Systemzeilen",
+      "autoExpandKindThinking": "Denkprozess"
     },
     "en": {
       "usageGuideTitle": "About your token usage",
@@ -1373,11 +1381,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRelaunchHint": "Fully quit and reopen Antigravity to take effect.",
       "menuPatchManualHint": "The system blocked the write. Run this in a terminal: ",
       "menuPatchWorking": "Working…",
-      "autoExpandHooks": "Auto-expand Hook Json blocks",
-      "autoExpandHooksHint": "Automatically expand collapsed Hook Json blocks as they appear. Manually collapsed blocks stay collapsed.",
-      "autoExpandHooksOff": "Off",
-      "autoExpandHooksOn": "On",
-      "autoExpandHooksSaveFailed": "Could not save the Hook Json auto-expand setting. Please try again."
+      "autoExpandBlocks": "Auto-expand collapsed blocks",
+      "autoExpandBlocksHint": "Automatically expand supported collapsed blocks in the chat. Manually collapsed blocks stay collapsed.",
+      "autoExpandBlocksOff": "Off",
+      "autoExpandBlocksOn": "On",
+      "autoExpandBlocksSaveFailed": "Could not save the auto-expand setting. Please try again.",
+      "autoExpandKinds": "Block types",
+      "autoExpandKindsHint": "Choose which collapsed blocks to expand. Thinking blocks are off by default.",
+      "autoExpandKindsSaveFailed": "Could not save the block type setting. Please try again.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Tool groups",
+      "autoExpandKindCommands": "Commands & system rows",
+      "autoExpandKindThinking": "Thinking"
     },
     "es": {
       "collectionBackgroundFailed": "No se pudo completar la recopilación en segundo plano. Se reintentará más tarde.",
@@ -2356,11 +2372,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Desplazamiento",
       "panelLayoutModeTabs": "Diseño: pestañas",
       "panelLayoutModeScroll": "Diseño: desplazamiento",
-      "autoExpandHooks": "Expandir automáticamente los bloques Hook Json",
-      "autoExpandHooksHint": "Expande automáticamente los bloques Hook Json contraídos cuando aparecen. Los bloques contraídos manualmente permanecen contraídos.",
-      "autoExpandHooksOff": "Desactivado",
-      "autoExpandHooksOn": "Activado",
-      "autoExpandHooksSaveFailed": "No se pudo guardar el ajuste de expansión automática de Hook Json. Inténtalo de nuevo."
+      "autoExpandBlocks": "Expandir automáticamente los bloques contraídos",
+      "autoExpandBlocksHint": "Expande automáticamente los bloques contraídos compatibles en el chat. Los bloques contraídos manualmente permanecen contraídos.",
+      "autoExpandBlocksOff": "Desactivado",
+      "autoExpandBlocksOn": "Activado",
+      "autoExpandBlocksSaveFailed": "No se pudo guardar el ajuste de expansión automática. Inténtalo de nuevo.",
+      "autoExpandKinds": "Tipos de bloques",
+      "autoExpandKindsHint": "Elige qué bloques contraídos expandir. Los bloques de pensamiento están desactivados por defecto.",
+      "autoExpandKindsSaveFailed": "No se pudo guardar el ajuste de tipos de bloques. Inténtalo de nuevo.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Grupos de herramientas",
+      "autoExpandKindCommands": "Comandos y filas del sistema",
+      "autoExpandKindThinking": "Pensamiento"
     },
     "fr": {
       "collectionBackgroundFailed": "La collecte en arrière-plan n’a pas pu aboutir. Une nouvelle tentative aura lieu plus tard.",
@@ -3339,11 +3363,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Défilement",
       "panelLayoutModeTabs": "Disposition : onglets",
       "panelLayoutModeScroll": "Disposition : défilement",
-      "autoExpandHooks": "Déplier automatiquement les blocs Hook Json",
-      "autoExpandHooksHint": "Déplie automatiquement les blocs Hook Json réduits lorsqu’ils apparaissent. Les blocs repliés manuellement restent repliés.",
-      "autoExpandHooksOff": "Désactivée",
-      "autoExpandHooksOn": "Activée",
-      "autoExpandHooksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique de Hook Json. Réessayez."
+      "autoExpandBlocks": "Déplier automatiquement les blocs réduits",
+      "autoExpandBlocksHint": "Déplie automatiquement les blocs réduits pris en charge dans le chat. Les blocs repliés manuellement restent repliés.",
+      "autoExpandBlocksOff": "Désactivée",
+      "autoExpandBlocksOn": "Activée",
+      "autoExpandBlocksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique. Réessayez.",
+      "autoExpandKinds": "Types de blocs",
+      "autoExpandKindsHint": "Choisissez les blocs réduits à déplier. Les blocs de réflexion sont désactivés par défaut.",
+      "autoExpandKindsSaveFailed": "Impossible d’enregistrer le réglage des types de blocs. Réessayez.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Groupes d’outils",
+      "autoExpandKindCommands": "Commandes et lignes système",
+      "autoExpandKindThinking": "Réflexion"
     },
     "ja": {
       "collectionBackgroundFailed": "バックグラウンドでの収集を完了できませんでした。後で再試行します。",
@@ -4322,11 +4354,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "スクロール",
       "panelLayoutModeTabs": "レイアウト・タブ",
       "panelLayoutModeScroll": "レイアウト・スクロール",
-      "autoExpandHooks": "Hook Json ブロックを自動展開",
-      "autoExpandHooksHint": "新しく表示された折りたたみ済み Hook Json ブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
-      "autoExpandHooksOff": "オフ",
-      "autoExpandHooksOn": "オン",
-      "autoExpandHooksSaveFailed": "Hook Json の自動展開設定を保存できませんでした。再試行してください。"
+      "autoExpandBlocks": "折りたたまれたブロックを自動展開",
+      "autoExpandBlocksHint": "チャット内の対応する折りたたみ済みブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
+      "autoExpandBlocksOff": "オフ",
+      "autoExpandBlocksOn": "オン",
+      "autoExpandBlocksSaveFailed": "自動展開設定を保存できませんでした。再試行してください。",
+      "autoExpandKinds": "ブロックタイプ",
+      "autoExpandKindsHint": "自動展開するブロックタイプを選択します。思考ブロックはデフォルトでオフです。",
+      "autoExpandKindsSaveFailed": "ブロックタイプ設定を保存できませんでした。再試行してください。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "ツールグループ",
+      "autoExpandKindCommands": "コマンドとシステム行",
+      "autoExpandKindThinking": "思考プロセス"
     },
     "ko": {
       "collectionBackgroundFailed": "백그라운드 수집을 완료하지 못했습니다. 나중에 다시 시도합니다.",
@@ -5305,11 +5345,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "스크롤",
       "panelLayoutModeTabs": "레이아웃·탭",
       "panelLayoutModeScroll": "레이아웃·스크롤",
-      "autoExpandHooks": "Hook Json 블록 자동 펼치기",
-      "autoExpandHooksHint": "새로 나타난 접힌 Hook Json 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
-      "autoExpandHooksOff": "끔",
-      "autoExpandHooksOn": "켬",
-      "autoExpandHooksSaveFailed": "Hook Json 자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요."
+      "autoExpandBlocks": "접힌 블록 자동 펼치기",
+      "autoExpandBlocksHint": "채팅에서 지원되는 접힌 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
+      "autoExpandBlocksOff": "끔",
+      "autoExpandBlocksOn": "켬",
+      "autoExpandBlocksSaveFailed": "자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요.",
+      "autoExpandKinds": "블록 유형",
+      "autoExpandKindsHint": "자동으로 펼칠 접힌 블록 유형을 선택합니다. 사고 블록은 기본적으로 꺼져 있습니다.",
+      "autoExpandKindsSaveFailed": "블록 유형 설정을 저장하지 못했습니다. 다시 시도하세요.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "도구 그룹",
+      "autoExpandKindCommands": "명령 및 시스템 행",
+      "autoExpandKindThinking": "사고 과정"
     },
     "pt-BR": {
       "collectionBackgroundFailed": "A coleta em segundo plano não foi concluída. Uma nova tentativa será feita mais tarde.",
@@ -6288,11 +6336,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Rolagem",
       "panelLayoutModeTabs": "Layout: abas",
       "panelLayoutModeScroll": "Layout: rolagem",
-      "autoExpandHooks": "Expandir blocos Hook Json automaticamente",
-      "autoExpandHooksHint": "Expande automaticamente blocos Hook Json recolhidos quando aparecem. Blocos recolhidos manualmente permanecem recolhidos.",
-      "autoExpandHooksOff": "Desativado",
-      "autoExpandHooksOn": "Ativado",
-      "autoExpandHooksSaveFailed": "Não foi possível salvar a expansão automática de Hook Json. Tente novamente."
+      "autoExpandBlocks": "Expandir blocos recolhidos automaticamente",
+      "autoExpandBlocksHint": "Expande automaticamente os blocos recolhidos compatíveis no chat. Blocos recolhidos manualmente permanecem recolhidos.",
+      "autoExpandBlocksOff": "Desativado",
+      "autoExpandBlocksOn": "Ativado",
+      "autoExpandBlocksSaveFailed": "Não foi possível salvar a expansão automática. Tente novamente.",
+      "autoExpandKinds": "Tipos de blocos",
+      "autoExpandKindsHint": "Escolha quais blocos recolhidos expandir. Blocos de pensamento ficam desativados por padrão.",
+      "autoExpandKindsSaveFailed": "Não foi possível salvar os tipos de blocos. Tente novamente.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Grupos de ferramentas",
+      "autoExpandKindCommands": "Comandos e linhas do sistema",
+      "autoExpandKindThinking": "Pensamento"
     },
     "ru": {
       "collectionBackgroundFailed": "Фоновая сборка не завершилась. Повторная попытка будет выполнена позже.",
@@ -7271,11 +7327,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Прокрутка",
       "panelLayoutModeTabs": "Компоновка: вкладки",
       "panelLayoutModeScroll": "Компоновка: прокрутка",
-      "autoExpandHooks": "Автоматически раскрывать блоки Hook Json",
-      "autoExpandHooksHint": "Автоматически раскрывает свёрнутые блоки Hook Json при их появлении. Блоки, свёрнутые вручную, остаются свёрнутыми.",
-      "autoExpandHooksOff": "Выкл.",
-      "autoExpandHooksOn": "Вкл.",
-      "autoExpandHooksSaveFailed": "Не удалось сохранить настройку автораскрытия Hook Json. Попробуйте ещё раз."
+      "autoExpandBlocks": "Автоматически раскрывать свёрнутые блоки",
+      "autoExpandBlocksHint": "Автоматически раскрывает поддерживаемые свёрнутые блоки в чате. Блоки, свёрнутые вручную, остаются свёрнутыми.",
+      "autoExpandBlocksOff": "Выкл.",
+      "autoExpandBlocksOn": "Вкл.",
+      "autoExpandBlocksSaveFailed": "Не удалось сохранить настройку автораскрытия. Попробуйте ещё раз.",
+      "autoExpandKinds": "Типы блоков",
+      "autoExpandKindsHint": "Выберите, какие свёрнутые блоки раскрывать. Блоки размышлений по умолчанию выключены.",
+      "autoExpandKindsSaveFailed": "Не удалось сохранить настройку типов блоков. Попробуйте ещё раз.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Группы инструментов",
+      "autoExpandKindCommands": "Команды и системные строки",
+      "autoExpandKindThinking": "Ход размышлений"
     },
     "tr": {
       "collectionBackgroundFailed": "Arka plan toplaması tamamlanamadı. Daha sonra tekrar denenecek.",
@@ -8254,11 +8318,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Kaydırma",
       "panelLayoutModeTabs": "Düzen: sekmeler",
       "panelLayoutModeScroll": "Düzen: kaydırma",
-      "autoExpandHooks": "Hook Json bloklarını otomatik genişlet",
-      "autoExpandHooksHint": "Yeni görünen daraltılmış Hook Json bloklarını otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
-      "autoExpandHooksOff": "Kapalı",
-      "autoExpandHooksOn": "Açık",
-      "autoExpandHooksSaveFailed": "Hook Json otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin."
+      "autoExpandBlocks": "Daraltılmış blokları otomatik genişlet",
+      "autoExpandBlocksHint": "Sohvette desteklenen daraltılmış blokları otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
+      "autoExpandBlocksOff": "Kapalı",
+      "autoExpandBlocksOn": "Açık",
+      "autoExpandBlocksSaveFailed": "Otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin.",
+      "autoExpandKinds": "Blok türleri",
+      "autoExpandKindsHint": "Hangi daraltılmış blokların genişletileceğini seçin. Düşünme blokları varsayılan olarak kapalıdır.",
+      "autoExpandKindsSaveFailed": "Blok türü ayarı kaydedilemedi. Tekrar deneyin.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Araç grupları",
+      "autoExpandKindCommands": "Komutlar ve sistem satırları",
+      "autoExpandKindThinking": "Düşünme süreci"
     },
     "vi": {
       "collectionBackgroundFailed": "Không thể hoàn tất thu thập trong nền. Hệ thống sẽ thử lại sau.",
@@ -9237,11 +9309,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutScroll": "Cuộn",
       "panelLayoutModeTabs": "Bố cục: thẻ",
       "panelLayoutModeScroll": "Bố cục: cuộn",
-      "autoExpandHooks": "Tự động mở rộng khối Hook Json",
-      "autoExpandHooksHint": "Tự động mở rộng các khối Hook Json đang thu gọn khi xuất hiện. Khối bạn thu gọn thủ công sẽ giữ nguyên trạng thái thu gọn.",
-      "autoExpandHooksOff": "Tắt",
-      "autoExpandHooksOn": "Bật",
-      "autoExpandHooksSaveFailed": "Không thể lưu cài đặt tự động mở rộng Hook Json. Hãy thử lại."
+      "autoExpandBlocks": "Tự động mở rộng khối đang thu gọn",
+      "autoExpandBlocksHint": "Tự động mở rộng các khối thu gọn được hỗ trợ trong trò chuyện. Khối bạn thu gọn thủ công sẽ giữ nguyên.",
+      "autoExpandBlocksOff": "Tắt",
+      "autoExpandBlocksOn": "Bật",
+      "autoExpandBlocksSaveFailed": "Không thể lưu cài đặt tự động mở rộng. Hãy thử lại.",
+      "autoExpandKinds": "Loại khối",
+      "autoExpandKindsHint": "Chọn loại khối thu gọn cần mở rộng. Khối suy nghĩ mặc định tắt.",
+      "autoExpandKindsSaveFailed": "Không thể lưu cài đặt loại khối. Hãy thử lại.",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "Nhóm công cụ",
+      "autoExpandKindCommands": "Lệnh và hàng hệ thống",
+      "autoExpandKindThinking": "Quá trình suy nghĩ"
     },
     "zh-CN": {
       "usageGuideTitle": "先了解你的用量统计",
@@ -9382,11 +9462,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRelaunchHint": "完全退出并重开 Antigravity 后生效。",
       "menuPatchManualHint": "系统拦截了写入，请在终端运行：",
       "menuPatchWorking": "处理中…",
-      "autoExpandHooks": "自动展开 Hook Json 区块",
-      "autoExpandHooksHint": "自动展开对话中新出现的折叠 Hook Json 区块；手动收起后保持收起。",
-      "autoExpandHooksOff": "关闭",
-      "autoExpandHooksOn": "开启",
-      "autoExpandHooksSaveFailed": "Hook Json 自动展开设置暂时无法保存，请重试。"
+      "autoExpandBlocks": "自动展开折叠区块",
+      "autoExpandBlocksHint": "自动展开对话中受支持的折叠区块；手动收起后保持收起。",
+      "autoExpandBlocksOff": "关闭",
+      "autoExpandBlocksOn": "开启",
+      "autoExpandBlocksSaveFailed": "自动展开设置暂时无法保存，请重试。",
+      "autoExpandKinds": "展开类型",
+      "autoExpandKindsHint": "选择要自动展开的区块类型；思考过程默认关闭。",
+      "autoExpandKindsSaveFailed": "区块类型设置暂时无法保存，请重试。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "工具分组",
+      "autoExpandKindCommands": "Ran/命令与系统行",
+      "autoExpandKindThinking": "思考过程"
     },
     "zh-TW": {
       "usageGuideTitle": "先了解您的用量統計",
@@ -9527,11 +9615,19 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRelaunchHint": "完全結束並重開 Antigravity 後生效。",
       "menuPatchManualHint": "系統攔截了寫入，請在終端機執行：",
       "menuPatchWorking": "處理中…",
-      "autoExpandHooks": "自動展開 Hook Json 區塊",
-      "autoExpandHooksHint": "自動展開對話中新出現的摺疊 Hook Json 區塊；手動收起後保持收起。",
-      "autoExpandHooksOff": "關閉",
-      "autoExpandHooksOn": "開啟",
-      "autoExpandHooksSaveFailed": "Hook Json 自動展開設定暫時無法儲存，請重試。"
+      "autoExpandBlocks": "自動展開摺疊區塊",
+      "autoExpandBlocksHint": "自動展開對話中支援的摺疊區塊；手動收起後保持收起。",
+      "autoExpandBlocksOff": "關閉",
+      "autoExpandBlocksOn": "開啟",
+      "autoExpandBlocksSaveFailed": "自動展開設定暫時無法儲存，請重試。",
+      "autoExpandKinds": "展開類型",
+      "autoExpandKindsHint": "選擇要自動展開的區塊類型；思考過程預設關閉。",
+      "autoExpandKindsSaveFailed": "區塊類型設定暫時無法儲存，請重試。",
+      "autoExpandKindHooks": "Hook Json",
+      "autoExpandKindWork": "Worked for",
+      "autoExpandKindTools": "工具分組",
+      "autoExpandKindCommands": "Ran/命令與系統列",
+      "autoExpandKindThinking": "思考過程"
     }
   })) dictionary[code] = {...dictionary[code], ...entries};
   // generated-locales:end
@@ -9731,7 +9827,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
   const USAGE_SCOPES=['local','account'];
   const QUOTA_DISPLAYS=['both','auto','compact','weekly'];
   const HOST_UI_LOCALIZATIONS=[false,true];
-  const AUTO_EXPAND_HOOKS=[false,true];
+  const AUTO_EXPAND_BLOCKS=[false,true];
+  const AUTO_EXPAND_KINDS=['hooks','work','tools','commands','thinking'];
+  const DEFAULT_AUTO_EXPAND_KINDS=['hooks','work','tools','commands'];
   const INLINE_CACHE_HITS=[false,true];
   const CACHE_CHIP_MODES=['both','tokens','hit'];
   const STRIP_MODES=['full','minimal'];
@@ -9757,7 +9855,8 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeUsageScope(value){return USAGE_SCOPES.includes(value)?value:'local';}
   function normalizeQuotaDisplay(value){return QUOTA_DISPLAYS.includes(value)?value:'both';}
   function normalizeHostUiLocalization(value){return value===true;}
-  function normalizeAutoExpandHooks(value){return value===true;}
+  function normalizeAutoExpandBlocks(value){return value===true;}
+  function normalizeAutoExpandKinds(value){if(!Array.isArray(value))return [...DEFAULT_AUTO_EXPAND_KINDS];const set=new Set(value.filter(k=>AUTO_EXPAND_KINDS.includes(k)));return AUTO_EXPAND_KINDS.filter(k=>set.has(k));}
   function normalizeInlineCacheHit(value){return value!==false;}
   function normalizeCacheHitTiers(value){return value===true;}
   function normalizeStripMode(value){return STRIP_MODES.includes(value)?value:'full';}
@@ -9809,9 +9908,43 @@ module.exports = function createDashboardI18n(initialLanguage) {
     const ctrl=connectChoicePreference({key:'hostUiLocalization',allowed:HOST_UI_LOCALIZATIONS,fallback:false,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
-  function connectAutoExpandHooks(options){
-    const ctrl=connectChoicePreference({key:'autoExpandHooks',allowed:AUTO_EXPAND_HOOKS,fallback:false,...options});
+  function connectAutoExpandBlocks(options){
+    const ctrl=connectChoicePreference({key:'autoExpandBlocks',allowed:AUTO_EXPAND_BLOCKS,fallback:false,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectAutoExpandKinds({write,initial=null,cache=()=>{},changed=()=>{}}){
+    let current=normalizeAutoExpandKinds(initial),epoch=0,writes=0,revision=-1,error=false,disposed=false,queue=Promise.resolve();
+    const sameList=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+    const notify=()=>{if(!disposed)changed();};
+    const remember=()=>{try{cache([...current]);}catch{}};
+    function sync(value){
+      if(disposed||writes||!value||typeof value!=='object'||value.error)return;
+      const nextRev=Number.isSafeInteger(value.revision)?value.revision:0;
+      if(nextRev<revision)return;
+      const incoming=normalizeAutoExpandKinds(value.autoExpandKinds);
+      const differs=!sameList(incoming,current);
+      if(error&&epoch>0&&differs)return;
+      revision=nextRev;
+      const dirty=differs||error;error=false;
+      if(differs){current=incoming;remember();}
+      if(dirty)notify();
+    }
+    function choose(value){
+      if(disposed||!Array.isArray(value)||new Set(value).size!==value.length||value.some(k=>!AUTO_EXPAND_KINDS.includes(k)))return Promise.resolve();
+      const next=normalizeAutoExpandKinds(value);
+      const choice=++epoch;current=next;writes++;error=false;remember();notify();
+      const pending=queue.then(async()=>{
+        try{
+          const saved=await write({autoExpandKinds:next});
+          if(!saved||saved.error||!sameList(normalizeAutoExpandKinds(saved.autoExpandKinds),next))throw new Error('Preference acknowledgement differs');
+          revision=Math.max(revision,Number.isSafeInteger(saved.revision)?saved.revision:0);
+          if(choice===epoch)error=false;
+        }catch{if(choice===epoch)error=true;}
+        finally{writes--;notify();}
+      });
+      queue=pending;return pending;
+    }
+    return {sync,choose,get kinds(){return [...current];},get error(){return error;},dispose(){disposed=true;}};
   }
   function normalizeCacheChipMode(value,legacyInlineCacheHit){
     return CACHE_CHIP_MODES.includes(value)?value:(legacyInlineCacheHit===false?'tokens':'both');
@@ -10343,5 +10476,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot,dual,fiveLevel,weekLevel};
   }
-  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,normalizeAutoExpandHooks,connectAutoExpandHooks,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,AUTO_EXPAND_KINDS,DEFAULT_AUTO_EXPAND_KINDS,normalizeAutoExpandBlocks,connectAutoExpandBlocks,normalizeAutoExpandKinds,connectAutoExpandKinds,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };

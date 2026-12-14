@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Kaydırma",
   "panelLayoutModeTabs": "Düzen: sekmeler",
   "panelLayoutModeScroll": "Düzen: kaydırma",
-  "autoExpandHooks": "Hook Json bloklarını otomatik genişlet",
-  "autoExpandHooksHint": "Yeni görünen daraltılmış Hook Json bloklarını otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
-  "autoExpandHooksOff": "Kapalı",
-  "autoExpandHooksOn": "Açık",
-  "autoExpandHooksSaveFailed": "Hook Json otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin."
+  "autoExpandBlocks": "Daraltılmış blokları otomatik genişlet",
+  "autoExpandBlocksHint": "Sohvette desteklenen daraltılmış blokları otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
+  "autoExpandBlocksOff": "Kapalı",
+  "autoExpandBlocksOn": "Açık",
+  "autoExpandBlocksSaveFailed": "Otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin.",
+  "autoExpandKinds": "Blok türleri",
+  "autoExpandKindsHint": "Hangi daraltılmış blokların genişletileceğini seçin. Düşünme blokları varsayılan olarak kapalıdır.",
+  "autoExpandKindsSaveFailed": "Blok türü ayarı kaydedilemedi. Tekrar deneyin.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Araç grupları",
+  "autoExpandKindCommands": "Komutlar ve sistem satırları",
+  "autoExpandKindThinking": "Düşünme süreci"
 }

@@ -240,7 +240,8 @@ function makeControllers() {
   const quotaDisplay = language.connectQuotaDisplay({ write });
   const speedStyle = language.connectSpeedStyle({ write });
   const hostUiLocalization = language.connectHostUiLocalization({ write });
-  const autoExpandHooks = language.connectAutoExpandHooks({ write });
+  const autoExpandBlocks = language.connectAutoExpandBlocks({ write });
+  const autoExpandKinds = language.connectAutoExpandKinds({ write });
   const stripMode = language.connectStripMode({ write });
   const barPlacement = language.connectBarPlacement({ write });
   const quotaMount = language.connectQuotaMount({ write });
@@ -262,7 +263,8 @@ function makeControllers() {
     quotaDisplay,
     speedStyle,
     hostUiLocalization,
-    autoExpandHooks,
+    autoExpandBlocks,
+    autoExpandKinds,
     stripMode,
     barPlacement,
     quotaMount,
@@ -283,7 +285,8 @@ function makeControllers() {
       quotaDisplay.dispose();
       speedStyle.dispose();
       hostUiLocalization.dispose();
-      autoExpandHooks.dispose();
+      autoExpandBlocks.dispose();
+      autoExpandKinds.dispose();
       stripMode.dispose();
       barPlacement.dispose();
       quotaMount.dispose();
@@ -578,11 +581,29 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   await new Promise(r => setTimeout(r, 10));
   assert.equal(ctrls.quotaFetch.enabled, false);
 
-  const autoExpandOnBtn = panelHost.querySelector('[data-auto-expand-hooks-choice="true"]');
-  assert.ok(autoExpandOnBtn, 'autoExpandHooks on button rendered in System Settings');
+  assert.equal(panelHost.querySelector('[data-auto-expand-kinds]'), null, 'kind switches stay unmounted while the master switch is off');
+  const autoExpandOnBtn = panelHost.querySelector('[data-auto-expand-blocks-choice="true"]');
+  assert.ok(autoExpandOnBtn, 'autoExpandBlocks on button rendered in System Settings');
   autoExpandOnBtn.click();
   await new Promise(r => setTimeout(r, 10));
-  assert.equal(ctrls.autoExpandHooks.enabled, true);
+  assert.equal(ctrls.autoExpandBlocks.enabled, true);
+  hs.sync();
+  const kindGroup = panelHost.querySelector('[data-auto-expand-kinds]');
+  assert.ok(kindGroup, 'kind switch group renders after enabling the master switch');
+  assert.deepEqual(ctrls.autoExpandKinds.kinds, ['hooks', 'work', 'tools', 'commands']);
+
+  const thinkingSwitch = panelHost.querySelector('[data-auto-expand-kind="thinking"]');
+  assert.ok(thinkingSwitch, 'thinking kind switch rendered in System Settings');
+  assert.equal(thinkingSwitch.getAttribute('aria-checked'), 'false');
+  thinkingSwitch.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(ctrls.autoExpandKinds.kinds, ['hooks', 'work', 'tools', 'commands', 'thinking']);
+
+  const hooksSwitch = panelHost.querySelector('[data-auto-expand-kind="hooks"]');
+  assert.ok(hooksSwitch, 'hooks kind switch rendered in System Settings');
+  hooksSwitch.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(ctrls.autoExpandKinds.kinds, ['work', 'tools', 'commands', 'thinking']);
 
   const resetBtn = panelHost.querySelector('.hs-reset');
   assert.ok(resetBtn);
@@ -595,7 +616,8 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   assert.equal(ctrls.quotaDisplay.value, 'both');
   assert.equal(ctrls.cacheChipMode.value, 'both');
   assert.equal(ctrls.quotaFetch.enabled, true);
-  assert.equal(ctrls.autoExpandHooks.enabled, false);
+  assert.equal(ctrls.autoExpandBlocks.enabled, false);
+  assert.deepEqual(ctrls.autoExpandKinds.kinds, ['hooks', 'work', 'tools', 'commands']);
 });
 
 test('host-settings opens unified Dashboard + Settings workspace when panelUrl is available and toggles sidebarDashboard', async t => {

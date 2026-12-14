@@ -137,9 +137,17 @@
   "menuPatchRelaunchHint": "Fully quit and reopen Antigravity to take effect.",
   "menuPatchManualHint": "The system blocked the write. Run this in a terminal: ",
   "menuPatchWorking": "Working…",
-  "autoExpandHooks": "Auto-expand Hook Json blocks",
-  "autoExpandHooksHint": "Automatically expand collapsed Hook Json blocks as they appear. Manually collapsed blocks stay collapsed.",
-  "autoExpandHooksOff": "Off",
-  "autoExpandHooksOn": "On",
-  "autoExpandHooksSaveFailed": "Could not save the Hook Json auto-expand setting. Please try again."
+  "autoExpandBlocks": "Auto-expand collapsed blocks",
+  "autoExpandBlocksHint": "Automatically expand supported collapsed blocks in the chat. Manually collapsed blocks stay collapsed.",
+  "autoExpandBlocksOff": "Off",
+  "autoExpandBlocksOn": "On",
+  "autoExpandBlocksSaveFailed": "Could not save the auto-expand setting. Please try again.",
+  "autoExpandKinds": "Block types",
+  "autoExpandKindsHint": "Choose which collapsed blocks to expand. Thinking blocks are off by default.",
+  "autoExpandKindsSaveFailed": "Could not save the block type setting. Please try again.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Tool groups",
+  "autoExpandKindCommands": "Commands & system rows",
+  "autoExpandKindThinking": "Thinking"
 }

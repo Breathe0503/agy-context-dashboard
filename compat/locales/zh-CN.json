@@ -137,9 +137,17 @@
   "menuPatchRelaunchHint": "完全退出并重开 Antigravity 后生效。",
   "menuPatchManualHint": "系统拦截了写入，请在终端运行：",
   "menuPatchWorking": "处理中…",
-  "autoExpandHooks": "自动展开 Hook Json 区块",
-  "autoExpandHooksHint": "自动展开对话中新出现的折叠 Hook Json 区块；手动收起后保持收起。",
-  "autoExpandHooksOff": "关闭",
-  "autoExpandHooksOn": "开启",
-  "autoExpandHooksSaveFailed": "Hook Json 自动展开设置暂时无法保存，请重试。"
+  "autoExpandBlocks": "自动展开折叠区块",
+  "autoExpandBlocksHint": "自动展开对话中受支持的折叠区块；手动收起后保持收起。",
+  "autoExpandBlocksOff": "关闭",
+  "autoExpandBlocksOn": "开启",
+  "autoExpandBlocksSaveFailed": "自动展开设置暂时无法保存，请重试。",
+  "autoExpandKinds": "展开类型",
+  "autoExpandKindsHint": "选择要自动展开的区块类型；思考过程默认关闭。",
+  "autoExpandKindsSaveFailed": "区块类型设置暂时无法保存，请重试。",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "工具分组",
+  "autoExpandKindCommands": "Ran/命令与系统行",
+  "autoExpandKindThinking": "思考过程"
 }

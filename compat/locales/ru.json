@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Прокрутка",
   "panelLayoutModeTabs": "Компоновка: вкладки",
   "panelLayoutModeScroll": "Компоновка: прокрутка",
-  "autoExpandHooks": "Автоматически раскрывать блоки Hook Json",
-  "autoExpandHooksHint": "Автоматически раскрывает свёрнутые блоки Hook Json при их появлении. Блоки, свёрнутые вручную, остаются свёрнутыми.",
-  "autoExpandHooksOff": "Выкл.",
-  "autoExpandHooksOn": "Вкл.",
-  "autoExpandHooksSaveFailed": "Не удалось сохранить настройку автораскрытия Hook Json. Попробуйте ещё раз."
+  "autoExpandBlocks": "Автоматически раскрывать свёрнутые блоки",
+  "autoExpandBlocksHint": "Автоматически раскрывает поддерживаемые свёрнутые блоки в чате. Блоки, свёрнутые вручную, остаются свёрнутыми.",
+  "autoExpandBlocksOff": "Выкл.",
+  "autoExpandBlocksOn": "Вкл.",
+  "autoExpandBlocksSaveFailed": "Не удалось сохранить настройку автораскрытия. Попробуйте ещё раз.",
+  "autoExpandKinds": "Типы блоков",
+  "autoExpandKindsHint": "Выберите, какие свёрнутые блоки раскрывать. Блоки размышлений по умолчанию выключены.",
+  "autoExpandKindsSaveFailed": "Не удалось сохранить настройку типов блоков. Попробуйте ещё раз.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Группы инструментов",
+  "autoExpandKindCommands": "Команды и системные строки",
+  "autoExpandKindThinking": "Ход размышлений"
 }

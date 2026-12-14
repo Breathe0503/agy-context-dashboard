@@ -975,9 +975,17 @@
   "panelLayoutScroll": "스크롤",
   "panelLayoutModeTabs": "레이아웃·탭",
   "panelLayoutModeScroll": "레이아웃·스크롤",
-  "autoExpandHooks": "Hook Json 블록 자동 펼치기",
-  "autoExpandHooksHint": "새로 나타난 접힌 Hook Json 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
-  "autoExpandHooksOff": "끔",
-  "autoExpandHooksOn": "켬",
-  "autoExpandHooksSaveFailed": "Hook Json 자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요."
+  "autoExpandBlocks": "접힌 블록 자동 펼치기",
+  "autoExpandBlocksHint": "채팅에서 지원되는 접힌 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
+  "autoExpandBlocksOff": "끔",
+  "autoExpandBlocksOn": "켬",
+  "autoExpandBlocksSaveFailed": "자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요.",
+  "autoExpandKinds": "블록 유형",
+  "autoExpandKindsHint": "자동으로 펼칠 접힌 블록 유형을 선택합니다. 사고 블록은 기본적으로 꺼져 있습니다.",
+  "autoExpandKindsSaveFailed": "블록 유형 설정을 저장하지 못했습니다. 다시 시도하세요.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "도구 그룹",
+  "autoExpandKindCommands": "명령 및 시스템 행",
+  "autoExpandKindThinking": "사고 과정"
 }

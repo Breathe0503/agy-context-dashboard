@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Rolagem",
   "panelLayoutModeTabs": "Layout: abas",
   "panelLayoutModeScroll": "Layout: rolagem",
-  "autoExpandHooks": "Expandir blocos Hook Json automaticamente",
-  "autoExpandHooksHint": "Expande automaticamente blocos Hook Json recolhidos quando aparecem. Blocos recolhidos manualmente permanecem recolhidos.",
-  "autoExpandHooksOff": "Desativado",
-  "autoExpandHooksOn": "Ativado",
-  "autoExpandHooksSaveFailed": "Não foi possível salvar a expansão automática de Hook Json. Tente novamente."
+  "autoExpandBlocks": "Expandir blocos recolhidos automaticamente",
+  "autoExpandBlocksHint": "Expande automaticamente os blocos recolhidos compatíveis no chat. Blocos recolhidos manualmente permanecem recolhidos.",
+  "autoExpandBlocksOff": "Desativado",
+  "autoExpandBlocksOn": "Ativado",
+  "autoExpandBlocksSaveFailed": "Não foi possível salvar a expansão automática. Tente novamente.",
+  "autoExpandKinds": "Tipos de blocos",
+  "autoExpandKindsHint": "Escolha quais blocos recolhidos expandir. Blocos de pensamento ficam desativados por padrão.",
+  "autoExpandKindsSaveFailed": "Não foi possível salvar os tipos de blocos. Tente novamente.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Grupos de ferramentas",
+  "autoExpandKindCommands": "Comandos e linhas do sistema",
+  "autoExpandKindThinking": "Pensamento"
 }

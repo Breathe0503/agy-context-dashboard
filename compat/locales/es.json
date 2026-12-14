@@ -975,9 +975,17 @@
   "panelLayoutScroll": "Desplazamiento",
   "panelLayoutModeTabs": "Diseño: pestañas",
   "panelLayoutModeScroll": "Diseño: desplazamiento",
-  "autoExpandHooks": "Expandir automáticamente los bloques Hook Json",
-  "autoExpandHooksHint": "Expande automáticamente los bloques Hook Json contraídos cuando aparecen. Los bloques contraídos manualmente permanecen contraídos.",
-  "autoExpandHooksOff": "Desactivado",
-  "autoExpandHooksOn": "Activado",
-  "autoExpandHooksSaveFailed": "No se pudo guardar el ajuste de expansión automática de Hook Json. Inténtalo de nuevo."
+  "autoExpandBlocks": "Expandir automáticamente los bloques contraídos",
+  "autoExpandBlocksHint": "Expande automáticamente los bloques contraídos compatibles en el chat. Los bloques contraídos manualmente permanecen contraídos.",
+  "autoExpandBlocksOff": "Desactivado",
+  "autoExpandBlocksOn": "Activado",
+  "autoExpandBlocksSaveFailed": "No se pudo guardar el ajuste de expansión automática. Inténtalo de nuevo.",
+  "autoExpandKinds": "Tipos de bloques",
+  "autoExpandKindsHint": "Elige qué bloques contraídos expandir. Los bloques de pensamiento están desactivados por defecto.",
+  "autoExpandKindsSaveFailed": "No se pudo guardar el ajuste de tipos de bloques. Inténtalo de nuevo.",
+  "autoExpandKindHooks": "Hook Json",
+  "autoExpandKindWork": "Worked for",
+  "autoExpandKindTools": "Grupos de herramientas",
+  "autoExpandKindCommands": "Comandos y filas del sistema",
+  "autoExpandKindThinking": "Pensamiento"
 }
