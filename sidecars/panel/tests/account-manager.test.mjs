@@ -1680,3 +1680,130 @@ test('true shutoff when disabled: zero OS keychain calls, zero ~/.gemini or CLI 
   assert.equal(readCount, readsAfterOff, 'zero keychain reads after turning Off');
   assert.equal(existsCalls.length, existsAfterOff, 'zero CLI probes after turning Off');
 });
+
+test('startAcpLogin uses agy login --no-browser in unified mode and falls back safely across CLI versions', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-unified-login-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fakeCli = '/usr/local/bin/agy';
+  const unifiedA = makeModernCredential({ email: 'alpha@example.com', refreshToken: '1//U_A', extra: { unified: true, writer_id: 'w-a' } });
+  const unifiedB = makeModernCredential({ email: 'beta@example.com', refreshToken: '1//U_B', extra: { unified: true, writer_id: 'w-b' } });
+  const legacyA = makeLegacyCredential({ sub: 'sub-legacy-a', email: 'legacy-a@example.com', refreshToken: '1//L_A' });
+
+  // 1. Unified host starts directly with ['login', '--no-browser'] and enrolls unified credential
+  const spawned1 = [];
+  const kc1 = createMemoryKeychain({ initialUnifiedCredential: unifiedA });
+  const mgr1 = new AccountManager({
+    dataDir: join(dir, 'd1'),
+    platform: 'darwin',
+    keychain: kc1,
+    existsSyncImpl: p => p === fakeCli,
+    spawnImpl: (file, args) => {
+      const child = createFakeSpawnChild();
+      spawned1.push({ file, args, child });
+      setImmediate(() => {
+        child.stdout.write('Open this URL:\n  https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=st-u1\n');
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr1.dispose());
+
+  const start1 = await mgr1.startAcpLogin();
+  assert.equal(start1.ok, true);
+  assert.deepEqual(spawned1[0].args, ['login', '--no-browser']);
+  spawned1[0].child.stdin.on('data', async () => {
+    await kc1.writeAntigravityCredential(unifiedB);
+    spawned1[0].child.finish(0);
+  });
+  const paste1 = await mgr1.submitAcpLoginPaste(start1.flowId, 'https://antigravity.google/oauth-callback?code=4/u1&state=st-u1');
+  assert.equal(paste1.ok, true);
+  assert.equal(paste1.completed, true);
+  assert.equal(paste1.status.hostUnifiedMode, true);
+  assert.ok(paste1.status.accounts.some(a => a.maskedLabel === 'b***@example.com' && a.active && !a.unifiedMismatch));
+
+  // 2. Non-unified slot starts with ['acp', '--login'], gets "unified Google session is active", retries ['login', '--no-browser']
+  const spawned2 = [];
+  const kc2 = createMemoryKeychain({ initialCredential: legacyA });
+  const mgr2 = new AccountManager({
+    dataDir: join(dir, 'd2'),
+    platform: 'darwin',
+    keychain: kc2,
+    existsSyncImpl: p => p === fakeCli,
+    spawnImpl: (file, args) => {
+      const child = createFakeSpawnChild();
+      spawned2.push({ file, args, child });
+      setImmediate(() => {
+        if (args[0] === 'acp') {
+          child.stdout.write("unified Google session is active; run 'agy login' to sign in again\n");
+          child.finish(1);
+        } else {
+          child.stdout.write('https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=st-u2\n');
+        }
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr2.dispose());
+
+  const start2 = await mgr2.startAcpLogin();
+  assert.equal(start2.ok, true);
+  assert.equal(spawned2.length, 2);
+  assert.deepEqual(spawned2[0].args, ['acp', '--login']);
+  assert.deepEqual(spawned2[1].args, ['login', '--no-browser']);
+  assert.equal(await kc2.readAntigravityCredential(), legacyA, 'fallback retry must not prematurely lose backup');
+  await mgr2.cancelAcpLogin(start2.flowId);
+
+  // 3. Unified host on older CLI without `login` command falls back to ['acp', '--login']
+  const spawned3 = [];
+  const kc3 = createMemoryKeychain({ initialUnifiedCredential: unifiedA });
+  const mgr3 = new AccountManager({
+    dataDir: join(dir, 'd3'),
+    platform: 'darwin',
+    keychain: kc3,
+    existsSyncImpl: p => p === fakeCli,
+    spawnImpl: (file, args) => {
+      const child = createFakeSpawnChild();
+      spawned3.push({ file, args, child });
+      setImmediate(() => {
+        if (args[0] === 'login') {
+          child.stderr.write('Error: unknown command "login" for "agy"\n');
+          child.finish(1);
+        } else {
+          child.stdout.write('https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=st-u3\n');
+        }
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr3.dispose());
+
+  const start3 = await mgr3.startAcpLogin();
+  assert.equal(start3.ok, true);
+  assert.equal(spawned3.length, 2);
+  assert.deepEqual(spawned3[0].args, ['login', '--no-browser']);
+  assert.deepEqual(spawned3[1].args, ['acp', '--login']);
+  await mgr3.cancelAcpLogin(start3.flowId);
+
+  // 4. Non-timeout immediate CLI exit surfaces actual error message rather than timeout text
+  const kc4 = createMemoryKeychain({ initialUnifiedCredential: unifiedA });
+  const mgr4 = new AccountManager({
+    dataDir: join(dir, 'd4'),
+    platform: 'darwin',
+    keychain: kc4,
+    existsSyncImpl: p => p === fakeCli,
+    spawnImpl: () => {
+      const child = createFakeSpawnChild();
+      setImmediate(() => {
+        child.stderr.write('unexpected auth backend error\n');
+        child.finish(1);
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr4.dispose());
+
+  const fail4 = await mgr4.startAcpLogin();
+  assert.equal(fail4.ok, false);
+  assert.equal(fail4.code, 'LOGIN_START_FAILED');
+  assert.match(fail4.error, /unexpected auth backend error/);
+});
