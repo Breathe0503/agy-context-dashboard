@@ -233,6 +233,18 @@ const server = createServer(async (req, res) => {
       res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, accountId: 'aaaaaaaaaaaaaaaa', status: mockAccounts })); return;
     }
     if (payload.action === 'switch') {
+      const targetRow = mockAccounts.accounts.find(a => a.id === payload.accountId);
+      if (mockAccounts.hostUnifiedMode === true && targetRow?.unifiedMismatch === true) {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          ok: false,
+          code: 'UNIFIED_REAUTH_REQUIRED',
+          error: 'Antigravity 2.40+ uses unified sign-in; this saved credential predates that migration. Click Re-auth to sign in again.',
+          unifiedMismatch: true,
+          status: mockAccounts,
+        }));
+        return;
+      }
       mockAccounts = {
         ...mockAccounts,
         currentAccountId: payload.accountId,
@@ -619,6 +631,32 @@ try {
   await page.waitForTimeout(100);
   assert.equal(refreshQuotaCount, 1);
   await accountsSec.locator('[data-account-import-close="true"]').click();
+
+  // Unified host mismatch: imported legacy entry shows migration banner + dedicated badge, Re-auth replaces Switch,
+  // and the backend fail-closed response never claims a restart.
+  mockAccounts = {
+    ...mockAccounts,
+    hostUnifiedMode: true,
+    accounts: mockAccounts.accounts.map(a => a.id === 'cccccccccccccccc'
+      ? { ...a, requiresReauth: true, unifiedMismatch: true }
+      : a),
+  };
+  await accountsSec.locator('[data-account-action="refresh"]').click();
+  await accountsSec.locator('[data-account-unified-banner="true"]').waitFor({ state: 'visible' });
+  await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-unified-mismatch="true"]').waitFor({ state: 'visible' });
+  assert.equal(await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-unified-mismatch="true"]').textContent(), '旧版格式');
+  assert.equal(await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-reauth="cccccccccccccccc"]').count(), 1, 'mismatched entry exposes Re-auth');
+  assert.equal(await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-switch="cccccccccccccccc"]').count(), 0, 'mismatched entry never offers Switch');
+  mockAccounts = {
+    ...mockAccounts,
+    hostUnifiedMode: false,
+    accounts: mockAccounts.accounts.map(a => a.id === 'cccccccccccccccc'
+      ? { ...a, requiresReauth: false, unifiedMismatch: false }
+      : a),
+  };
+  await accountsSec.locator('[data-account-action="refresh"]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-ag-pulse-settings-panel="true"]')?.shadowRoot?.querySelector('[data-account-unified-banner="true"]'));
+  assert.equal(await accountsSec.locator('[data-account-row="cccccccccccccccc"] [data-account-switch="cccccccccccccccc"]').count(), 1, 'switch returns once entry is unified-format');
 
   // Placement matrix: off merges the section inline into settings; on restores the dedicated tab.
   // The tail of this check intentionally runs in inline mode so both layouts get end-to-end coverage.

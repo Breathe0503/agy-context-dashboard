@@ -1429,6 +1429,13 @@ module.exports = function createHostSettings({
       sec.appendChild(gwBanner);
     }
 
+    if (data?.hostUnifiedMode && Array.isArray(data.accounts) && data.accounts.some(item => item?.unifiedMismatch)) {
+      const mismatchBanner = el('div', 'hs-acc-banner is-warn');
+      mismatchBanner.setAttribute('data-account-unified-banner', 'true');
+      mismatchBanner.appendChild(el('span', 'hs-acc-banner-text', t('accountsUnifiedNotice')));
+      sec.appendChild(mismatchBanner);
+    }
+
     if (data?.uncollectedLogin) {
       const banner = el('div', 'hs-acc-banner is-info');
       banner.setAttribute('data-account-uncollected-banner', 'true');
@@ -1718,8 +1725,12 @@ module.exports = function createHostSettings({
         }
         if (item.active) headRow.appendChild(el('span', 'hs-acc-badge is-active', t('accountsActiveBadge')));
         if (item.requiresReauth) {
-          const expTag = el('span', 'hs-acc-badge is-danger', t('accountsExpiredBadge'));
+          const expTag = el('span', 'hs-acc-badge is-danger', item.unifiedMismatch ? t('accountsUnifiedBadge') : t('accountsExpiredBadge'));
           expTag.setAttribute('data-account-expired', 'true');
+          if (item.unifiedMismatch) {
+            expTag.setAttribute('data-account-unified-mismatch', 'true');
+            expTag.title = t('accountsUnifiedBadgeTitle');
+          }
           headRow.appendChild(expTag);
         } else if (item.staleWarning) {
           const staleTag = el('span', 'hs-acc-badge is-warn', t('accountsStaleBadge'));

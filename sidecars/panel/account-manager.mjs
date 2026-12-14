@@ -12,6 +12,7 @@ import { basename, join, posix, resolve, win32 } from 'node:path';
 import {
   createOsKeychainAdapter,
   encodeWindowsCredential,
+  isUnifiedCredentialJson,
 } from './account-keychain.mjs';
 import { maskAccountEmail } from './quota-snapshots.mjs';
 
@@ -975,8 +976,14 @@ export class AccountManager {
 
     let liveRaw = null;
     let vault = emptyVault();
+    let slots = null;
     try {
-      liveRaw = await this.keychain.readAntigravityCredential();
+      if (typeof this.keychain.readKeychainSlots === 'function') {
+        slots = await this.keychain.readKeychainSlots();
+        liveRaw = slots.unified !== null && slots.unified !== undefined ? slots.unified : slots.legacy;
+      } else {
+        liveRaw = await this.keychain.readAntigravityCredential();
+      }
       vault = await this.readVault();
     } catch (err) {
       const code = err?.code || 'KEYCHAIN_ERROR';
@@ -1034,6 +1041,13 @@ export class AccountManager {
     );
     let currentAccountId = null;
 
+    // Hosts migrate to the unified session model once a `gemini/antigravity-unified` entry
+    // exists or any live slot holds a unified-shaped credential. Vault entries captured before
+    // that migration are legacy-shaped and cannot survive a host restart, so they require re-auth.
+    const hostUnifiedMode = slots
+      ? slots.hostMigrated === true
+      : isUnifiedCredentialJson(liveRaw);
+
     const nowMs = this.now();
     const accounts = vault.accounts.map(entry => {
       const active = Boolean(liveIdentity && matchesIdentity(entry, liveIdentity));
@@ -1041,6 +1055,7 @@ export class AccountManager {
       const useLive = active && matchesLiveQuota(entry);
       const snap = useLive ? liveQuota : this.findQuotaSnapshot(quotaIndex, entry);
       const health = inspectCredentialHealth(entry.rawCredential, nowMs);
+      const unifiedMismatch = hostUnifiedMode && !isUnifiedCredentialJson(entry.rawCredential);
       return {
         id: entry.id,
         maskedLabel: entry.maskedLabel,
@@ -1053,7 +1068,8 @@ export class AccountManager {
         quotaLive: useLive,
         quotaUpdatedAt: snap?.quotaUpdatedAt || null,
         groups: Array.isArray(snap?.groups) ? snap.groups : [],
-        requiresReauth: health.locallyExpired,
+        requiresReauth: health.locallyExpired || unifiedMismatch,
+        unifiedMismatch,
         staleWarning: health.staleWarning,
         tokenExpiry: health.tokenExpiry,
       };
@@ -1094,6 +1110,7 @@ export class AccountManager {
       currentAccountId,
       restartRequired: this.restartRequired,
       switchIncomplete: vault.switchIncomplete,
+      hostUnifiedMode,
       accounts,
       uncollectedLogin,
       stashedLogin,
@@ -1265,6 +1282,13 @@ export class AccountManager {
         };
       }
 
+      // Slot state is read once up front; the fail-closed mismatch decision happens after the
+      // already-active check below so an already-active unified login can self-heal the vault entry.
+      let switchSlots = null;
+      if (typeof this.keychain.readKeychainSlots === 'function') {
+        switchSlots = await this.keychain.readKeychainSlots().catch(() => null);
+      }
+
       if (this.platform === 'win32') encodeWindowsCredential(target.rawCredential);
 
       // Step 1: Capture current live keychain login so no token refresh or unknown login is lost.
@@ -1306,6 +1330,22 @@ export class AccountManager {
           restartRequired: this.restartRequired,
           fallbackSynced: fallbackSync?.synced === true,
           scopeCleared: scopeClear?.cleared === true,
+          status: await this.buildStatus(),
+        };
+      }
+
+      // Fail closed on unified hosts when the vault entry is still legacy-shaped: writing it would
+      // produce a false-positive switch that the host discards on restart, forcing an interactive
+      // sign-in back onto the previously active browser account. Re-auth re-captures in unified format.
+      const hostUnifiedMode = switchSlots
+        ? switchSlots.hostMigrated === true
+        : isUnifiedCredentialJson(liveRaw);
+      if (hostUnifiedMode && !isUnifiedCredentialJson(target.rawCredential)) {
+        return {
+          ok: false,
+          code: 'UNIFIED_REAUTH_REQUIRED',
+          error: 'Antigravity 2.40+ uses unified sign-in; this saved credential predates that migration. Click Re-auth to sign in again.',
+          unifiedMismatch: true,
           status: await this.buildStatus(),
         };
       }

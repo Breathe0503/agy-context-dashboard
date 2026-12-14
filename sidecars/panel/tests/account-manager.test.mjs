@@ -12,6 +12,7 @@ import {
   GO_KEYRING_B64_PREFIX,
   KEYRING_ACCOUNT,
   KEYRING_SERVICE,
+  KEYRING_UNIFIED_ACCOUNT,
   VAULT_KEY_ACCOUNT,
   VAULT_KEY_SERVICE,
   WIN_CRED_MAX_BYTES,
@@ -20,6 +21,7 @@ import {
   decodeDarwinKeyringSecret,
   encodeDarwinKeyringSecret,
   encodeWindowsCredential,
+  isUnifiedCredentialJson,
   standaloneFallbackTokenPath,
   syncStandaloneFallbackFile,
   validateWindowsCredentialSize,
@@ -82,16 +84,23 @@ function makeModernCredential({ email, accessToken = 'ya29.modern', refreshToken
   });
 }
 
-function createMemoryKeychain({ initialCredential = null, platform = 'darwin', home = '/tmp/home', profileDir = '/tmp/profile', failNextWrite = false, corruptReadBack = false } = {}) {
+function createMemoryKeychain({ initialCredential = null, initialUnifiedCredential = null, platform = 'darwin', home = '/tmp/home', profileDir = '/tmp/profile', failNextWrite = false, corruptReadBack = false } = {}) {
   const secrets = new Map();
   if (initialCredential !== null) {
     secrets.set(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`, initialCredential);
+  }
+  if (initialUnifiedCredential !== null) {
+    secrets.set(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`, initialUnifiedCredential);
   }
   const vaultKey = randomBytes(32);
   let writeCount = 0;
   let deleteCount = 0;
   let shouldFailWrite = failNextWrite;
   let shouldCorruptRead = corruptReadBack;
+
+  // Mirror the real adapter's slot routing: unified-shaped payloads land in the unified slot,
+  // reads prefer the unified slot, and deletes clear both slots.
+  const slotKeyFor = rawJson => `${KEYRING_SERVICE}:${isUnifiedCredentialJson(rawJson) ? KEYRING_UNIFIED_ACCOUNT : KEYRING_ACCOUNT}`;
 
   return {
     platform,
@@ -105,10 +114,23 @@ function createMemoryKeychain({ initialCredential = null, platform = 'darwin', h
     async readSecret(s, a) { return secrets.has(`${s}:${a}`) ? secrets.get(`${s}:${a}`) : null; },
     async writeSecret(s, a, v) { secrets.set(`${s}:${a}`, v); },
     async deleteSecret(s, a) { deleteCount++; secrets.delete(`${s}:${a}`); },
-    async readAntigravityCredential() {
-      const val = secrets.has(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`)
+    async readKeychainSlots() {
+      const legacy = secrets.has(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`)
         ? secrets.get(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`)
         : null;
+      const unified = secrets.has(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`)
+        ? secrets.get(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`)
+        : null;
+      return {
+        legacy,
+        unified,
+        unifiedSlotOccupied: unified !== null,
+        hostMigrated: unified !== null || isUnifiedCredentialJson(unified) || isUnifiedCredentialJson(legacy),
+      };
+    },
+    async readAntigravityCredential() {
+      const slots = await this.readKeychainSlots();
+      const val = slots.unified !== null ? slots.unified : slots.legacy;
       if (shouldCorruptRead && val) return '{"corrupted":true}';
       return val;
     },
@@ -118,11 +140,12 @@ function createMemoryKeychain({ initialCredential = null, platform = 'darwin', h
         shouldFailWrite = false;
         throw new Error('simulated keychain write failure');
       }
-      secrets.set(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`, rawJson);
+      secrets.set(slotKeyFor(rawJson), rawJson);
     },
     async deleteAntigravityCredential() {
       deleteCount++;
       secrets.delete(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`);
+      secrets.delete(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`);
     },
     async readOrCreateVaultKey() { return vaultKey; },
     syncStandaloneFallbackFile: rawJson => syncStandaloneFallbackFile(rawJson, { home }),
@@ -857,6 +880,50 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     'already-handled lastLoginOutcome must not stick across subsequent actions',
   );
 
+  // Unified host mismatch: legacy-shaped entries surface the migration banner + dedicated badge, unified entries stay clean.
+  // Account A is re-introduced as the inactive legacy entry; account B stays active in unified format.
+  state = {
+    ...state,
+    lastLoginOutcome: null,
+    restartRequired: false,
+    hostUnifiedMode: true,
+    currentAccountId: 'bbbbbbbbbbbbbbbb',
+    accounts: [
+      {
+        id: 'aaaaaaaaaaaaaaaa',
+        maskedLabel: 'a***@gmail.com',
+        active: false,
+        planTag: 'Pro',
+        groups: [],
+        requiresReauth: true,
+        unifiedMismatch: true,
+      },
+      ...state.accounts.map(a => a.id === 'bbbbbbbbbbbbbbbb'
+        ? { ...a, active: true, requiresReauth: false, unifiedMismatch: false }
+        : a),
+    ],
+  };
+  pane.querySelector('[data-account-action="refresh"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.ok(pane.querySelector('[data-account-unified-banner="true"]'), 'migration notice banner renders when unified host meets legacy vault entries');
+  const mismatchBadge = pane.querySelector('[data-account-unified-mismatch="true"]');
+  assert.ok(mismatchBadge, 'mismatched account carries the dedicated unified badge');
+  assert.equal(mismatchBadge.textContent, '旧版格式');
+  assert.ok(pane.querySelector('[data-account-reauth="aaaaaaaaaaaaaaaa"]'), 'mismatched account shows the Re-auth action instead of Switch');
+  assert.equal(pane.querySelector('[data-account-switch="aaaaaaaaaaaaaaaa"]'), null, 'mismatched account must never offer a false-positive Switch');
+  // When the entry is re-captured in unified format, banner and badge disappear
+  state = {
+    ...state,
+    accounts: state.accounts.map(a => a.id === 'aaaaaaaaaaaaaaaa'
+      ? { ...a, requiresReauth: false, unifiedMismatch: false }
+      : a),
+  };
+  pane.querySelector('[data-account-action="refresh"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.equal(pane.querySelector('[data-account-unified-banner="true"]'), null, 'banner clears once every entry is unified-format');
+  assert.equal(pane.querySelector('[data-account-unified-mismatch="true"]'), null, 'badge clears after re-capture');
+  assert.ok(pane.querySelector('[data-account-switch="aaaaaaaaaaaaaaaa"]'), 'switch returns after re-capture');
+
   // External preference sync (e.g. toggling Off from inline status-bar modal) scrubs all account UI state immediately with zero extra bridge calls
   pane.querySelector('[data-account-action="import-local-toggle"]').click();
   await new Promise(r => setImmediate(r));
@@ -1286,6 +1353,208 @@ test('auth hardening: state-checked paste validation, browser shim isolation, ac
   const oldRes = await mgrOldCli.startAcpLogin();
   assert.equal(oldRes.ok, false);
   assert.equal(oldRes.code, 'CLI_LOGIN_UNSUPPORTED');
+});
+
+test('unified slot routing: OS adapter writes unified-shaped payloads to antigravity-unified and reads prefer unified slot', async () => {
+  const stdinWrites = [];
+  const fakeExec = async () => {
+    const err = new Error('not found');
+    err.code = 44;
+    err.stderr = 'The specified item could not be found';
+    throw err;
+  };
+  const fakeSpawn = file => {
+    const child = createFakeSpawnChild();
+    const record = { file, stdin: '' };
+    stdinWrites.push(record);
+    child.stdin.on('data', c => { record.stdin += c.toString('utf8'); });
+    child.stdin.on('end', () => child.finish(0));
+    return child;
+  };
+  const darwin = createOsKeychainAdapter({ platform: 'darwin', execFileImpl: fakeExec, spawnImpl: fakeSpawn });
+
+  // isUnifiedCredentialJson detection is strict about the boolean flag
+  assert.equal(isUnifiedCredentialJson('{"unified":true,"token":{}}'), true);
+  assert.equal(isUnifiedCredentialJson('{"unified":false}'), false);
+  assert.equal(isUnifiedCredentialJson('{"unified":"true"}'), false, 'string flag must not count');
+  assert.equal(isUnifiedCredentialJson('{"token":{}}'), false);
+  assert.equal(isUnifiedCredentialJson('not json'), false);
+  assert.equal(isUnifiedCredentialJson(null), false);
+
+  // Slot-aware memory harness verifies adapter contract indirectly through semantics
+  const legacyCred = makeModernCredential({ email: 'legacy.user@example.com', refreshToken: '1//LEGACY_RT' });
+  const unifiedCred = JSON.stringify({
+    token: { access_token: 'ya29.UNIFIED_AT', token_type: 'Bearer', refresh_token: '1//UNIFIED_RT', expiry: '2026-12-14T10:00:00Z' },
+    auth_method: 'oauth',
+    unified: true,
+    id_token_email: 'unified.user@example.com',
+    writer_id: 'writer-abc-123',
+  });
+
+  // Real OS adapter: unified payloads write account `antigravity-unified`, legacy ones write `antigravity`,
+  // secrets travel via stdin (never argv), and round-trip decoding preserves the credential verbatim.
+  const writesBefore = stdinWrites.length;
+  await darwin.writeAntigravityCredential(unifiedCred);
+  assert.match(stdinWrites[writesBefore].stdin, /^add-generic-password -U -s gemini -a antigravity-unified -w "go-keyring-base64:[A-Za-z0-9+/=]+"$/m);
+  assert.equal(stdinWrites[writesBefore].stdin.includes('ya29.UNIFIED_AT'), false, 'plaintext token must never hit the command line');
+  await darwin.writeAntigravityCredential(legacyCred);
+  assert.match(stdinWrites[writesBefore + 1].stdin, /^add-generic-password -U -s gemini -a antigravity -w "go-keyring-base64:[A-Za-z0-9+/=]+"$/m);
+  const redecoded = decodeDarwinKeyringSecret(encodeDarwinKeyringSecret(unifiedCred));
+  assert.equal(redecoded, unifiedCred, 'darwin encoding round-trips unified credentials verbatim');
+  assert.equal(JSON.parse(redecoded).unified, true, 'unified flag survives vault/keychain round-trip');
+
+  const kc = createMemoryKeychain({ initialCredential: legacyCred });
+
+  // Pre-migration reads fall back to the legacy slot
+  const slots0 = await kc.readKeychainSlots();
+  assert.equal(slots0.hostMigrated, false);
+  assert.equal(slots0.unifiedSlotOccupied, false);
+  assert.equal(await kc.readAntigravityCredential(), legacyCred);
+
+  // Writing a unified-shaped credential lands in the unified slot only, never mirrors to legacy
+  await kc.writeAntigravityCredential(unifiedCred);
+  assert.equal(kc.secrets.get(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`), unifiedCred);
+  assert.equal(kc.secrets.get(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`), legacyCred, 'legacy slot untouched by unified write');
+
+  // Once the unified slot exists the host counts as migrated and reads prefer it
+  const slots1 = await kc.readKeychainSlots();
+  assert.equal(slots1.hostMigrated, true);
+  assert.equal(await kc.readAntigravityCredential(), unifiedCred, 'unified slot shadows legacy once present');
+
+  // Deleting clears both slots so no phantom login survives a sign-out
+  await kc.deleteAntigravityCredential();
+  assert.equal(kc.secrets.has(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`), false);
+  assert.equal(kc.secrets.has(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`), false);
+});
+
+test('unified host switching: unified vault entry switches into unified slot verbatim, legacy entry fails closed with UNIFIED_REAUTH_REQUIRED', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-unified-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataDir = join(dir, 'data');
+  const home = join(dir, 'home');
+  const profileDir = join(dir, 'profile');
+  await mkdir(join(home, '.gemini'), { recursive: true });
+  await mkdir(profileDir, { recursive: true });
+
+  const makeUnified = ({ email, accessToken, refreshToken, writerId }) => JSON.stringify({
+    token: { access_token: accessToken, token_type: 'Bearer', refresh_token: refreshToken, expiry: '2026-12-14T10:00:00Z' },
+    auth_method: 'oauth',
+    unified: true,
+    id_token_email: email,
+    writer_id: writerId,
+  });
+
+  const unifiedA = makeUnified({ email: 'alpha.personal@gmail.com', accessToken: 'ya29.U_ALPHA', refreshToken: '1//U_ALPHA_RT', writerId: 'writer-alpha' });
+  const unifiedB = makeUnified({ email: 'beta.work@corp.dev', accessToken: 'ya29.U_BETA', refreshToken: '1//U_BETA_RT', writerId: 'writer-beta' });
+  const legacyB = makeModernCredential({ email: 'beta.work@corp.dev', accessToken: 'ya29.L_BETA', refreshToken: '1//U_BETA_RT' });
+
+  // Host is already migrated: active unified login lives in the unified slot only.
+  // B's backup simulates a pre-migration legacy capture (same refresh token family).
+  const keychain = createMemoryKeychain({ initialUnifiedCredential: unifiedA, home, profileDir });
+  const mgr = new AccountManager({
+    dataDir,
+    profileDir,
+    home,
+    keychain,
+    existsSyncImpl: () => false,
+  });
+  t.after(() => mgr.dispose());
+
+  // 1. Status exposes hostUnifiedMode and captures the unified login verbatim (unified:true preserved)
+  const imp = await mgr.importCurrent();
+  assert.equal(imp.ok, true);
+  assert.equal(imp.status.hostUnifiedMode, true);
+  assert.equal(imp.status.accounts.length, 1);
+  const idA = imp.accountId;
+  const vault = JSON.parse(await readFile(join(dataDir, 'accounts', 'accounts-vault-v1.json'), 'utf8'));
+  assert.equal(vault.alg, 'aes-256-gcm');
+
+  // 2. Enroll account B natively signed-in in unified format, then corrupt its vault entry to legacy shape
+  await keychain.writeAntigravityCredential(unifiedB);
+  const impB = await mgr.importCurrent();
+  assert.equal(impB.ok, true);
+  const idB = impB.accountId;
+  assert.equal(impB.status.accounts.find(a => a.id === idB)?.unifiedMismatch, false);
+
+  // 3. Switch unified A <- B: credential lands verbatim in the unified slot, legacy slot never created
+  await writeFile(join(profileDir, 'credential-user-scope'), 'scope-B', 'utf8');
+  const swA = await mgr.switchAccount(idA);
+  assert.equal(swA.ok, true);
+  assert.equal(swA.restartRequired, true);
+  assert.equal(keychain.secrets.get(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`), unifiedA, 'unified target written verbatim');
+  assert.equal(keychain.secrets.has(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`), false, 'legacy slot must not be created on unified hosts');
+  assert.equal(swA.status.currentAccountId, idA);
+
+  // 4. Rewrite B's vault copy into legacy shape (simulating a pre-migration backup) -> switching must fail closed
+  //    without touching the keychain, without claiming restartRequired, and with the mismatch flagged in status.
+  const vaultKey = await keychain.readOrCreateVaultKey();
+  const diskVault = JSON.parse(await readFile(join(dataDir, 'accounts', 'accounts-vault-v1.json'), 'utf8'));
+  const { createDecipheriv, createCipheriv } = await import('node:crypto');
+  const dec = createDecipheriv('aes-256-gcm', vaultKey, Buffer.from(diskVault.iv, 'base64'));
+  dec.setAAD(Buffer.from('antigravity-pulse:accounts-vault:v1', 'utf8'));
+  dec.setAuthTag(Buffer.from(diskVault.tag, 'base64'));
+  const plain = JSON.parse(Buffer.concat([dec.update(Buffer.from(diskVault.ciphertext, 'base64')), dec.final()]).toString('utf8'));
+  const entryB = plain.accounts.find(a => a.id === idB);
+  entryB.rawCredential = legacyB;
+  const iv = randomBytes(12);
+  const enc = createCipheriv('aes-256-gcm', vaultKey, iv);
+  enc.setAAD(Buffer.from('antigravity-pulse:accounts-vault:v1', 'utf8'));
+  const encrypted = Buffer.concat([enc.update(JSON.stringify(plain), 'utf8'), enc.final()]);
+  await writeFile(join(dataDir, 'accounts', 'accounts-vault-v1.json'), JSON.stringify({
+    schema: 1, alg: 'aes-256-gcm',
+    iv: iv.toString('base64'), tag: enc.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64'),
+  }), 'utf8');
+
+  // Status now flags B as unifiedMismatch + requiresReauth
+  const stMismatch = await mgr.getStatus();
+  const rowB = stMismatch.accounts.find(a => a.id === idB);
+  assert.equal(rowB.unifiedMismatch, true);
+  assert.equal(rowB.requiresReauth, true);
+  const rowA = stMismatch.accounts.find(a => a.id === idA);
+  assert.equal(rowA.unifiedMismatch, false);
+
+  const writesBefore = keychain.writeCount;
+  const swBlocked = await mgr.switchAccount(idB);
+  assert.equal(swBlocked.ok, false);
+  assert.equal(swBlocked.code, 'UNIFIED_REAUTH_REQUIRED');
+  assert.equal(swBlocked.unifiedMismatch, true);
+  assert.equal(swBlocked.restartRequired, undefined, 'fail-closed must never claim a pending restart');
+  assert.equal(keychain.writeCount, writesBefore, 'fail-closed must not touch the OS keychain');
+  assert.equal(keychain.secrets.get(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`), unifiedA, 'active credential untouched');
+
+  // 5. Legacy host regression: same legacy entry is still switchable when nothing unified exists anywhere
+  const legacyHome = join(dir, 'home-legacy');
+  const legacyProfile = join(dir, 'profile-legacy');
+  await mkdir(join(legacyHome, '.gemini'), { recursive: true });
+  await mkdir(legacyProfile, { recursive: true });
+  const legacyKc = createMemoryKeychain({ home: legacyHome, profileDir: legacyProfile });
+  const legacyMgr = new AccountManager({
+    dataDir: join(dir, 'data-legacy'),
+    profileDir: legacyProfile,
+    home: legacyHome,
+    keychain: legacyKc,
+    existsSyncImpl: () => false,
+  });
+  t.after(() => legacyMgr.dispose());
+  await legacyKc.writeAntigravityCredential(makeLegacyCredential({ sub: 'sub-alpha', email: 'alpha.personal@gmail.com', refreshToken: '1//U_ALPHA_RT' }));
+  const impLA = await legacyMgr.importCurrent();
+  assert.equal(impLA.ok, true);
+  assert.equal(impLA.status.hostUnifiedMode, false);
+  await legacyKc.writeAntigravityCredential(legacyB);
+  const impLB = await legacyMgr.importCurrent();
+  const legacyIdB = impLB.accountId;
+  const swLegacy = await legacyMgr.switchAccount(legacyIdB);
+  assert.equal(swLegacy.ok, true, 'legacy entry must stay switchable on pre-migration hosts');
+  assert.equal(legacyKc.secrets.get(`${KEYRING_SERVICE}:${KEYRING_ACCOUNT}`), legacyB);
+  assert.equal(legacyKc.secrets.has(`${KEYRING_SERVICE}:${KEYRING_UNIFIED_ACCOUNT}`), false);
+
+  // 6. Self-heal: an already-active unified login refreshes a legacy-shaped vault entry back to unified
+  //    (host rotated the token in the unified slot while vault still holds the pre-migration copy)
+  await keychain.writeAntigravityCredential(unifiedB);
+  const stHeal = await mgr.getStatus();
+  const healedB = stHeal.accounts.find(a => a.id === idB);
+  assert.equal(healedB.active, true);
+  assert.equal(healedB.unifiedMismatch, false, 'active unified login upgrades vault entry in place');
 });
 
 test('true shutoff when disabled: zero OS keychain calls, zero ~/.gemini or CLI probes, zero vault files, and immediate teardown on Off', async t => {
