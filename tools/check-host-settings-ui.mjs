@@ -112,7 +112,24 @@ body{margin:0;background:#ffffff;color:#202631;font:13px sans-serif;padding:24px
   </div>
 </div>
 <div class="rounded-composer"><div class="editor" contenteditable="true" role="combobox" aria-label="Message input"></div><div class="actions"><div class="left"><button aria-label="Add context">＋</button><button data-testid="model-selector-trigger">Gemini 4 Hydrogen (High)</button></div><div class="right"><button aria-label="Record voice memo">♩</button><button aria-label="Send message">➜</button></div></div></div>
+<div id="hook-fixture" style="max-width:820px;margin:16px auto 0">
+  <div data-testid="system-message-row"><div><button type="button" aria-expanded="false" data-hook-fixture-button="initial">Hook Json SessionStart</button><div data-hook-content hidden>synthetic hook expansion target</div></div></div>
+  <div data-testid="system-message-row"><div><button type="button" aria-expanded="false" data-hook-fixture-button="system-other">System Message</button><div data-hook-content hidden>unrelated system block</div></div></div>
+  <div data-testid="system-message-row" hidden><div><button type="button" aria-expanded="false" data-hook-fixture-button="hidden-row">Hook Json HiddenRow</button><div data-hook-content hidden>hidden row</div></div></div>
+  <div data-testid="system-message-row"><div><button type="button" aria-expanded="false" disabled data-hook-fixture-button="disabled-button">Hook Json DisabledButton</button><div data-hook-content hidden>disabled button</div></div></div>
+  <div><div><button type="button" aria-expanded="false" data-hook-fixture-button="outside-row">Hook Json OutsideRow</button><div data-hook-content hidden>outside system row</div></div></div>
+</div>
 <script>
+window.__hookFixtureClicks=[];
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-hook-fixture-button]');
+  if(!button)return;
+  window.__hookFixtureClicks.push(button.dataset.hookFixtureButton);
+  const expanded=button.getAttribute('aria-expanded')==='true';
+  button.setAttribute('aria-expanded',String(!expanded));
+  const content=button.parentElement?.querySelector('[data-hook-content]');
+  if(content)content.hidden=expanded;
+});
 if (location.pathname === '/') history.replaceState({}, '', '/c/${cid}');
 window.agPulseHost = {
   getMetrics: async () => await (await fetch('/api/metrics')).json(),
@@ -279,6 +296,109 @@ try {
   }), true);
   assert.equal(await page.locator('#native-workspace-pane').isVisible(), true);
 
+  // Issue #347: disabled by default means zero host hook clicks; inline settings exposes the toggle.
+  await page.waitForTimeout(180);
+  assert.deepEqual(await page.evaluate(() => window.__hookFixtureClicks), []);
+  assert.equal(await page.locator('[data-hook-fixture-button="initial"]').getAttribute('aria-expanded'), 'false');
+  await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    sr.querySelector('[data-card="context"]').click();
+    sr.getElementById('pulse-settings-toggle').click();
+  });
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('pulse-settings-dialog')?.hidden === false);
+  const inlineAutoRow = await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    const row = sr.querySelector('[data-setting-key="autoExpandHooks"]');
+    return row ? {
+      text: row.textContent,
+      offPressed: row.querySelector('[data-auto-expand-hooks-choice="false"]')?.getAttribute('aria-pressed'),
+      onPressed: row.querySelector('[data-auto-expand-hooks-choice="true"]')?.getAttribute('aria-pressed'),
+    } : null;
+  });
+  assert.ok(inlineAutoRow, 'inline settings exposes autoExpandHooks');
+  assert.match(inlineAutoRow.text, /Hook Json/);
+  assert.equal(inlineAutoRow.offPressed, 'true');
+  assert.equal(inlineAutoRow.onPressed, 'false');
+
+  await page.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('[data-auto-expand-hooks-choice="true"]').click());
+  await page.waitForFunction(() => document.querySelector('[data-hook-fixture-button="initial"]')?.getAttribute('aria-expanded') === 'true');
+  await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).autoExpandHooks === true);
+  assert.equal(prefs.autoExpandHooks, true);
+  assert.deepEqual(await page.evaluate(() => ({
+    initial: document.querySelector('[data-hook-fixture-button="initial"]')?.getAttribute('aria-expanded'),
+    other: document.querySelector('[data-hook-fixture-button="system-other"]')?.getAttribute('aria-expanded'),
+    hidden: document.querySelector('[data-hook-fixture-button="hidden-row"]')?.getAttribute('aria-expanded'),
+    disabledButton: document.querySelector('[data-hook-fixture-button="disabled-button"]')?.getAttribute('aria-expanded'),
+    outside: document.querySelector('[data-hook-fixture-button="outside-row"]')?.getAttribute('aria-expanded'),
+    clicks: window.__hookFixtureClicks,
+  })), { initial: 'true', other: 'false', hidden: 'false', disabledButton: 'false', outside: 'false', clicks: ['initial'] });
+  await page.evaluate(() => { document.querySelector('[data-hook-fixture-button="hidden-row"]').closest('[data-testid="system-message-row"]').hidden = false; });
+  await page.waitForFunction(() => document.querySelector('[data-hook-fixture-button="hidden-row"]')?.getAttribute('aria-expanded') === 'true');
+  assert.equal(await page.locator('[data-hook-fixture-button="disabled-button"]').getAttribute('aria-expanded'), 'false');
+
+  // Manual collapse wins over the observer; newly inserted rows still expand once.
+  await page.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('pulse-settings-close').click());
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('pulse-settings-dialog')?.hidden === true);
+  await page.locator('[data-hook-fixture-button="initial"]').click();
+  await page.waitForTimeout(240);
+  assert.equal(await page.locator('[data-hook-fixture-button="initial"]').getAttribute('aria-expanded'), 'false');
+
+  const insertHook = async id => page.evaluate(id => {
+    const row = document.createElement('div');
+    row.setAttribute('data-testid', 'system-message-row');
+    const wrap = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-expanded', 'false');
+    button.dataset.hookFixtureButton = id;
+    button.textContent = 'Hook Json PreInvocation';
+    const content = document.createElement('div');
+    content.dataset.hookContent = '';
+    content.hidden = true;
+    content.textContent = 'synthetic hook expansion target';
+    wrap.append(button, content);
+    row.append(wrap);
+    document.getElementById('hook-fixture').append(row);
+  }, id);
+  await insertHook('dynamic');
+  await page.waitForFunction(() => document.querySelector('[data-hook-fixture-button="dynamic"]')?.getAttribute('aria-expanded') === 'true');
+
+  // A visible aria-modal dialog blocks automation; removing it lets the pending row expand once.
+  await page.evaluate(() => {
+    const modal = document.createElement('div');
+    modal.id = 'blocking-hook-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.textContent = 'Blocking confirmation';
+    modal.style.cssText = 'position:fixed;inset:20px;background:#fff;border:1px solid #333;z-index:9999';
+    document.body.append(modal);
+  });
+  await insertHook('blocked');
+  await page.waitForTimeout(240);
+  assert.equal(await page.locator('[data-hook-fixture-button="blocked"]').getAttribute('aria-expanded'), 'false');
+  await page.evaluate(() => document.getElementById('blocking-hook-modal').remove());
+  await page.waitForFunction(() => document.querySelector('[data-hook-fixture-button="blocked"]')?.getAttribute('aria-expanded') === 'true');
+
+  // Turning the inline toggle back off disconnects automation; rows inserted while off stay collapsed.
+  await page.evaluate(() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    sr.querySelector('[data-card="context"]').click();
+    sr.getElementById('pulse-settings-toggle').click();
+  });
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.getElementById('pulse-settings-dialog')?.hidden === false);
+  await page.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('[data-auto-expand-hooks-choice="false"]').click());
+  await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).autoExpandHooks === false);
+  await page.evaluate(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('pulse-settings-close').click());
+  await insertHook('disabled');
+  await page.waitForTimeout(240);
+  assert.equal(await page.locator('[data-hook-fixture-button="disabled"]').getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => window.__hookFixtureClicks.includes('disabled')), false);
+
+  // A persisted true preference arriving through the normal host preference sync also arms the observer.
+  prefs = { ...prefs, autoExpandHooks: true };
+  await page.waitForFunction(() => document.querySelector('[data-hook-fixture-button="disabled"]')?.getAttribute('aria-expanded') === 'true');
+  assert.equal(await page.evaluate(() => window.__hookFixtureClicks.includes('disabled')), true);
+
   // Open Antigravity Dashboard from left sidebar -> defaults to unified Dashboard tab
   await navBtn.click();
   const panel = page.locator('[data-ag-pulse-settings-panel="true"]');
@@ -302,6 +422,19 @@ try {
   await settingsTab.click();
   assert.equal(await settingsTab.getAttribute('aria-selected'), 'true');
   assert.equal(await dashFrame.isVisible(), false);
+
+  // Control Center exposes the same Issue #347 toggle and writes through the shared bridge.
+  const centerAutoRow = panel.locator('[data-setting-key="autoExpandHooks"]');
+  await centerAutoRow.waitFor({ state: 'visible' });
+  assert.match(await centerAutoRow.textContent(), /Hook Json/);
+  assert.equal(await centerAutoRow.locator('[data-auto-expand-hooks-choice="true"]').getAttribute('aria-pressed'), 'true');
+  await centerAutoRow.locator('[data-auto-expand-hooks-choice="false"]').click();
+  await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).autoExpandHooks === false);
+  await centerAutoRow.locator('[data-auto-expand-hooks-choice="true"]').click();
+  await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).autoExpandHooks === true);
+  await centerAutoRow.locator('[data-auto-expand-hooks-choice="false"]').click();
+  await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).autoExpandHooks === false);
+  assert.equal(prefs.autoExpandHooks, false);
 
   // Accounts tab: visible next to settings by default and carries the accounts section
   const accountsTab = panel.locator('[data-workspace-tab="accounts"]');

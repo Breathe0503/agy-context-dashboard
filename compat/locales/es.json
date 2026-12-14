@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Pestañas",
   "panelLayoutScroll": "Desplazamiento",
   "panelLayoutModeTabs": "Diseño: pestañas",
-  "panelLayoutModeScroll": "Diseño: desplazamiento"
+  "panelLayoutModeScroll": "Diseño: desplazamiento",
+  "autoExpandHooks": "Expandir automáticamente los bloques Hook Json",
+  "autoExpandHooksHint": "Expande automáticamente los bloques Hook Json contraídos cuando aparecen. Los bloques contraídos manualmente permanecen contraídos.",
+  "autoExpandHooksOff": "Desactivado",
+  "autoExpandHooksOn": "Activado",
+  "autoExpandHooksSaveFailed": "No se pudo guardar el ajuste de expansión automática de Hook Json. Inténtalo de nuevo."
 }

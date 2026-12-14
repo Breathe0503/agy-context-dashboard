@@ -136,5 +136,10 @@
   "menuPatchRestore": "Restore",
   "menuPatchRelaunchHint": "Fully quit and reopen Antigravity to take effect.",
   "menuPatchManualHint": "The system blocked the write. Run this in a terminal: ",
-  "menuPatchWorking": "Working…"
+  "menuPatchWorking": "Working…",
+  "autoExpandHooks": "Auto-expand Hook Json blocks",
+  "autoExpandHooksHint": "Automatically expand collapsed Hook Json blocks as they appear. Manually collapsed blocks stay collapsed.",
+  "autoExpandHooksOff": "Off",
+  "autoExpandHooksOn": "On",
+  "autoExpandHooksSaveFailed": "Could not save the Hook Json auto-expand setting. Please try again."
 }

@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Tabs",
   "panelLayoutScroll": "Scrollen",
   "panelLayoutModeTabs": "Layout: Tabs",
-  "panelLayoutModeScroll": "Layout: Scrollen"
+  "panelLayoutModeScroll": "Layout: Scrollen",
+  "autoExpandHooks": "Hook-Json-Blöcke automatisch aufklappen",
+  "autoExpandHooksHint": "Klappt eingeklappte Hook-Json-Blöcke automatisch auf, sobald sie erscheinen. Manuell eingeklappte Blöcke bleiben eingeklappt.",
+  "autoExpandHooksOff": "Aus",
+  "autoExpandHooksOn": "An",
+  "autoExpandHooksSaveFailed": "Die Einstellung zum automatischen Aufklappen von Hook-Json-Blöcken konnte nicht gespeichert werden. Versuche es erneut."
 }

@@ -136,5 +136,10 @@
   "menuPatchRestore": "还原",
   "menuPatchRelaunchHint": "完全退出并重开 Antigravity 后生效。",
   "menuPatchManualHint": "系统拦截了写入，请在终端运行：",
-  "menuPatchWorking": "处理中…"
+  "menuPatchWorking": "处理中…",
+  "autoExpandHooks": "自动展开 Hook Json 区块",
+  "autoExpandHooksHint": "自动展开对话中新出现的折叠 Hook Json 区块；手动收起后保持收起。",
+  "autoExpandHooksOff": "关闭",
+  "autoExpandHooksOn": "开启",
+  "autoExpandHooksSaveFailed": "Hook Json 自动展开设置暂时无法保存，请重试。"
 }

@@ -16,6 +16,7 @@ module.exports = function createHostSettings({
   quotaDisplay,
   speedStyle,
   hostUiLocalization,
+  autoExpandHooks,
   stripMode,
   barPlacement,
   quotaMount,
@@ -440,6 +441,7 @@ module.exports = function createHostSettings({
   function errorMessage() {
     if (preferences?.error) return t('languageSaveFailed');
     if (hostUiLocalization?.error) return t('hostUiLocalizationSaveFailed');
+    if (autoExpandHooks?.error) return t('autoExpandHooksSaveFailed');
     if (themeModePref?.error) return t('themeModeSaveFailed');
     if (panelThemePref?.error) return t('panelThemeSaveFailed');
     if (panelWallpaperPref?.error) return t('panelWallpaperSaveFailed');
@@ -513,6 +515,7 @@ module.exports = function createHostSettings({
     void quotaMount?.choose?.('bar');
     void barVisualStyle?.choose?.('pill');
     void barGithub?.choose?.(true);
+    void autoExpandHooks?.choose?.(false);
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
@@ -1878,6 +1881,8 @@ module.exports = function createHostSettings({
       quotaDisplay?.value,
       speedStyle?.style,
       hostUiLocalization?.enabled,
+      autoExpandHooks?.enabled,
+      autoExpandHooks?.error,
       stripMode?.mode,
       barPlacement?.placement,
       quotaMount?.value,
@@ -1949,6 +1954,28 @@ module.exports = function createHostSettings({
         },
       ]),
       t('hostUiLocalizationHint')
+    );
+    addRow(
+      secCore,
+      t('autoExpandHooks'),
+      segGroup(t('autoExpandHooks'), [
+        {
+          label: t('autoExpandHooksOff'),
+          attrs: { 'data-auto-expand-hooks-choice': 'false' },
+          active: !autoExpandHooks?.enabled,
+          failed: Boolean(autoExpandHooks?.error && !autoExpandHooks?.enabled),
+          onClick: () => void autoExpandHooks?.choose?.(false),
+        },
+        {
+          label: t('autoExpandHooksOn'),
+          attrs: { 'data-auto-expand-hooks-choice': 'true' },
+          active: Boolean(autoExpandHooks?.enabled),
+          failed: Boolean(autoExpandHooks?.error && autoExpandHooks?.enabled),
+          onClick: () => void autoExpandHooks?.choose?.(true),
+        },
+      ]),
+      t('autoExpandHooksHint'),
+      'autoExpandHooks'
     );
     if (menuPatch) {
       menuPatch.ensure?.();

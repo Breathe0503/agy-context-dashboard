@@ -1227,7 +1227,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Tabs",
       "panelLayoutScroll": "Scrollen",
       "panelLayoutModeTabs": "Layout: Tabs",
-      "panelLayoutModeScroll": "Layout: Scrollen"
+      "panelLayoutModeScroll": "Layout: Scrollen",
+      "autoExpandHooks": "Hook-Json-Blöcke automatisch aufklappen",
+      "autoExpandHooksHint": "Klappt eingeklappte Hook-Json-Blöcke automatisch auf, sobald sie erscheinen. Manuell eingeklappte Blöcke bleiben eingeklappt.",
+      "autoExpandHooksOff": "Aus",
+      "autoExpandHooksOn": "An",
+      "autoExpandHooksSaveFailed": "Die Einstellung zum automatischen Aufklappen von Hook-Json-Blöcken konnte nicht gespeichert werden. Versuche es erneut."
     },
     "en": {
       "usageGuideTitle": "About your token usage",
@@ -1367,7 +1372,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "Restore",
       "menuPatchRelaunchHint": "Fully quit and reopen Antigravity to take effect.",
       "menuPatchManualHint": "The system blocked the write. Run this in a terminal: ",
-      "menuPatchWorking": "Working…"
+      "menuPatchWorking": "Working…",
+      "autoExpandHooks": "Auto-expand Hook Json blocks",
+      "autoExpandHooksHint": "Automatically expand collapsed Hook Json blocks as they appear. Manually collapsed blocks stay collapsed.",
+      "autoExpandHooksOff": "Off",
+      "autoExpandHooksOn": "On",
+      "autoExpandHooksSaveFailed": "Could not save the Hook Json auto-expand setting. Please try again."
     },
     "es": {
       "collectionBackgroundFailed": "No se pudo completar la recopilación en segundo plano. Se reintentará más tarde.",
@@ -2345,7 +2355,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Pestañas",
       "panelLayoutScroll": "Desplazamiento",
       "panelLayoutModeTabs": "Diseño: pestañas",
-      "panelLayoutModeScroll": "Diseño: desplazamiento"
+      "panelLayoutModeScroll": "Diseño: desplazamiento",
+      "autoExpandHooks": "Expandir automáticamente los bloques Hook Json",
+      "autoExpandHooksHint": "Expande automáticamente los bloques Hook Json contraídos cuando aparecen. Los bloques contraídos manualmente permanecen contraídos.",
+      "autoExpandHooksOff": "Desactivado",
+      "autoExpandHooksOn": "Activado",
+      "autoExpandHooksSaveFailed": "No se pudo guardar el ajuste de expansión automática de Hook Json. Inténtalo de nuevo."
     },
     "fr": {
       "collectionBackgroundFailed": "La collecte en arrière-plan n’a pas pu aboutir. Une nouvelle tentative aura lieu plus tard.",
@@ -3323,7 +3338,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Onglets",
       "panelLayoutScroll": "Défilement",
       "panelLayoutModeTabs": "Disposition : onglets",
-      "panelLayoutModeScroll": "Disposition : défilement"
+      "panelLayoutModeScroll": "Disposition : défilement",
+      "autoExpandHooks": "Déplier automatiquement les blocs Hook Json",
+      "autoExpandHooksHint": "Déplie automatiquement les blocs Hook Json réduits lorsqu’ils apparaissent. Les blocs repliés manuellement restent repliés.",
+      "autoExpandHooksOff": "Désactivée",
+      "autoExpandHooksOn": "Activée",
+      "autoExpandHooksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique de Hook Json. Réessayez."
     },
     "ja": {
       "collectionBackgroundFailed": "バックグラウンドでの収集を完了できませんでした。後で再試行します。",
@@ -4301,7 +4321,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "タブ",
       "panelLayoutScroll": "スクロール",
       "panelLayoutModeTabs": "レイアウト・タブ",
-      "panelLayoutModeScroll": "レイアウト・スクロール"
+      "panelLayoutModeScroll": "レイアウト・スクロール",
+      "autoExpandHooks": "Hook Json ブロックを自動展開",
+      "autoExpandHooksHint": "新しく表示された折りたたみ済み Hook Json ブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
+      "autoExpandHooksOff": "オフ",
+      "autoExpandHooksOn": "オン",
+      "autoExpandHooksSaveFailed": "Hook Json の自動展開設定を保存できませんでした。再試行してください。"
     },
     "ko": {
       "collectionBackgroundFailed": "백그라운드 수집을 완료하지 못했습니다. 나중에 다시 시도합니다.",
@@ -5279,7 +5304,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "탭",
       "panelLayoutScroll": "스크롤",
       "panelLayoutModeTabs": "레이아웃·탭",
-      "panelLayoutModeScroll": "레이아웃·스크롤"
+      "panelLayoutModeScroll": "레이아웃·스크롤",
+      "autoExpandHooks": "Hook Json 블록 자동 펼치기",
+      "autoExpandHooksHint": "새로 나타난 접힌 Hook Json 블록을 자동으로 펼칩니다. 수동으로 접은 블록은 접힌 상태를 유지합니다.",
+      "autoExpandHooksOff": "끔",
+      "autoExpandHooksOn": "켬",
+      "autoExpandHooksSaveFailed": "Hook Json 자동 펼치기 설정을 저장하지 못했습니다. 다시 시도하세요."
     },
     "pt-BR": {
       "collectionBackgroundFailed": "A coleta em segundo plano não foi concluída. Uma nova tentativa será feita mais tarde.",
@@ -6257,7 +6287,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Abas",
       "panelLayoutScroll": "Rolagem",
       "panelLayoutModeTabs": "Layout: abas",
-      "panelLayoutModeScroll": "Layout: rolagem"
+      "panelLayoutModeScroll": "Layout: rolagem",
+      "autoExpandHooks": "Expandir blocos Hook Json automaticamente",
+      "autoExpandHooksHint": "Expande automaticamente blocos Hook Json recolhidos quando aparecem. Blocos recolhidos manualmente permanecem recolhidos.",
+      "autoExpandHooksOff": "Desativado",
+      "autoExpandHooksOn": "Ativado",
+      "autoExpandHooksSaveFailed": "Não foi possível salvar a expansão automática de Hook Json. Tente novamente."
     },
     "ru": {
       "collectionBackgroundFailed": "Фоновая сборка не завершилась. Повторная попытка будет выполнена позже.",
@@ -7235,7 +7270,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Вкладки",
       "panelLayoutScroll": "Прокрутка",
       "panelLayoutModeTabs": "Компоновка: вкладки",
-      "panelLayoutModeScroll": "Компоновка: прокрутка"
+      "panelLayoutModeScroll": "Компоновка: прокрутка",
+      "autoExpandHooks": "Автоматически раскрывать блоки Hook Json",
+      "autoExpandHooksHint": "Автоматически раскрывает свёрнутые блоки Hook Json при их появлении. Блоки, свёрнутые вручную, остаются свёрнутыми.",
+      "autoExpandHooksOff": "Выкл.",
+      "autoExpandHooksOn": "Вкл.",
+      "autoExpandHooksSaveFailed": "Не удалось сохранить настройку автораскрытия Hook Json. Попробуйте ещё раз."
     },
     "tr": {
       "collectionBackgroundFailed": "Arka plan toplaması tamamlanamadı. Daha sonra tekrar denenecek.",
@@ -8213,7 +8253,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Sekmeler",
       "panelLayoutScroll": "Kaydırma",
       "panelLayoutModeTabs": "Düzen: sekmeler",
-      "panelLayoutModeScroll": "Düzen: kaydırma"
+      "panelLayoutModeScroll": "Düzen: kaydırma",
+      "autoExpandHooks": "Hook Json bloklarını otomatik genişlet",
+      "autoExpandHooksHint": "Yeni görünen daraltılmış Hook Json bloklarını otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
+      "autoExpandHooksOff": "Kapalı",
+      "autoExpandHooksOn": "Açık",
+      "autoExpandHooksSaveFailed": "Hook Json otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin."
     },
     "vi": {
       "collectionBackgroundFailed": "Không thể hoàn tất thu thập trong nền. Hệ thống sẽ thử lại sau.",
@@ -9191,7 +9236,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "panelLayoutTabs": "Thẻ",
       "panelLayoutScroll": "Cuộn",
       "panelLayoutModeTabs": "Bố cục: thẻ",
-      "panelLayoutModeScroll": "Bố cục: cuộn"
+      "panelLayoutModeScroll": "Bố cục: cuộn",
+      "autoExpandHooks": "Tự động mở rộng khối Hook Json",
+      "autoExpandHooksHint": "Tự động mở rộng các khối Hook Json đang thu gọn khi xuất hiện. Khối bạn thu gọn thủ công sẽ giữ nguyên trạng thái thu gọn.",
+      "autoExpandHooksOff": "Tắt",
+      "autoExpandHooksOn": "Bật",
+      "autoExpandHooksSaveFailed": "Không thể lưu cài đặt tự động mở rộng Hook Json. Hãy thử lại."
     },
     "zh-CN": {
       "usageGuideTitle": "先了解你的用量统计",
@@ -9331,7 +9381,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "还原",
       "menuPatchRelaunchHint": "完全退出并重开 Antigravity 后生效。",
       "menuPatchManualHint": "系统拦截了写入，请在终端运行：",
-      "menuPatchWorking": "处理中…"
+      "menuPatchWorking": "处理中…",
+      "autoExpandHooks": "自动展开 Hook Json 区块",
+      "autoExpandHooksHint": "自动展开对话中新出现的折叠 Hook Json 区块；手动收起后保持收起。",
+      "autoExpandHooksOff": "关闭",
+      "autoExpandHooksOn": "开启",
+      "autoExpandHooksSaveFailed": "Hook Json 自动展开设置暂时无法保存，请重试。"
     },
     "zh-TW": {
       "usageGuideTitle": "先了解您的用量統計",
@@ -9471,7 +9526,12 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "menuPatchRestore": "還原",
       "menuPatchRelaunchHint": "完全結束並重開 Antigravity 後生效。",
       "menuPatchManualHint": "系統攔截了寫入，請在終端機執行：",
-      "menuPatchWorking": "處理中…"
+      "menuPatchWorking": "處理中…",
+      "autoExpandHooks": "自動展開 Hook Json 區塊",
+      "autoExpandHooksHint": "自動展開對話中新出現的摺疊 Hook Json 區塊；手動收起後保持收起。",
+      "autoExpandHooksOff": "關閉",
+      "autoExpandHooksOn": "開啟",
+      "autoExpandHooksSaveFailed": "Hook Json 自動展開設定暫時無法儲存，請重試。"
     }
   })) dictionary[code] = {...dictionary[code], ...entries};
   // generated-locales:end
@@ -9671,6 +9731,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
   const USAGE_SCOPES=['local','account'];
   const QUOTA_DISPLAYS=['both','auto','compact','weekly'];
   const HOST_UI_LOCALIZATIONS=[false,true];
+  const AUTO_EXPAND_HOOKS=[false,true];
   const INLINE_CACHE_HITS=[false,true];
   const CACHE_CHIP_MODES=['both','tokens','hit'];
   const STRIP_MODES=['full','minimal'];
@@ -9696,6 +9757,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
   function normalizeUsageScope(value){return USAGE_SCOPES.includes(value)?value:'local';}
   function normalizeQuotaDisplay(value){return QUOTA_DISPLAYS.includes(value)?value:'both';}
   function normalizeHostUiLocalization(value){return value===true;}
+  function normalizeAutoExpandHooks(value){return value===true;}
   function normalizeInlineCacheHit(value){return value!==false;}
   function normalizeCacheHitTiers(value){return value===true;}
   function normalizeStripMode(value){return STRIP_MODES.includes(value)?value:'full';}
@@ -9745,6 +9807,10 @@ module.exports = function createDashboardI18n(initialLanguage) {
   }
   function connectHostUiLocalization(options){
     const ctrl=connectChoicePreference({key:'hostUiLocalization',allowed:HOST_UI_LOCALIZATIONS,fallback:false,...options});
+    return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
+  }
+  function connectAutoExpandHooks(options){
+    const ctrl=connectChoicePreference({key:'autoExpandHooks',allowed:AUTO_EXPAND_HOOKS,fallback:false,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
   function normalizeCacheChipMode(value,legacyInlineCacheHit){
@@ -10277,5 +10343,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot,dual,fiveLevel,weekLevel};
   }
-  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeHostUiLocalization,connectHostUiLocalization,normalizeAutoExpandHooks,connectAutoExpandHooks,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };

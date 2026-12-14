@@ -310,20 +310,40 @@ test('quotaFetch is omitted when unset, defaults to true, validates booleans and
   ctrl.dispose();
 });
 
-test('runtime preference bridges whitelist sidebarDashboard and quotaFetch alongside PreferencesStore',async t=>{
+test('autoExpandHooks is omitted when unset, defaults to false, validates booleans and syncs controller',async t=>{
   const {file,store}=await fixture(t);
-  await store.set({sidebarDashboard:false,quotaFetch:false});
+  const language=create(null);assert.equal(language.normalizeAutoExpandHooks(undefined),false);assert.equal(language.normalizeAutoExpandHooks(true),true);assert.equal(language.normalizeAutoExpandHooks('yes'),false);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'autoExpandHooks'),false);
+  await store.set({autoExpandHooks:true});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandHooks,true);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({autoExpandHooks:false});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.autoExpandHooks,false);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{autoExpandHooks:'true'},{autoExpandHooks:1},{autoExpandHooks:null},{autoExpandHooks:true,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectAutoExpandHooks({initial:true,write:async input=>{if(fail)throw Error('io');return {language:null,autoExpandHooks:input.autoExpandHooks,revision:++revision};}});
+  assert.equal(ctrl.enabled,true);
+  await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,autoExpandHooks:true,revision:1});assert.equal(ctrl.enabled,false);
+  fail=true;await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
+
+test('runtime preference bridges whitelist sidebarDashboard, quotaFetch and autoExpandHooks alongside PreferencesStore',async t=>{
+  const {file,store}=await fixture(t);
+  await store.set({sidebarDashboard:false,quotaFetch:false,autoExpandHooks:true});
   const saved=await new PreferencesStore({file}).get();
-  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);
+  assert.equal(saved.sidebarDashboard,false);assert.equal(saved.quotaFetch,false);assert.equal(saved.autoExpandHooks,true);
 
   for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
     const src=await readFile(new URL(rel,import.meta.url),'utf8');
-    for(const key of ['sidebarDashboard','quotaFetch']){
+    for(const key of ['sidebarDashboard','quotaFetch','autoExpandHooks']){
       assert.ok(src.includes(`'${key}'`),`${rel} should whitelist ${key}`);
     }
   }
   const inlineSrc=await readFile(new URL('../../../compat/inline-widget.cjs',import.meta.url),'utf8');
   assert.ok(inlineSrc.includes("sidebarDashboard.error?t('sidebarDashboardSaveFailed')"));
+  assert.ok(inlineSrc.includes("autoExpandHooks.error?t('autoExpandHooksSaveFailed')"));
 });
 
 test('PreferencesStore ignores legacy compactAdvisor field on disk and preserves backward compatibility',async t=>{

@@ -974,5 +974,10 @@
   "panelLayoutTabs": "タブ",
   "panelLayoutScroll": "スクロール",
   "panelLayoutModeTabs": "レイアウト・タブ",
-  "panelLayoutModeScroll": "レイアウト・スクロール"
+  "panelLayoutModeScroll": "レイアウト・スクロール",
+  "autoExpandHooks": "Hook Json ブロックを自動展開",
+  "autoExpandHooksHint": "新しく表示された折りたたみ済み Hook Json ブロックを自動で展開します。手動で折りたたんだブロックは折りたたんだままになります。",
+  "autoExpandHooksOff": "オフ",
+  "autoExpandHooksOn": "オン",
+  "autoExpandHooksSaveFailed": "Hook Json の自動展開設定を保存できませんでした。再試行してください。"
 }

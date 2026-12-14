@@ -240,6 +240,7 @@ function makeControllers() {
   const quotaDisplay = language.connectQuotaDisplay({ write });
   const speedStyle = language.connectSpeedStyle({ write });
   const hostUiLocalization = language.connectHostUiLocalization({ write });
+  const autoExpandHooks = language.connectAutoExpandHooks({ write });
   const stripMode = language.connectStripMode({ write });
   const barPlacement = language.connectBarPlacement({ write });
   const quotaMount = language.connectQuotaMount({ write });
@@ -261,6 +262,7 @@ function makeControllers() {
     quotaDisplay,
     speedStyle,
     hostUiLocalization,
+    autoExpandHooks,
     stripMode,
     barPlacement,
     quotaMount,
@@ -281,6 +283,7 @@ function makeControllers() {
       quotaDisplay.dispose();
       speedStyle.dispose();
       hostUiLocalization.dispose();
+      autoExpandHooks.dispose();
       stripMode.dispose();
       barPlacement.dispose();
       quotaMount.dispose();
@@ -575,6 +578,12 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   await new Promise(r => setTimeout(r, 10));
   assert.equal(ctrls.quotaFetch.enabled, false);
 
+  const autoExpandOnBtn = panelHost.querySelector('[data-auto-expand-hooks-choice="true"]');
+  assert.ok(autoExpandOnBtn, 'autoExpandHooks on button rendered in System Settings');
+  autoExpandOnBtn.click();
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrls.autoExpandHooks.enabled, true);
+
   const resetBtn = panelHost.querySelector('.hs-reset');
   assert.ok(resetBtn);
   resetBtn.click();
@@ -586,6 +595,7 @@ test('host-settings toggles barPlacement to footer and resets back to inline', a
   assert.equal(ctrls.quotaDisplay.value, 'both');
   assert.equal(ctrls.cacheChipMode.value, 'both');
   assert.equal(ctrls.quotaFetch.enabled, true);
+  assert.equal(ctrls.autoExpandHooks.enabled, false);
 });
 
 test('host-settings opens unified Dashboard + Settings workspace when panelUrl is available and toggles sidebarDashboard', async t => {

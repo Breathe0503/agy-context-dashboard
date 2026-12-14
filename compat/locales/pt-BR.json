@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Abas",
   "panelLayoutScroll": "Rolagem",
   "panelLayoutModeTabs": "Layout: abas",
-  "panelLayoutModeScroll": "Layout: rolagem"
+  "panelLayoutModeScroll": "Layout: rolagem",
+  "autoExpandHooks": "Expandir blocos Hook Json automaticamente",
+  "autoExpandHooksHint": "Expande automaticamente blocos Hook Json recolhidos quando aparecem. Blocos recolhidos manualmente permanecem recolhidos.",
+  "autoExpandHooksOff": "Desativado",
+  "autoExpandHooksOn": "Ativado",
+  "autoExpandHooksSaveFailed": "Não foi possível salvar a expansão automática de Hook Json. Tente novamente."
 }

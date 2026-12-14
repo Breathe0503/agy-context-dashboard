@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Вкладки",
   "panelLayoutScroll": "Прокрутка",
   "panelLayoutModeTabs": "Компоновка: вкладки",
-  "panelLayoutModeScroll": "Компоновка: прокрутка"
+  "panelLayoutModeScroll": "Компоновка: прокрутка",
+  "autoExpandHooks": "Автоматически раскрывать блоки Hook Json",
+  "autoExpandHooksHint": "Автоматически раскрывает свёрнутые блоки Hook Json при их появлении. Блоки, свёрнутые вручную, остаются свёрнутыми.",
+  "autoExpandHooksOff": "Выкл.",
+  "autoExpandHooksOn": "Вкл.",
+  "autoExpandHooksSaveFailed": "Не удалось сохранить настройку автораскрытия Hook Json. Попробуйте ещё раз."
 }

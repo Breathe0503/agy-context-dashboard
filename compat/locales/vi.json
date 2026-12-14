@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Thẻ",
   "panelLayoutScroll": "Cuộn",
   "panelLayoutModeTabs": "Bố cục: thẻ",
-  "panelLayoutModeScroll": "Bố cục: cuộn"
+  "panelLayoutModeScroll": "Bố cục: cuộn",
+  "autoExpandHooks": "Tự động mở rộng khối Hook Json",
+  "autoExpandHooksHint": "Tự động mở rộng các khối Hook Json đang thu gọn khi xuất hiện. Khối bạn thu gọn thủ công sẽ giữ nguyên trạng thái thu gọn.",
+  "autoExpandHooksOff": "Tắt",
+  "autoExpandHooksOn": "Bật",
+  "autoExpandHooksSaveFailed": "Không thể lưu cài đặt tự động mở rộng Hook Json. Hãy thử lại."
 }

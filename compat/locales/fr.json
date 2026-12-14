@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Onglets",
   "panelLayoutScroll": "Défilement",
   "panelLayoutModeTabs": "Disposition : onglets",
-  "panelLayoutModeScroll": "Disposition : défilement"
+  "panelLayoutModeScroll": "Disposition : défilement",
+  "autoExpandHooks": "Déplier automatiquement les blocs Hook Json",
+  "autoExpandHooksHint": "Déplie automatiquement les blocs Hook Json réduits lorsqu’ils apparaissent. Les blocs repliés manuellement restent repliés.",
+  "autoExpandHooksOff": "Désactivée",
+  "autoExpandHooksOn": "Activée",
+  "autoExpandHooksSaveFailed": "Impossible d’enregistrer le réglage de dépliage automatique de Hook Json. Réessayez."
 }

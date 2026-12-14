@@ -136,5 +136,10 @@
   "menuPatchRestore": "還原",
   "menuPatchRelaunchHint": "完全結束並重開 Antigravity 後生效。",
   "menuPatchManualHint": "系統攔截了寫入，請在終端機執行：",
-  "menuPatchWorking": "處理中…"
+  "menuPatchWorking": "處理中…",
+  "autoExpandHooks": "自動展開 Hook Json 區塊",
+  "autoExpandHooksHint": "自動展開對話中新出現的摺疊 Hook Json 區塊；手動收起後保持收起。",
+  "autoExpandHooksOff": "關閉",
+  "autoExpandHooksOn": "開啟",
+  "autoExpandHooksSaveFailed": "Hook Json 自動展開設定暫時無法儲存，請重試。"
 }

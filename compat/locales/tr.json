@@ -974,5 +974,10 @@
   "panelLayoutTabs": "Sekmeler",
   "panelLayoutScroll": "Kaydırma",
   "panelLayoutModeTabs": "Düzen: sekmeler",
-  "panelLayoutModeScroll": "Düzen: kaydırma"
+  "panelLayoutModeScroll": "Düzen: kaydırma",
+  "autoExpandHooks": "Hook Json bloklarını otomatik genişlet",
+  "autoExpandHooksHint": "Yeni görünen daraltılmış Hook Json bloklarını otomatik olarak genişletir. Elle daraltılan bloklar daraltılmış kalır.",
+  "autoExpandHooksOff": "Kapalı",
+  "autoExpandHooksOn": "Açık",
+  "autoExpandHooksSaveFailed": "Hook Json otomatik genişletme ayarı kaydedilemedi. Tekrar deneyin."
 }
