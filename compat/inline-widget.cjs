@@ -2928,12 +2928,13 @@ module.exports = function installAgPulseInlineWidget() {
     const ctxChip=root.querySelector('[data-card="context"]');
     hidden(ctxChip,hiddenSet.has('context'));
     attribute(ctxChip,'data-alert',isCompacting||!hasCapacity?null:context.usedFraction>=0.9?'danger':context.usedFraction>=0.75?'warning':null);
-    const empty=(surface&&!surface.useSharedComposer?surface.conversationState?.(composer).status==='new':composer?.kind==='main'&&(!lastConversation||(!speed?.requests&&!speed?.steps&&!hasCapacity)))&&data.connection==='live'&&!data.sessionError&&!collectionActive;
-    text('context-percent',isCompacting?t('contextCompactingChip'):hasCapacity?`${contextPct}%`:'—');
+    const hasUsedTokens=!hasCapacity&&Number.isSafeInteger(context?.usedTokens)&&context.usedTokens>0;
+    const empty=(surface&&!surface.useSharedComposer?surface.conversationState?.(composer).status==='new':composer?.kind==='main'&&(!lastConversation||(!speed?.requests&&!speed?.steps&&!hasCapacity&&!hasUsedTokens)))&&data.connection==='live'&&!data.sessionError&&!collectionActive;
+    text('context-percent',isCompacting?t('contextCompactingChip'):hasCapacity?`${contextPct}%`:hasUsedTokens?compact(context.usedTokens):'—');
     style($('context-ring'),'--used-angle',`${hasCapacity?Math.min(1,context.usedFraction)*360:0}deg`);
     style($('context-ring'),'--ring-color',ringColor);
     attribute($('context-ring'),'data-compacting',isCompacting?'true':null);
-    text('context-summary',isCompacting?t('contextCompacting'):hasCapacity?t('contextUsed',{used:contextPct,remaining:Math.round(context.remainingFraction*100)}):collectionActive?'—':t(empty?'waitingRequest':'contextUnknown'));
+    text('context-summary',isCompacting?t('contextCompacting'):hasCapacity?t('contextUsed',{used:contextPct,remaining:Math.round(context.remainingFraction*100)}):hasUsedTokens?`${compact(context.usedTokens)} ${tokUnit(context.usedTokens)}`:collectionActive?'—':t(empty?'waitingRequest':'contextUnknown'));
     attribute($('context-summary'),'title',overWindowTip||null);
     text('context-tokens',context?t('contextTokens',{used:compact(context.usedTokens),max:context.maxTokens===null?'—':compact(context.maxTokens)}):'—');
     const remEl=$('context-remaining');
@@ -3102,7 +3103,7 @@ module.exports = function installAgPulseInlineWidget() {
       const compSuffix=compactions!==null&&compactions>0?` · ${t('contextCompactionSummary',{n:compactions})}`:'';
       const updateSuffix=hasUpdate&&updateVer?` · v${updateVer}`:'';
       const overSuffix=overWindowTip?` · ${overWindowTip}`:'';
-      const baseTip=hasCapacity?`Ctx ${contextPct}% (${compact(context.usedTokens)} / ${compact(context.maxTokens)})${overSuffix}${roundSuffix}${compSuffix}`:(roundSuffix||compSuffix?`Ctx${roundSuffix}${compSuffix}`:'');
+      const baseTip=hasCapacity?`Ctx ${contextPct}% (${compact(context.usedTokens)} / ${compact(context.maxTokens)})${overSuffix}${roundSuffix}${compSuffix}`:hasUsedTokens?`Ctx ${compact(context.usedTokens)}${roundSuffix}${compSuffix}`:(roundSuffix||compSuffix?`Ctx${roundSuffix}${compSuffix}`:'');
       attribute(ctxChip,'data-update-available',hasUpdate?'true':null);
       attribute(ctxChip,'title',baseTip?(baseTip+updateSuffix):(hasUpdate&&updateVer?`v${updateVer}`:null));
     }

@@ -3281,7 +3281,8 @@ function render() {
   const roundSuffix=roundCount!==null?` · ${t('contextTurnsCount',{n:smallCount(roundCount)})}`:'';
   const compactions=transcript&&['ready','partial'].includes(transcript.status)&&typeof transcript.compactionMarkers==='number'?transcript.compactionMarkers:null;
   const compSuffix=compactions!==null&&compactions>0?` · ${t('contextCompactionSummary',{n:compactions})}`:'';
-  $('strip-context').textContent=hasCapacity?`${contextPct}%`:'—';
+  const hasUsedTokens=!hasCapacity&&Number.isSafeInteger(context?.usedTokens)&&context.usedTokens>0;
+  $('strip-context').textContent=hasCapacity?`${contextPct}%`:hasUsedTokens?compact(context.usedTokens):'—';
   $('strip-context-size').textContent=context?`${compact(context.usedTokens)} / ${context.maxTokens===null?'—':compact(context.maxTokens)}`:'—';
   $('context-tab').title=(context?t('contextTokens',{used:count(context.usedTokens),max:context.maxTokens===null?'—':count(context.maxTokens)}):t('contextUnknown'))+(overWindowTip?` · ${overWindowTip}`:'')+roundSuffix+compSuffix;
   $('context-summary').textContent=hasCapacity?t('contextUsed',{used:contextPct,remaining:Math.round(context.remainingFraction*100)}):(speed?.archivedFallback&&Number.isSafeInteger(context?.usedTokens)?`${compact(context.usedTokens)} ${tokUnit(context.usedTokens)}`:t('contextUnknown'));
