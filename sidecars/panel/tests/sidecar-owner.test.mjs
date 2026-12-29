@@ -4,6 +4,7 @@ import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SidecarOwner} from '../../../compat/sidecar-owner.mjs';
+import leaseApi from '../../../compat/sidecar-lease.cjs';
 import {spawn} from 'node:child_process';
 import {DelegatedUsage} from '../delegated-usage.mjs';
 
@@ -149,4 +150,47 @@ test('high-frequency concurrent claims do not throw transient filesystem lock er
   const results=await Promise.all(claims.map(owner=>owner.claim()));
   assert.equal(results.filter(Boolean).length>=1,true);
   assert.equal(await claims.at(-1).isOwner(),true);
+});
+
+test('reuseSameFingerprint keeps live owner for identical fingerprint but supersedes on version change or dead PID',async t=>{
+  const {data,create}=await fixture(t);
+  const first=create(10,'tok-1',{fingerprint:'v1:aaaa',reuseSameFingerprint:true});
+  const secondSame=create(20,'tok-2',{fingerprint:'v1:aaaa',reuseSameFingerprint:true});
+  const thirdUpgrade=create(30,'tok-3',{fingerprint:'v2:bbbb',reuseSameFingerprint:true});
+  t.after(()=>{first.stop();secondSame.stop();thirdUpgrade.stop();});
+
+  assert.equal(await first.claim(),true);
+  assert.equal(await secondSame.claim(),false,'same fingerprint must reuse live owner');
+  assert.equal(await first.isOwner(),true);
+  assert.equal(leaseApi.readActiveSidecar(data)?.fingerprint,'v1:aaaa');
+
+  assert.equal(await thirdUpgrade.claim(),true,'changed fingerprint must supersede older owner');
+  assert.equal(await first.isOwner(),false);
+  assert.equal(await thirdUpgrade.isOwner(),true);
+
+  const recovered=create(40,'tok-4',{fingerprint:'v2:bbbb',reuseSameFingerprint:true,isAlive:()=>false});
+  t.after(()=>recovered.stop());
+  assert.equal(await recovered.claim(),true,'dead same-fingerprint owner must be replaced');
+});
+
+test('sidecar lease registry tracks live windows, prunes dead PIDs and computes stable fingerprints',async t=>{
+  const {data}=await fixture(t);
+  const entryFile=join(data,'main.mjs');
+  await writeFile(entryFile,'// v1\n');
+  const fp1=leaseApi.computeExtensionFingerprint({version:'1.0.39',extensionPath:data,entryFile});
+  const fp2=leaseApi.computeExtensionFingerprint({version:'1.0.39',extensionPath:data,entryFile});
+  const fpVersion=leaseApi.computeExtensionFingerprint({version:'1.0.40',extensionPath:data,entryFile});
+  assert.equal(fp1,fp2);
+  assert.notEqual(fp1,fpVersion);
+
+  const tokLive='11111111-1111-4111-8111-111111111111';
+  const tokDead='22222222-2222-4222-8222-222222222222';
+  leaseApi.acquireLease(data,{token:tokLive,pid:process.pid,fingerprint:fp1});
+  leaseApi.acquireLease(data,{token:tokDead,pid:99999999,fingerprint:fp1});
+
+  const active=leaseApi.listActiveLeases(data,{isAlive:pid=>pid===process.pid,prune:true});
+  assert.equal(active.length,1);
+  assert.equal(active[0].token,tokLive);
+  assert.equal(leaseApi.releaseLease(data,tokLive),true);
+  assert.equal(leaseApi.listActiveLeases(data,{isAlive:pid=>pid===process.pid,prune:true}).length,0);
 });

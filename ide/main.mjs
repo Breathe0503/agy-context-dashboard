@@ -2,6 +2,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {SidecarOwner} from '../compat/sidecar-owner.mjs';
+import {listActiveLeases,watchLeases} from '../compat/sidecar-lease.cjs';
 import {RuntimeUi,makeRendererSource} from '../compat/runtime-ui.mjs';
 import {PreferencesStore} from '../compat/preferences.mjs';
 import {readHostTheme} from '../compat/host-theme.mjs';
@@ -17,10 +18,14 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const profile=process.env.AG_PULSE_IDE_PROFILE;
 if(!profile)throw Error('IDE profile is required');
 const data=process.env.AG_PULSE_IDE_DATA||join(profile,'User','globalStorage','you-should-know-me.antigrative-dashboard-ide');
+const fingerprint=process.env.AG_PULSE_IDE_FINGERPRINT||null;
+const leaseMode=process.env.AG_PULSE_IDE_LEASE_MODE==='1';
+const leaseGraceMs=Math.max(0,Number(process.env.AG_PULSE_IDE_LEASE_GRACE_MS)||3000);
+const leaseIntervalMs=Math.max(50,Number(process.env.AG_PULSE_IDE_LEASE_INTERVAL_MS)||2000);
 const pluginConfigFile=platformPaths().pluginConfig;
 let debugPort=0;
 const client=new IdeClient({profile,debugPort:()=>debugPort});
-const ownership=new SidecarOwner(data);
+const ownership=new SidecarOwner(data,{fingerprint,reuseSameFingerprint:Boolean(fingerprint)});
 const history=new SessionHistory(join(data,'history-v1'));
 const transcripts=new TranscriptReader({root:transcriptBrainRoot('ide')});
 const store=new MetricsStore(client,{history,transcripts,owns:()=>ownership.owns()});
@@ -102,13 +107,55 @@ const ui=new RuntimeUi({profile,source,sourceForTarget:target=>target.ideWebview
   onTargetInvalidated:target=>{if(target?.ideWebview)ideTargets.invalidate?.(debugPort);},
   discover:async()=>{const result=await ideTargets(profile);debugPort=result.port;return result.targets;}});
 await mkdir(data,{recursive:true});
-await writeFile(join(data,'runtime.json'),JSON.stringify({pid:process.pid,startedAt:new Date().toISOString(),mode:'ide'}));
+await writeFile(join(data,'runtime.json'),JSON.stringify({pid:process.pid,startedAt:new Date().toISOString(),mode:'ide',...(fingerprint?{fingerprint}:{})}));
 ui.start();
 const keepAlive=setInterval(()=>{},60000);
 const pricingSyncBoot=setTimeout(()=>{if(ownership.owns())void pricingCatalog.sync().catch(()=>{});},6000);pricingSyncBoot.unref?.();
 const pricingSyncTimer=setInterval(()=>{if(ownership.owns())void pricingCatalog.sync().catch(()=>{});},6*60*60*1000);pricingSyncTimer.unref?.();
-async function stop(){clearTimeout(pricingSyncBoot);clearInterval(pricingSyncTimer);usage.dispose();for(const {activeStore}of hubStores.values())activeStore.dispose();hubStores.clear();store.dispose();clearInterval(keepAlive);await ui.stop();ownership.stop();process.exit(0);}
+let stopping=false,leaseGraceTimer=null,leaseWatcher=null,leaseChecking=false,leaseRecheckPending=false;
+async function stop(){
+  if(stopping)return;
+  stopping=true;
+  clearTimeout(leaseGraceTimer);leaseGraceTimer=null;
+  leaseWatcher?.stop();leaseWatcher=null;
+  clearTimeout(pricingSyncBoot);clearInterval(pricingSyncTimer);
+  usage.dispose();for(const {activeStore}of hubStores.values())activeStore.dispose();hubStores.clear();store.dispose();
+  clearInterval(keepAlive);await ui.stop();ownership.stop();process.exit(0);
+}
+async function hasLiveIdeTargets(){
+  try{const result=await ideTargets(profile);return Array.isArray(result?.targets)&&result.targets.length>0;}
+  catch{return false;}
+}
+async function reconcileLeases(){
+  if(stopping)return;
+  if(leaseChecking){leaseRecheckPending=true;return;}
+  leaseChecking=true;
+  try{
+    do{
+      leaseRecheckPending=false;
+      if(listActiveLeases(data,{prune:true}).length>0){
+        if(leaseGraceTimer){clearTimeout(leaseGraceTimer);leaseGraceTimer=null;}
+        continue;
+      }
+      const targetsAlive=await hasLiveIdeTargets();
+      if(stopping)return;
+      if(listActiveLeases(data,{prune:true}).length>0){
+        if(leaseGraceTimer){clearTimeout(leaseGraceTimer);leaseGraceTimer=null;}
+        continue;
+      }
+      if(!targetsAlive){void stop();return;}
+      if(!leaseGraceTimer){
+        leaseGraceTimer=setTimeout(()=>{leaseGraceTimer=null;if(!stopping&&listActiveLeases(data,{prune:true}).length===0)void stop();},leaseGraceMs);
+        leaseGraceTimer.unref?.();
+      }
+    }while(!stopping&&leaseRecheckPending);
+  }finally{leaseChecking=false;}
+}
+if(leaseMode){
+  leaseWatcher=watchLeases(data,()=>{void reconcileLeases();},{interval:leaseIntervalMs});
+  void reconcileLeases();
+}
 ownership.watch(stop);
 process.on('message',message=>{if(message?.type==='stop')void stop();});
-if(process.connected)process.once('disconnect',()=>{void stop();});
+if(!leaseMode&&process.connected)process.once('disconnect',()=>{void stop();});
 for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{void stop();});

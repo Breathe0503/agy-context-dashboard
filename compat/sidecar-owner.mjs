@@ -9,9 +9,11 @@ const newer=(a,b)=>a.startedAt>b.startedAt||a.startedAt===b.startedAt&&a.token>b
 const TRANSIENT_FS=new Set(['EPERM','EACCES','EBUSY']);
 
 export class SidecarOwner {
-  constructor(data,{pid=process.pid,startedAt=Math.floor(Date.now()-process.uptime()*1000),token=randomUUID(),interval=2000,isAlive=alive}={}) {
+  constructor(data,{pid=process.pid,startedAt=Math.floor(Date.now()-process.uptime()*1000),token=randomUUID(),interval=2000,isAlive=alive,fingerprint=null,reuseSameFingerprint=false}={}) {
     this.file=join(data,'active-sidecar.json');this.data=data;this.pid=pid;this.startedAt=startedAt;this.token=token;this.interval=interval;this.running=false;this.owned=false;this.generation=0;
     this.isAlive=isAlive;
+    this.fingerprint=typeof fingerprint==='string'&&fingerprint?fingerprint:null;
+    this.reuseSameFingerprint=reuseSameFingerprint===true;
   }
   async read(){return JSON.parse(await readFile(this.file,'utf8'));}
   // Collection/pagination guards are synchronous and run once per projection.
@@ -60,13 +62,19 @@ export class SidecarOwner {
     }
     const temporary=this.file+'.'+this.token+'.tmp';
     try {
-      const record={pid:this.pid,startedAt:this.startedAt,token:this.token};
+      const record={pid:this.pid,startedAt:this.startedAt,token:this.token,...(this.fingerprint?{fingerprint:this.fingerprint}:{})};
       const priorDeadline=Date.now()+2000;
       for(;;){
         try{
           const prior=JSON.parse(readFileSync(this.file,'utf8'));
-          // Serialize claims so concurrent SDK startups always select the newest.
-          if(valid(prior)&&newer(prior,record)&&this.isAlive(prior.pid))return false;
+          const priorAlive=valid(prior)&&this.isAlive(prior.pid);
+          if(priorAlive){
+            // Optional same-fingerprint reuse for multi-window hosts: keep the
+            // healthy existing owner alive instead of churning on every window.
+            if(this.reuseSameFingerprint&&this.fingerprint&&prior.fingerprint===this.fingerprint&&prior.token!==this.token)return false;
+            // Serialize claims so concurrent SDK startups always select the newest.
+            if(newer(prior,record))return false;
+          }
           break;
         }catch(error){
           if(error.code==='ENOENT'||error instanceof SyntaxError)break;
